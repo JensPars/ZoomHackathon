@@ -109,8 +109,9 @@ def pyes(outs):
     return ps
 
 
-def zoomrefine(chunk, imgs):
-    fulls = [fit(im, 1024 * 1024) for im in imgs]
+def zoomrefine(chunk, imgs, px1=1024 * 1024):
+    """px1: pixels of the stage-1 image (1 MP, or native <= 4 MP: Qwen3-VL's normal input for these images)."""
+    fulls = [fit(im, px1) for im in imgs]
     r1 = [dict(prompt=chat(1, it["text"].rsplit("\n", 1)[0] + '\nAnswer the question and give the bounding box of the image region you '
                          'need to look at, in JSON: {"answer": "<option letter or number>", "bbox_2d": [x1, y1, x2, y2]}'),
                multi_modal_data={"image": [f]}) for it, f in zip(chunk, fulls)]
@@ -144,7 +145,7 @@ def children(v, stop):
     return [[x, y, x + cw, y + ch] for y in ys for x in xs]
 
 
-def zoomeye(chunk, imgs, objs):
+def zoomeye(chunk, imgs, objs, tau=None, min_depth=0):
     """Best-first quadtree search per (question, object), batched across questions: every round each live search expands its
     best node (existence + latent confidence of its children) and checks the answering confidence of that node."""
     S = []
@@ -168,13 +169,15 @@ def zoomeye(chunk, imgs, objs):
             s["steps"] += 1
             if -negp > s["best_score"]:
                 s["best"], s["best_score"] = v, -negp
-            if p >= a.tau:                     # confident enough to answer from this view (at the root: no zoom needed)
+            depth = s.setdefault("depth", {}).get(tuple(v), 0)
+            if p >= (tau if tau is not None else a.tau) and depth >= min_depth:   # confident enough to answer from this view
                 s["best"], s["done"] = v, True
                 continue
             if s["steps"] >= a.max_steps:
                 s["done"] = True
                 continue
             for c in children(v, s["stop"]):
+                s["depth"][tuple(c)] = depth + 1
                 kid_jobs.append((s, c))
         img_of = lambda s, c: fit(imgs[s["qi"]].crop(tuple(round(t) for t in c)), 1024 * 1024)
         ex = pyes(gen([dict(prompt=chat(1, f'Is there a {s["obj"]} in the image? Answer yes or no.'), multi_modal_data={"image": [img_of(s, c)]})
@@ -209,7 +212,9 @@ for meth in a.methods.split(","):
     for c0 in range(0, len(items), a.chunk):
         chunk = items[c0:c0 + a.chunk]
         imgs = [Image.open(it["path"]).convert("RGB") for it in chunk]
-        res = zoomrefine(chunk, imgs) if meth == "zoomrefine" else zoomeye(chunk, imgs, [OBJ[it["qid"]][:2] for it in chunk])
+        objs_ = [OBJ[it["qid"]][:2] for it in chunk]
+        res = (zoomrefine(chunk, imgs) if meth == "zoomrefine" else zoomrefine(chunk, imgs, 4 * 1024 * 1024) if meth == "zoomrefine4" else
+               zoomeye(chunk, imgs, objs_, tau=0.8, min_depth=1) if meth == "zoomeye_d1" else zoomeye(chunk, imgs, objs_))
         for it, r in zip(chunk, res):
             out_rows.append(dict(method=meth, qid=it["qid"], cat=it["cat"], label=it["label"], correct=int(r["pred"] == it["label"]), **r))
         print(f"  [{time.time() - t1:.0f}s] {meth}: {c0 + len(chunk)}/{len(items)}", flush=True)

@@ -47,6 +47,7 @@ ap.add_argument("--tag", default="", help="appended to the saved file names")
 ap.add_argument("--attn", default="", help="attention seeds from attn_loc.py, used by the attn strategy")
 ap.add_argument("--gpu_util", type=float, default=0.8)
 ap.add_argument("--max_model_len", type=int, default=16384)
+ap.add_argument("--req_chunk", type=int, default=512, help="requests built and sent per vLLM call (bounds CPU memory; from JensPars, treebench-mem-fix)")
 a = ap.parse_args()
 PX = {"512": 512 * 512, "1m": 1024 * 1024, "2m": 2 * 1024 * 1024, "4m": 4 * 1024 * 1024}
 mname = a.model.split("/")[-1]
@@ -97,13 +98,20 @@ def quads(text):
             re.findall(r"(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)", text)]
 
 
+def gen_chunked(jobs, make, sp, tag):
+    """Build and run requests a.req_chunk at a time, so the rendered views never all sit in memory at once
+    (the tile check alone is ~20k views on TreeBench). Outputs come back in job order, as with gen."""
+    for c in range(0, len(jobs), a.req_chunk):
+        yield from gen([make(*j) for j in jobs[c:c + a.req_chunk]], sp, tag)
+
+
 def localize(jobs, px):
     """jobs: [(item index, view, object)] -> list of box lists (original-image pixels), in the model's order."""
-    reqs = [dict(prompt=chat(f'Locate the {o} in the image. Output its bounding box in JSON format: '
-                             f'[{{"bbox_2d": [x1, y1, x2, y2], "label": "{o}"}}]. If there are several, output all of them.'),
-                 multi_modal_data={"image": [render_view(imgs[i], v, px)]}) for i, v, o in jobs]
+    make = lambda i, v, o: dict(prompt=chat(f'Locate the {o} in the image. Output its bounding box in JSON format: '
+                                            f'[{{"bbox_2d": [x1, y1, x2, y2], "label": "{o}"}}]. If there are several, output all of them.'),
+                                multi_modal_data={"image": [render_view(imgs[i], v, px)]})
     out = []
-    for (i, v, o), r in zip(jobs, gen(reqs, SP_LOC, "loc")):
+    for (i, v, o), r in zip(jobs, gen_chunked(jobs, make, SP_LOC, "loc")):
         vw, vh = v[2] - v[0], v[3] - v[1]
         bs = []
         for x1, y1, x2, y2 in quads(r.outputs[0].text):
@@ -117,10 +125,10 @@ def localize(jobs, px):
 
 def p_yes(jobs, px):
     """jobs: [(item index, view, object)] -> P(yes) of 'Is there a <object> in this image?' (yes / (yes + no))."""
-    reqs = [dict(prompt=chat(f"Is there a {o} in this image? Answer yes or no."),
-                 multi_modal_data={"image": [render_view(imgs[i], v, px)]}) for i, v, o in jobs]
+    make = lambda i, v, o: dict(prompt=chat(f"Is there a {o} in this image? Answer yes or no."),
+                                multi_modal_data={"image": [render_view(imgs[i], v, px)]})
     out = []
-    for r in gen(reqs, SP_YN, "yn"):
+    for r in gen_chunked(jobs, make, SP_YN, "yn"):
         y = n = 0.0
         for lp in (r.outputs[0].logprobs or [{}])[0].values():
             t = (lp.decoded_token or "").strip().lower()
