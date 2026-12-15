@@ -124,6 +124,84 @@ for label, i, j in STESTS:
             t["m"][m] = dict(p=p, win=b, loss=c, d=100 * (np.mean([u[q]["correct"] for q in qids]) - np.mean([v[q]["correct"] for q in qids])))
     scan["tests"].append(t)
 
+# ---------------- closing the gap: box search (boxes/<model>/*.json, results/<model>_loc.jsonl, _traj.jsonl) ----------------
+def slabel(spec, tag=""):
+    kind, rest = spec.split("@")
+    p = rest.split(":")
+    res_ = {"1m": "1 MP", "4m": "native ≤4 MP"}[p[0]]
+    if kind == "one":
+        return f"One shot, {res_}"
+    if kind == "ref":
+        return f"Refine from {res_}, λ {p[1]}, {p[2]} rounds"
+    if kind == "tree":
+        return f"Stack of {p[3]} candidates from {res_}, λ {p[1]}, {p[2]} rounds, yes/no pick"
+    return (f"Tile search{' (coarse tiles)' if tag else ''}: top {p[3]} tile{'s' if p[3] != '1' else ''} + 2 full-image candidates, "
+            f"{p[2]} rounds, yes/no pick")
+
+
+ORDER = ["one@1m", "one@4m", "ref@1m:0.5:2", "ref@1m:0.5:4", "ref@1m:0.3:4", "ref@1m:0.7:2", "ref@4m:0.5:3", "tree@1m:0.5:3:3",
+         "tree@4m:0.5:3:3", "tiles@1m:0.5:0:1", "tiles@1m:0.5:1:1", "tiles@1m:0.5:0:2", "tiles@1m:0.5:2:1", "tiles@1m:0.5:2:2"]
+gap = dict(loc=[], acc=[], tests=[])
+TOKRUN = {}   # *_tok.json: the same strategy rerun with token counting; its tokens fill the original row
+for m in models:
+    for f in sorted(os.listdir(f"{HERE}/boxes/{m}")) if os.path.isdir(f"{HERE}/boxes/{m}") else []:
+        if f.endswith("_tok.json"):
+            d = json.load(open(f"{HERE}/boxes/{m}/{f}"))
+            TOKRUN[(m, d["spec"])] = sum(d["tokens"].values()) / len(qids)
+for m in models:
+    for f in sorted(os.listdir(f"{HERE}/boxes/{m}")) if os.path.isdir(f"{HERE}/boxes/{m}") else []:
+        if f.endswith("_tok.json"):
+            continue
+        d = json.load(open(f"{HERE}/boxes/{m}/{f}"))
+        tag = "_coarse" if f.endswith("_coarse.json") else ""
+        mt = d["metrics"]
+        gap["loc"].append(dict(model=m, spec=d["spec"] + tag, label=slabel(d["spec"], tag), order=ORDER.index(d["spec"]) + (0.5 if tag else 0),
+                               view=mt["all"]["view_hit"], dev=mt["dev"]["view_hit"], held=mt["held"]["view_hit"], box=mt["all"]["box_hit"],
+                               iou=mt["all"]["iou"], calls=sum(d["calls"].values()) / len(qids),
+                               tok=(sum(d["tokens"].values()) / len(qids)) if d.get("tokens") else TOKRUN.get((m, d["spec"]) if not tag else None)))
+gap["loc"].sort(key=lambda r: (r["order"], models.index(r["model"])))
+
+
+def loadsrc(f, src):
+    out = {}
+    if os.path.exists(f):
+        for line in open(f):
+            r = json.loads(line)
+            if r["src"] == src:
+                out.setdefault(r["arm"], {})[r["qid"]] = (r["correct"], r["pred"])
+    return out
+
+
+GROWS = [("Oracle box (V* annotation)", "", "gt"), ("One shot, 1 MP", "", "pred"), ("One shot, native ≤4 MP", "_loc", "one4m"),
+         ("Refine from native, λ 0.5, 3 rounds", "_loc", "ref4m"), ("Stack of 3 from native, λ 0.5, 3 rounds, yes/no pick", "_loc", "tree4m"),
+         ("Tile search, top 2 tiles, 2 rounds, yes/no pick", "_loc", "tiles")]
+G = {}
+for m in models:
+    for label, suf, src in GROWS:
+        d = loadsrc(f"{HERE}/results/{m}{suf}.jsonl", src)
+        if src == "tiles":
+            d.update(loadsrc(f"{HERE}/results/{m}_traj.jsonl", "tiles"))
+        G[(m, src)] = d
+for label, suf, src in GROWS:
+    row = dict(label=label, acc={})
+    for m in models:
+        d = G[(m, src)]
+        row["acc"][m] = {arm: dict(all=100 * np.mean([d[arm][q][0] for q in qids]), dev=100 * np.mean([d[arm][q][0] for q in qids if int(q) % 2 == 0]),
+                                   held=100 * np.mean([d[arm][q][0] for q in qids if int(q) % 2 == 1]))
+                         for arm in ("img+crop", "img+vid", "img+traj") if arm in d and len(d[arm]) == len(qids)}
+    gap["acc"].append(row)
+for arm in ("img+crop", "img+vid"):
+    for src in ("one4m", "tiles"):
+        t = dict(label=f"{'tile search' if src == 'tiles' else 'one shot, native'} vs oracle, {'crop' if arm == 'img+crop' else 'zoom video'}", m={})
+        for m in models:
+            u, v = G[(m, src)].get(arm), G[(m, "gt")].get(arm)
+            if u and v and len(u) == len(v) == len(qids):
+                p, b, c = mcnemar([u[q][0] for q in qids], [v[q][0] for q in qids])
+                t["m"][m] = dict(p=p, win=b, loss=c, d=100 * (np.mean([u[q][0] for q in qids]) - np.mean([v[q][0] for q in qids])))
+        gap["tests"].append(t)
+TILES = {m: json.load(open(f"{HERE}/boxes/{m}/tiles_1m_0.5_2_2.json"))["res"] for m in models
+         if os.path.exists(f"{HERE}/boxes/{m}/tiles_1m_0.5_2_2.json")}
+
 # ---------------- example selection (main model) ----------------
 M = res[a.main]
 pat = {}
@@ -220,6 +298,18 @@ for d, key in chosen:
         for b in r["boxes"]:
             dr.rectangle([v * s for v in b], outline=(232, 69, 44), width=3)
         e["input"] = jpg(vis, f"q{q}_input.jpg")
+    if a.main in TILES and q in TILES[a.main]:
+        T = TILES[a.main][q]
+        tr = T["trace"][:2]
+        tf = R.render(im, R.traj_script(tr, T["boxes"][:len(tr)], W, H), a.frame_px, max_frames=a.max_frames, margin=1.0) if tr else []
+        GL = G.get((a.main, "tiles"), {})
+        e["search"] = dict(objs=T["objs"], boxes=[[round(v) for v in b] for b in T["boxes"]],
+                           steps=[dict(obj=t_["obj"], score=t_["score"], ncand=t_["ncand"],
+                                       views=[dict(view=[round(v) for v in st["view"]], box=None if st["box"] is None else [round(v) for v in st["box"]],
+                                                   found=st.get("found")) for st in t_["steps"]]) for t_ in tr],
+                           crops=[jpg(R.final_view(im, b, a.frame_px), f"q{q}_scrop{i}.jpg") for i, b in enumerate(T["boxes"][:2])],
+                           video=mp4(tf, f"q{q}_straj.mp4") if tf else None, nframes=len(tf),
+                           ans={arm: dict(ok=GL[arm][q][0], p=GL[arm][q][1]) for arm in ("img+crop", "img+vid", "img+traj") if arm in GL and q in GL[arm]})
     if any(q in ress1.get(m, {}).get("img+vid", {}) for m in models):
         sf, sviews, smag = R.snake(im, a.frame_px, 1.0, 0.2, 30, hold=1)
         sstrip = Image.new("RGB", (len(sf) * (fw // 5 + 3), fh // 5), (11, 20, 51))
@@ -237,7 +327,7 @@ for d, key in chosen:
 allq = [dict(qid=d["question_id"], cat=d["category"], q=d["text"].split("\n")[0], label=d["label"],
              a={m: "".join(res[m][arm][d["question_id"]]["pred"] or "-" for arm in ARMS if arm in res[m]) for m in models})
         for d in items]
-data = dict(models=models, main=a.main, arms=ARMS, names=NAMES, acc=acc, tests=tests, accp=accp, testsp=testsp, boxq=boxq, scan=scan, ex=ex, allq=allq,
+data = dict(models=models, main=a.main, arms=ARMS, names=NAMES, acc=acc, tests=tests, accp=accp, testsp=testsp, boxq=boxq, scan=scan, gap=gap, ex=ex, allq=allq,
             frame_px=a.frame_px, max_frames=a.max_frames)
 json.dump(data, open(f"{OUT}/data.json", "w"))
 tpl = open(f"{HERE}/report_template.html").read()

@@ -35,6 +35,9 @@ ap.add_argument("--view_px", type=int, default=1024 * 1024, help="pixels of a re
 ap.add_argument("--max_up", type=float, default=3.0, help="largest upsampling of a refinement view")
 ap.add_argument("--margin", type=float, default=3.0, help="zoom target = box x margin (min side --min_side)")
 ap.add_argument("--min_side", type=float, default=160.0)
+ap.add_argument("--tile_mag", type=float, default=1.0, help="tiles = snake views of width frame_width / tile_mag (1 = native-res 640 px views)")
+ap.add_argument("--tile_px", type=int, default=512 * 512, help="pixels a tile is rendered at for the yes/no check")
+ap.add_argument("--tag", default="", help="appended to the saved file names")
 ap.add_argument("--gpu_util", type=float, default=0.8)
 a = ap.parse_args()
 PX = {"1m": 1024 * 1024, "4m": 4 * 1024 * 1024}
@@ -64,7 +67,7 @@ llm = LLM(model=a.model, max_model_len=16384, limit_mm_per_prompt={"image": 1, "
 SP_LOC = SamplingParams(temperature=0.0, max_tokens=200)
 SP_YN = SamplingParams(temperature=0.0, max_tokens=1, logprobs=20)
 SP_OBJ = SamplingParams(temperature=0.0, max_tokens=60)
-CALLS = {}
+CALLS, TOK = {}, {}
 
 
 def chat(text, image=True):
@@ -83,7 +86,9 @@ def render_view(img, v, px):
 
 def gen(reqs, sp, tag):
     CALLS[tag] = CALLS.get(tag, 0) + len(reqs)
-    return llm.generate(reqs, sp, use_tqdm=False) if reqs else []
+    outs = llm.generate(reqs, sp, use_tqdm=False) if reqs else []
+    TOK[tag] = TOK.get(tag, 0) + sum(len(o.prompt_token_ids) for o in outs)
+    return outs
 
 
 def quads(text):
@@ -176,9 +181,9 @@ def search(kind, P, lam=0.5, K=0, B=1, T=0):
         for i, os_ in enumerate(OBJS):
             W, H = imgs[i].size
             fw, fh = R.frame_size(W, H, 512 * 512)
-            tiles = [[cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2] for cx, cy, w, h in R.snake_views(W, H, fw / fh, fw)]
+            tiles = [[cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2] for cx, cy, w, h in R.snake_views(W, H, fw / fh, fw / a.tile_mag)]
             tj += [(i, j, t) for j in range(len(os_)) for t in tiles]
-        py = p_yes([(i, t, OBJS[i][j]) for i, j, t in tj], 512 * 512)   # tiles at native resolution
+        py = p_yes([(i, t, OBJS[i][j]) for i, j, t in tj], a.tile_px)
         best = {}
         for (i, j, t), p in zip(tj, py):
             best.setdefault((i, j), []).append((p, t))
@@ -249,6 +254,7 @@ OBJS = objects()
 print("objects, first 5:", OBJS[:5], flush=True)
 for spec in a.strategies.split(","):
     CALLS.clear()
+    TOK.clear()
     kind, rest = spec.split("@")
     parts = rest.split(":")
     P = PX[parts[0]]
@@ -260,9 +266,9 @@ for spec in a.strategies.split(","):
     t1 = time.time()
     res = search(kind, P, **kw)
     m = dict(all=metrics(res), dev=metrics(res, 0), held=metrics(res, 1))
-    name = spec.replace("@", "_").replace(":", "_")
-    json.dump(dict(spec=spec, metrics=m, calls=dict(CALLS), sec=time.time() - t1, res=res), open(f"{HERE}/boxes/{mname}/{name}.json", "w"))
+    name = spec.replace("@", "_").replace(":", "_") + a.tag
+    json.dump(dict(spec=spec, metrics=m, calls=dict(CALLS), tokens=dict(TOK), sec=time.time() - t1, res=res), open(f"{HERE}/boxes/{mname}/{name}.json", "w"))
     print(f"{mname} {spec:22s} view_hit dev {m['dev']['view_hit']:5.1f} held {m['held']['view_hit']:5.1f} | all: box_hit "
           f"{m['all']['box_hit']:5.1f} view_hit {m['all']['view_hit']:5.1f} iou {m['all']['iou']:.3f}  "
-          f"calls/q {sum(CALLS.values()) / len(items):5.1f}  {time.time() - t1:5.0f}s", flush=True)
+          f"calls/q {sum(CALLS.values()) / len(items):5.1f}  prompt tok/q {sum(TOK.values()) / len(items):6.0f}  {time.time() - t1:5.0f}s", flush=True)
 print(f"total {time.time() - t0:.0f}s")

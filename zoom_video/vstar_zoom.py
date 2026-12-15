@@ -42,7 +42,7 @@ ap.add_argument("--snake_mag", type=float, default=1.0, help="frame px per sourc
 ap.add_argument("--snake_overlap", type=float, default=0.2)
 ap.add_argument("--snake_max_pos", type=int, default=30, help="views per image; larger images get slightly wider views")
 ap.add_argument("--suffix", default="", help="appended to the output file name")
-ap.add_argument("--boxes_file", default="", help="boxes JSON from refine_loc.py, used by --src file")
+ap.add_argument("--boxes_file", default="", help="name=path,... of boxes JSONs from refine_loc.py; each name is usable as a --src")
 ap.add_argument("--chunk", type=int, default=16)
 ap.add_argument("--gpu_util", type=float, default=0.85)
 ap.add_argument("--dump", type=int, default=3, help="contact sheets of the first k videos")
@@ -67,6 +67,8 @@ DESC = {
                 "photo and zooms in on the part(s) that matter for the question.\n",
 }
 DESC["img+vid8"] = DESC["img+shuf"] = DESC["img+vid"]
+DESC["img+traj"] = ("The image is the full photo. The video was made from the same photo: the camera searches the photo and zooms in "
+                    "on the part(s) that matter for the question.\n")
 SNAKE = ("the camera zooms in and scans the whole photo in a snake pattern: along the top row from left to right, then the next "
          "row from right to left, and so on")
 ORDER = "in snake order (top row left to right, next row right to left, and so on)"
@@ -156,7 +158,7 @@ def prompt(n_img, n_vid, text):
     return proc.apply_chat_template([{"role": "user", "content": content}], tokenize=False, add_generation_prompt=True)
 
 
-def req(arm, it, full, views, frames, desc=DESC):
+def req(arm, it, full, views, frames, desc=DESC, traj=None):
     t = desc[arm] + it["text"]
     if arm in ("img", "img4"):
         return dict(prompt=prompt(1, 0, t), multi_modal_data={"image": [full]}), 0
@@ -170,6 +172,8 @@ def req(arm, it, full, views, frames, desc=DESC):
     fr = frames
     if arm == "img+vid8":
         fr = [frames[round(i * (len(frames) - 1) / 7)] for i in range(8)] if len(frames) > 8 else frames
+    if arm == "img+traj":
+        fr = traj
     if arm == "img+shuf":
         fr = frames[:]
         random.Random(int(it["qid"])).shuffle(fr)
@@ -180,7 +184,7 @@ def req(arm, it, full, views, frames, desc=DESC):
 
 
 items = load()
-BF = json.load(open(a.boxes_file))["res"] if a.boxes_file else {}
+BF = {kv.split("=")[0]: json.load(open(kv.split("=")[1]))["res"] for kv in a.boxes_file.split(",") if kv}
 rows, t0, dumped = [], time.time(), 0
 for c0 in range(0, len(items), a.chunk):
     chunk = items[c0:c0 + a.chunk]
@@ -190,9 +194,9 @@ for c0 in range(0, len(items), a.chunk):
     if "gt" in SRCS:
         for it in chunk:
             boxes[(it["qid"], "gt")] = (it["gt"], True)
-    if "file" in SRCS:
+    for name, bf in BF.items():
         for it in chunk:
-            boxes[(it["qid"], "file")] = (BF[it["qid"]]["boxes"][:2], True)
+            boxes[(it["qid"], name)] = (bf[it["qid"]]["boxes"][:2], True)
     if "pred" in SRCS:
         lr = [dict(prompt=prompt(1, 0, LOC.format(q=it["q"])), multi_modal_data={"image": [f]}) for it, f in zip(chunk, fulls)]
         for it, im, o in zip(chunk, imgs, llm.generate(lr, SPL, use_tqdm=False)):
@@ -220,13 +224,17 @@ for c0 in range(0, len(items), a.chunk):
             if dumped < a.dump and (src == "gt" or src.startswith("snake")):
                 sheet(frames, views, f"{a.out}/sheets/{tag}_q{it['qid']}.png")
                 dumped += 1
+            traj = None
+            if "img+traj" in ARMS and src in BF:
+                tr = BF[src][it["qid"]]["trace"][:2]
+                traj = R.render(im, R.traj_script(tr, bx[:len(tr)], *im.size), a.frame_px, max_frames=a.max_frames, margin=1.0) if tr else frames
             for arm in ARMS:
-                if arm in ("img", "img4") or (src == "snake2" and arm in ("img+crop", "crop")):  # snake2 views = snake1 views
+                if arm in ("img", "img4") or (src == "snake2" and arm in ("img+crop", "crop")) or (arm == "img+traj" and traj is None):
                     continue
-                r, nf = req(arm, it, full, views, frames, DESC_SCAN if src.startswith("snake") else DESC)
+                r, nf = req(arm, it, full, views, frames, DESC_SCAN if src.startswith("snake") else DESC, traj)
                 reqs.append(r)
                 sps.append(sp_for(it["text"]))
-                meta.append(dict(arm=arm, src=src, nf=nf, box_ok=ok, hit=hit(it["gt"], bx) if src in ("pred", "file") else None, loc=locs.get(it["qid"]),
+                meta.append(dict(arm=arm, src=src, nf=nf, box_ok=ok, hit=hit(it["gt"], bx) if src == "pred" or src in BF else None, loc=locs.get(it["qid"]),
                                  mag=None if mag is None else round(mag, 3), nviews=len(bx),
                                  boxes=[[round(v) for v in b] for b in bx]))
         for m in meta[s0:]:

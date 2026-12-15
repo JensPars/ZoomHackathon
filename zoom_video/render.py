@@ -119,3 +119,15 @@ def snake(img, pixels=512 * 512, mag=1.0, overlap=0.2, max_pos=30, hold=1, zoom_
     if len(cams) % 2:
         cams.append(cams[-1])
     return [cam_crop(img, c, (fw, fh)) for c in cams], views, fw / views[0][2]
+
+
+def traj_script(trace, final_boxes, W, H):
+    """Camera keyframes along the search: full view, then for each object its search views (tile, refinement views) and
+    its final box x 1.6 (the same final view as the zoom arms)."""
+    keys = [{"box": None, "hold": 1}]
+    for tr, b in zip(trace, final_boxes):
+        for st in tr["steps"][1:]:
+            keys.append({"box": st["view"], "hold": 0})
+        cx, cy, w, h = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, (b[2] - b[0]) * 1.6, (b[3] - b[1]) * 1.6
+        keys.append({"box": [max(0, cx - w / 2), max(0, cy - h / 2), min(W, cx + w / 2), min(H, cy + h / 2)], "hold": 3})
+    return keys
