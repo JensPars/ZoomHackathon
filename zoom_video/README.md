@@ -65,6 +65,17 @@ Qwen3-VL has one vision encoder (2B 407M, 4B 415M, 8B 576M parameters; no video-
 
 The identical image prompt agrees with itself on 99 to 100% of questions across runs, so the video path does flip 3 to 9% of answers, but the flips go both ways: no consistent accuracy change for a single picture (2 of 18 tests at p < 0.05, about chance). The video gains come from what the frames show and how they are packed.
 
+## TreeBench (tile search on a second benchmark)
+
+`prep_treebench.py` writes TreeBench (405 questions, `HaochenWang/TreeBench`) in the V* folder layout, with its `target_instances` as the oracle boxes; `vstar_zoom.py` and `refine_loc.py` take it with `--data`. `jobs/treebench_tiles.sh` is one LSF job (DTU HPC, one A100) that converts the data, runs the one-shot 4 MP and tile-search box searches, answers with the plain image, oracle, one-shot and tile-search boxes, and scores with `score_treebench.py` (overall, Perception / Reasoning, the 10 categories, box mIoU).
+
+```
+mkdir -p logs && N=20 bsub < zoom_video/jobs/treebench_tiles.sh   # smoke test, first 20 questions
+mkdir -p logs && bsub < zoom_video/jobs/treebench_tiles.sh        # all 405
+```
+
+TreeBench differences to keep in mind: up to 11 options (answers A to F); the 68 Perception/OCR questions have the question and options only in the image (the text says "Recognize the question and options in the image and answer it."), so the allowed letters come from the `multi-choice options` column and the object-naming step has no object names to work with; 78 questions have 3 or more targets while the search keeps at most 2 objects, which caps their mIoU; index 330 has its option columns split wrongly in the TSV and is re-read from the full options text.
+
 ## Files
 
 - `render.py`: camera tools. Zoom / tour paths (constant zoom ratio, eased pan, crops always from the original), `final_view` (the crop a zoom ends on), `snake` (native-resolution snake scan).

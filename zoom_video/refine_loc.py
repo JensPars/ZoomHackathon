@@ -29,6 +29,8 @@ RAW = "/work3/monka/TTAugV2/data/vstar_raw"
 HERE = "/work3/monka/Hackt"
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", default="Qwen/Qwen3-VL-8B-Instruct")
+ap.add_argument("--data", default=RAW, help="benchmark folder in V* layout (V* itself, or prep_treebench.py output)")
+ap.add_argument("--out", default=HERE, help="boxes are saved to <out>/boxes/<model>/")
 ap.add_argument("--strategies", default="one@1m")
 ap.add_argument("--n", type=int, default=0)
 ap.add_argument("--view_px", type=int, default=1024 * 1024, help="pixels of a refinement view")
@@ -42,15 +44,15 @@ ap.add_argument("--gpu_util", type=float, default=0.8)
 a = ap.parse_args()
 PX = {"1m": 1024 * 1024, "4m": 4 * 1024 * 1024}
 mname = a.model.split("/")[-1]
-os.makedirs(f"{HERE}/boxes/{mname}", exist_ok=True)
+os.makedirs(f"{a.out}/boxes/{mname}", exist_ok=True)
 
 
 def load():
     out = []
-    for line in open(f"{RAW}/test_questions.jsonl"):
+    for line in open(f"{a.data}/test_questions.jsonl"):
         d = json.loads(line)
-        ann = json.load(open(f"{RAW}/{d['image'].replace('.jpg', '.json')}"))
-        out.append(dict(qid=d["question_id"], path=f"{RAW}/{d['image']}", q=d["text"].split("\n")[0], cat=d["category"],
+        ann = json.load(open(f"{a.data}/{d['image'].replace('.jpg', '.json')}"))
+        out.append(dict(qid=d["question_id"], path=f"{a.data}/{d['image']}", q=d.get("question", d["text"].split("\n")[0]), cat=d["category"],
                         gt=[[x, y, x + w, y + h] for x, y, w, h in ann["bbox"]]))
     return out[:a.n] if a.n else out
 
@@ -267,7 +269,7 @@ for spec in a.strategies.split(","):
     res = search(kind, P, **kw)
     m = dict(all=metrics(res), dev=metrics(res, 0), held=metrics(res, 1))
     name = spec.replace("@", "_").replace(":", "_") + a.tag
-    json.dump(dict(spec=spec, metrics=m, calls=dict(CALLS), tokens=dict(TOK), sec=time.time() - t1, res=res), open(f"{HERE}/boxes/{mname}/{name}.json", "w"))
+    json.dump(dict(spec=spec, metrics=m, calls=dict(CALLS), tokens=dict(TOK), sec=time.time() - t1, res=res), open(f"{a.out}/boxes/{mname}/{name}.json", "w"))
     print(f"{mname} {spec:22s} view_hit dev {m['dev']['view_hit']:5.1f} held {m['held']['view_hit']:5.1f} | all: box_hit "
           f"{m['all']['box_hit']:5.1f} view_hit {m['all']['view_hit']:5.1f} iou {m['all']['iou']:.3f}  "
           f"calls/q {sum(CALLS.values()) / len(items):5.1f}  prompt tok/q {sum(TOK.values()) / len(items):6.0f}  {time.time() - t1:5.0f}s", flush=True)
