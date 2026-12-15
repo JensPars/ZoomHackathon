@@ -57,6 +57,16 @@ details summary{cursor:pointer;color:var(--teal);min-height:32px;display:flex;al
 .more{color:var(--mute);font-size:14.5px;margin-top:12px}
 nav.scroll{display:flex;gap:18px;white-space:nowrap;padding:12px max(5vw,16px);border-block:1px solid var(--line);font-size:15px}
 nav a{text-decoration:none;color:var(--mute)}
+#frames{border-top:1px solid var(--line)}
+#frames .viz{--s1:#338ced;--s2:#e76624;--s3:#00a888}
+.flegend{display:flex;flex-wrap:wrap;gap:8px 22px;margin:6px 0 14px;font-size:15px}
+.flegend span{display:inline-flex;align-items:center;gap:8px}
+.fgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 22px}
+@media(max-width:900px){.fgrid{grid-template-columns:minmax(0,1fr)}}
+.fp{margin:0}.fp figcaption{color:var(--mute);font-size:14.5px;margin:0 0 4px}
+.fbox{position:relative}.fbox svg{display:block;width:100%;height:230px;overflow:visible}
+.tip{position:absolute;top:6px;pointer-events:none;background:#070d24;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13.5px;line-height:1.45;white-space:nowrap;z-index:2}
+.tip b{font-variant-numeric:tabular-nums}
 footer{padding:24px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -72,7 +82,7 @@ footer{padding:24px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1p
 </div>
 <div class="chart" id="chart"></div>
 </div></header>
-<nav class="scroll" aria-label="Sections"><a href="#setup">Setup</a><a href="#results">All results</a><a href="#tests">Paired tests</a><a href="#pred">Model's own box</a><a href="#scan">Snake scan</a><a href="#gap">Closing the gap</a><a href="#examples">Examples</a><a href="#allq">Every question</a></nav>
+<nav class="scroll" aria-label="Sections"><a href="#setup">Setup</a><a href="#results">All results</a><a href="#tests">Paired tests</a><a href="#frames">Frames and order</a><a href="#pred">Model's own box</a><a href="#scan">Snake scan</a><a href="#gap">Closing the gap</a><a href="#examples">Examples</a><a href="#allq">Every question</a></nav>
 
 <section class="band alt" id="setup"><div class="wrap">
 <h2>Same target, three ways to show it</h2>
@@ -95,6 +105,17 @@ footer{padding:24px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1p
 <h2>Paired tests</h2>
 <p>Exact McNemar test on the same 191 questions. Wins and losses count questions that only one of the two arms gets right. One V* question is 0.52 points.</p>
 <div class="scroll"><table class="stack" id="ttab"></table></div>
+</div></section>
+
+<section class="band" id="frames"><div class="wrap">
+<h2 id="ftitle">Smoother helps up to about 16 frames, and order only matters inside each frame pair</h2>
+<p>Full image + video, in order: 2 frames 67.0 / 72.3 / 72.3 (2B / 4B / 8B), 8 frames 89.0 / 94.8 / 92.7, 16 frames 92.1 / 94.2 / 96.9, then flat (8B video alone reaches 99.0 at 32 frames). Shuffling single frames loses at every N ≥ 4 for every model (2 to 9 points; significant on its own at 4B 4 and 8 frames, 2B and 8B 16 frames), while shuffling whole frame pairs costs nothing (never significant). So the order of the views is not what the model uses; what hurts is merging two unrelated views into one token group, which is also why a straight cut (2 frames: the full view and the crop share one token group) does badly.</p>
+<p id="flead">Oracle box. Each video starts on the full view and ends on the same zoomed-in view; only the number of frames in between changes. The camera path is rendered at about 1.03× zoom per frame (60 to 180 frames) and N frames are taken evenly from it, so fewer frames means bigger jumps (N = 2 is a straight cut from the full image to the crop). <b>Shuffled frames</b>: the same N frames in random order. <b>Shuffled pairs</b>: Qwen3-VL merges every two consecutive frames into one set of tokens, so shuffling single frames also merges unrelated views; shuffling whole pairs breaks the order but keeps each merged pair intact. More frames also means more tokens (N/2 × 260), which the shuffled versions share. Dashed line: the same model with the zoomed-in image instead of the video.</p>
+<div class="viz">
+<div class="flegend" id="flegend"></div>
+<div class="fgrid" id="fgrid"></div>
+<details style="margin-top:16px"><summary>Table view and paired tests</summary><div class="scroll"><table id="ftab"></table></div></details>
+</div>
 </div></section>
 
 <section class="band" id="pred"><div class="wrap">
@@ -181,6 +202,49 @@ if (D.gap && D.gap.loc.length) {
   document.getElementById('gtest').innerHTML = `<thead><tr><th>Paired test (all 191)</th>${D.models.map(m => `<th>${esc(short(m))}</th>`).join('')}</tr></thead><tbody>${
     D.gap.tests.map(t => `<tr><td>${esc(t.label)}</td>${D.models.map(m => { const x = t.m[m]; return x ? `<td class="n"><b class="${x.p < 0.05 ? (x.d > 0 ? 'ok' : 'bad') : ''}">${x.d >= 0 ? '+' : ''}${x.d.toFixed(1)}</b> &nbsp;${x.win}/${x.loss}, p=${x.p < 0.001 ? '<0.001' : x.p.toFixed(3)}</td>` : '<td></td>'; }).join('')}</tr>`).join('')}</tbody>`;
 } else document.getElementById('gap').hidden = true;
+if (D.frames && D.frames.models.length) {
+  const F = D.frames, NS = F.ns, BASES = [['vid', 'video only', 'crop only'], ['img+vid', 'full image + video', 'full image + crop']];
+  const SER = [['in order', 'var(--s1)', '', 'c'], ['shuffled frames', 'var(--s2)', '6 4', 's'], ['shuffled pairs', 'var(--s3)', '2 3', 't']];
+  const mark = (k, x, y, c) => k === 'c' ? `<circle cx="${x}" cy="${y}" r="4.5" fill="${c}" stroke="var(--bg)" stroke-width="1.5"/>`
+    : k === 's' ? `<rect x="${x - 4.5}" y="${y - 4.5}" width="9" height="9" fill="${c}" stroke="var(--bg)" stroke-width="1.5"/>`
+    : `<path d="M${x},${y - 5.5}L${x + 5.5},${y + 4.5}L${x - 5.5},${y + 4.5}Z" fill="${c}" stroke="var(--bg)" stroke-width="1.5"/>`;
+  document.getElementById('flegend').innerHTML = SER.map(([n, c, d, k]) => `<span><svg width="34" height="14" aria-hidden="true"><line x1="1" y1="7" x2="33" y2="7" stroke="${c}" stroke-width="2" stroke-dasharray="${d}"/>${mark(k, 17, 7, c)}</svg>${esc(n)}</span>`).join('')
+    + `<span><svg width="34" height="14" aria-hidden="true"><line x1="1" y1="7" x2="33" y2="7" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="6 4"/></svg>zoomed-in image (oracle)</span>`;
+  const vals = [];
+  for (const m of F.models) for (const [b] of BASES) { for (const [o] of SER) for (const p of F.series[m][b][o]) vals.push(p.acc); vals.push(F.refs[m][b]); }
+  const lo = Math.floor(Math.min(...vals) / 10) * 10, hi = Math.min(100, Math.ceil(Math.max(...vals) / 10) * 10);
+  const grid = document.getElementById('fgrid');
+  grid.innerHTML = BASES.map(([b, bn]) => F.models.map(m => `<figure class="fp" data-m="${esc(m)}" data-b="${b}"><figcaption>${esc(short(m))}, ${bn}</figcaption><div class="fbox"><svg role="img" aria-label="${esc(short(m))} ${bn}: accuracy against number of frames"></svg><div class="tip" hidden></div></div></figure>`).join('')).join('');
+  const L2 = Math.log2, X0 = L2(NS[0]), X1 = L2(NS[NS.length - 1]);
+  const draw = () => { for (const fig of grid.querySelectorAll('.fp')) {
+    const m = fig.dataset.m, b = fig.dataset.b, svg = fig.querySelector('svg'), tip = fig.querySelector('.tip');
+    const W = svg.clientWidth, H = 230, l = 34, r = 70, t = 10, bt = 30;
+    const x = n => l + (L2(n) - X0) / (X1 - X0) * (W - l - r), y = v => t + (hi - v) / (hi - lo) * (H - t - bt);
+    let g = '';
+    for (let v = lo; v <= hi; v += 10) g += `<line x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${l - 6}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}</text>`;
+    for (const n of NS) g += `<text x="${x(n)}" y="${H - 10}" text-anchor="middle" font-size="12" fill="var(--mute)">${n}</text>`;
+    const ref = F.refs[m][b];
+    g += `<line x1="${l}" x2="${W - r}" y1="${y(ref)}" y2="${y(ref)}" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W - r + 6}" y="${y(ref) + 4}" font-size="12" fill="var(--mute)">${b === 'vid' ? 'crop' : 'img+crop'} ${ref.toFixed(1)}</text>`;
+    for (const [o, c, d, k] of SER) { const pts = F.series[m][b][o];
+      g += `<path d="${pts.map((p, i) => (i ? 'L' : 'M') + x(p.n) + ',' + y(p.acc)).join('')}" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="${d}" stroke-linejoin="round" stroke-linecap="round"/>`;
+      g += pts.map(p => mark(k, x(p.n), y(p.acc), c)).join(''); }
+    g += `<line class="hair" x1="0" x2="0" y1="${t}" y2="${H - bt}" stroke="var(--ink)" stroke-width="1" opacity="0"/><rect x="${l - 12}" y="0" width="${W - l - r + 24}" height="${H}" fill="transparent" class="hit"/>`;
+    svg.innerHTML = g;
+    const hair = svg.querySelector('.hair'), hit = svg.querySelector('.hit');
+    const show = ev => { const px = ev.clientX - svg.getBoundingClientRect().left;
+      const n = NS.reduce((a, c) => Math.abs(x(c) - px) < Math.abs(x(a) - px) ? c : a, NS[0]);
+      hair.setAttribute('x1', x(n)); hair.setAttribute('x2', x(n)); hair.setAttribute('opacity', '0.5');
+      const first = F.series[m][b]['in order'].find(p => p.n === n);
+      tip.innerHTML = `<div>${n} frames, ${first ? Math.round(first.tok) : ''} prompt tokens</div>` + SER.map(([o, c]) => { const p = F.series[m][b][o].find(q => q.n === n); return p ? `<div><span style="color:${c}">●</span> ${esc(o)} <b>${p.acc.toFixed(1)}</b></div>` : ''; }).join('') + `<div style="color:var(--mute)">${b === 'vid' ? 'crop' : 'img+crop'} ${ref.toFixed(1)}</div>`;
+      tip.hidden = false; const tx = x(n) > W / 2 ? x(n) - tip.offsetWidth - 12 : x(n) + 12; tip.style.left = tx + 'px'; };
+    hit.addEventListener('pointermove', show); hit.addEventListener('pointerleave', () => { tip.hidden = true; hair.setAttribute('opacity', '0'); });
+  } };
+  const fro = new ResizeObserver(draw); fro.observe(grid);
+  const pv = x => x ? `${x.win}/${x.loss}, p=${x.p < 0.001 ? '<0.001' : x.p.toFixed(3)}` : '';
+  document.getElementById('ftab').innerHTML = `<thead><tr><th>Model</th><th>Input</th><th>Frames</th><th>Tokens</th><th>In order</th><th>Shuffled frames</th><th>Shuffled pairs</th><th>In order vs shuffled frames (wins/losses)</th><th>In order vs shuffled pairs</th></tr></thead><tbody>${
+    F.tests.map(r => { const S = F.series[r.model][r.base], g = o => (S[o].find(p => p.n === r.n) || {}).acc; const tk = (S['in order'].find(p => p.n === r.n) || {}).tok;
+      return `<tr><td>${esc(short(r.model))}</td><td>${r.base === 'vid' ? 'video only' : 'full image + video'}</td><td class="n">${r.n}</td><td class="n">${tk ? Math.round(tk) : ''}</td><td class="n">${g('in order')?.toFixed(1) ?? ''}</td><td class="n">${g('shuffled frames')?.toFixed(1) ?? ''}</td><td class="n">${r.n === 2 ? '' : (g('shuffled pairs')?.toFixed(1) ?? '')}</td><td>${pv(r.s)}</td><td>${pv(r.p)}</td></tr>`; }).join('')}</tbody>`;
+} else document.getElementById('frames').hidden = true;
 const one = (r) => r ? `<b class="${r.ok ? 'ok' : 'bad'}">${esc(r.p || '?')}</b> ${r.ok ? '✓' : '✗'}` : '';
 const sAns = (e, k) => `<div class="ans">${D.models.map(m => { const r = (e.scan.ans[m]||{})[k]; return r ? `<div><span>${esc(short(m))}</span><b class="${r.ok ? 'ok' : 'bad'}">${esc(r.p || '?')}</b><span>${r.ok ? '✓' : '✗'} ${esc(e.options[r.p] || '')}</span></div>` : ''; }).join('')}</div>`;
 document.getElementById('exlead').textContent = `Picked from ${short(D.main)} by its oracle-box outcome (greedy / zoomed-in image / zoom video), mixing helpful and harmful cases. Top row of each card: the annotated (oracle) box, answers of all three models. Next rows: ${short(D.main)}'s one-shot box, then ${short(D.main)}'s tile search (its steps, crop and trajectory video). Last row: the box-free snake scan (answers of all three models).`;

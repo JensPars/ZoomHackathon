@@ -202,6 +202,39 @@ for arm in ("img+crop", "img+vid"):
 TILES = {m: json.load(open(f"{HERE}/boxes/{m}/tiles_1m_0.5_2_2.json"))["res"] for m in models
          if os.path.exists(f"{HERE}/boxes/{m}/tiles_1m_0.5_2_2.json")}
 
+# ---------------- smoothness: accuracy vs number of frames (results/<model>_frames.jsonl) ----------------
+NS = [2, 4, 8, 16, 32, 48]
+fdata = dict(ns=NS, models=[], series={}, refs={}, tests=[])
+for m in models:
+    f = f"{HERE}/results/{m}_frames.jsonl"
+    if not os.path.exists(f):
+        continue
+    F = {}
+    for line in open(f):
+        r = json.loads(line)
+        F.setdefault(r["arm"], {})[r["qid"]] = r
+    if not all(len(F.get(f"{b}@{n}", {})) == len(qids) for b in ("img+vid", "vid") for n in NS):
+        continue
+    fdata["models"].append(m)
+    for b in ("img+vid", "vid"):
+        for o, suf in (("in order", ""), ("shuffled frames", "s"), ("shuffled pairs", "p")):
+            pts = []
+            for n in NS:
+                d = F.get(f"{b}@{n}{suf}") if (n, suf) != (2, "p") else F.get(f"{b}@{n}")
+                if d and len(d) == len(qids):
+                    pts.append(dict(n=n, acc=100 * np.mean([d[q]["correct"] for q in qids]), tok=float(np.mean([d[q]["ptok"] for q in qids]))))
+            fdata["series"].setdefault(m, {}).setdefault(b, {})[o] = pts
+        for n in NS:
+            u = F[f"{b}@{n}"]
+            row = dict(model=m, base=b, n=n)
+            for o, suf in (("s", "s"), ("p", "p")):
+                v = F.get(f"{b}@{n}{suf}")
+                if v and len(v) == len(qids) and (n, suf) != (2, "p"):
+                    p_, w, l = mcnemar([u[q]["correct"] for q in qids], [v[q]["correct"] for q in qids])
+                    row[o] = dict(p=p_, win=w, loss=l)
+            fdata["tests"].append(row)
+    fdata["refs"][m] = {"img+vid": acc[m]["img+crop"]["all"], "vid": acc[m]["crop"]["all"], "greedy": acc[m]["img"]["all"]}
+
 # ---------------- example selection (main model) ----------------
 M = res[a.main]
 pat = {}
@@ -327,7 +360,7 @@ for d, key in chosen:
 allq = [dict(qid=d["question_id"], cat=d["category"], q=d["text"].split("\n")[0], label=d["label"],
              a={m: "".join(res[m][arm][d["question_id"]]["pred"] or "-" for arm in ARMS if arm in res[m]) for m in models})
         for d in items]
-data = dict(models=models, main=a.main, arms=ARMS, names=NAMES, acc=acc, tests=tests, accp=accp, testsp=testsp, boxq=boxq, scan=scan, gap=gap, ex=ex, allq=allq,
+data = dict(models=models, main=a.main, arms=ARMS, names=NAMES, acc=acc, tests=tests, accp=accp, testsp=testsp, boxq=boxq, scan=scan, gap=gap, frames=fdata, ex=ex, allq=allq,
             frame_px=a.frame_px, max_frames=a.max_frames)
 json.dump(data, open(f"{OUT}/data.json", "w"))
 tpl = open(f"{HERE}/report_template.html").read()

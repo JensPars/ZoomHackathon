@@ -40,6 +40,18 @@ The model lists the objects named in the question (text-only call; annotation na
 
 Tile search vs oracle, paired McNemar on 191 questions: crop −0.5 / +0.0 / −1.0, zoom video −0.5 / −0.5 / +1.0, none significant (one-shot native vs oracle zoom video: 4B −6.3, p = 0.004; 8B −5.8, p = 0.013). Cost of the tile search: about 54 calls per question, mostly one-token yes/no checks, 25.0k (4B) / 25.8k (8B) prompt tokens, about 7.5× one native-resolution image. A search-trajectory video (camera follows the search's own views) scores 89.5 / 95.3 / 97.4. Methods were compared on dev (even question ids) and the held-out half (odd ids) agrees; still, every number here is on V* itself, so confirm on another benchmark (HR-Bench, MME-RealWorld) before trusting the exact gaps.
 
+## Accuracy vs number of frames (oracle box)
+
+![accuracy vs frames](report/frames.png)
+
+Every video starts on the full view and ends on the same zoomed-in view; N frames are taken evenly from a fine camera path (about 1.03x zoom per frame), so fewer frames means bigger jumps (N = 2 is a straight cut). Shuffled frames: the same N frames in random order. Shuffled pairs: Qwen3-VL merges every two consecutive frames into one token group, so the order of whole pairs is shuffled while each pair stays intact.
+
+- In order, full image + video: 2 frames 67.0 / 72.3 / 72.3 (2B / 4B / 8B), 8 frames 89.0 / 94.8 / 92.7, 16 frames 92.1 / 94.2 / 96.9, then flat. 8B with the video alone reaches 99.0 at 32 frames.
+- Shuffling single frames loses at every N >= 4 for every model (2 to 9 points; significant on its own at 4B 4 and 8 frames, 2B and 8B 16 frames). Shuffling whole pairs costs nothing (never significant).
+- So the order of the views is not what the model uses; what hurts is merging two unrelated views into one token group, which is also why a straight cut (full view and crop in one token group) does badly. More frames also means more tokens (N/2 x 260); the shuffled versions use the same frames and tokens.
+
+Reproduce: `vstar_zoom.py --src gt --suffix _frames --arms "img,img+vid@2,vid@2,img+vid@4s,..."` (arm `<base>@<N>[s|p]`), then `make_report.py` and `plot_frames.py`.
+
 ## Files
 
 - `render.py`: camera tools. Zoom / tour paths (constant zoom ratio, eased pan, crops always from the original), `final_view` (the crop a zoom ends on), `snake` (native-resolution snake scan).

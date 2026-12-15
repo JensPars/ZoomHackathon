@@ -45,6 +45,7 @@ ap.add_argument("--suffix", default="", help="appended to the output file name")
 ap.add_argument("--boxes_file", default="", help="name=path,... of boxes JSONs from refine_loc.py; each name is usable as a --src")
 ap.add_argument("--chunk", type=int, default=16)
 ap.add_argument("--gpu_util", type=float, default=0.85)
+ap.add_argument("--max_num_seqs", type=int, default=0, help="cap on requests in flight (0 = vLLM default); lowers activation peaks")
 ap.add_argument("--dump", type=int, default=3, help="contact sheets of the first k videos")
 ap.add_argument("--out", default="/work3/monka/Hackt/results")
 a = ap.parse_args()
@@ -139,7 +140,7 @@ from vllm.sampling_params import StructuredOutputsParams  # noqa: E402
 
 proc = AutoProcessor.from_pretrained(a.model)
 llm = LLM(model=a.model, max_model_len=32768, limit_mm_per_prompt={"image": 48, "video": 1},
-          gpu_memory_utilization=a.gpu_util, seed=0)
+          gpu_memory_utilization=a.gpu_util, seed=0, **({"max_num_seqs": a.max_num_seqs} if a.max_num_seqs else {}))
 _SP = {}
 
 
@@ -158,7 +159,29 @@ def prompt(n_img, n_vid, text):
     return proc.apply_chat_template([{"role": "user", "content": content}], tokenize=False, add_generation_prompt=True)
 
 
-def req(arm, it, full, views, frames, desc=DESC, traj=None):
+def nframes_video(dense, spec, qid):
+    """spec = '<N>' (N frames evenly spaced along the fine path, in order), '<N>s' (same frames shuffled), '<N>p' (same frames,
+    order of the fused frame pairs shuffled: order destroyed, each fused pair intact)."""
+    n = int(spec.rstrip("sp"))
+    fr = [dense[round(i * (len(dense) - 1) / (n - 1))] for i in range(n)]
+    rng = random.Random(int(qid) * 1000 + n)
+    if spec.endswith("s"):
+        rng.shuffle(fr)
+    elif spec.endswith("p"):
+        pairs = [fr[i:i + 2] for i in range(0, n, 2)]
+        rng.shuffle(pairs)
+        fr = [f for pr in pairs for f in pr]
+    return fr
+
+
+def req(arm, it, full, views, frames, desc=DESC, traj=None, dense=None):
+    if "@" in arm:
+        base, spec = arm.split("@")
+        fr = nframes_video(dense, spec, it["qid"])
+        vid = (np.stack([np.asarray(f) for f in fr]), vmeta(len(fr)))
+        if base == "vid":
+            return dict(prompt=prompt(0, 1, desc["vid"] + it["text"]), multi_modal_data={"video": [vid]}), len(fr)
+        return dict(prompt=prompt(1, 1, desc["img+vid"] + it["text"]), multi_modal_data={"image": [full], "video": [vid]}), len(fr)
     t = desc[arm] + it["text"]
     if arm in ("img", "img4"):
         return dict(prompt=prompt(1, 0, t), multi_modal_data={"image": [full]}), 0
@@ -224,6 +247,9 @@ for c0 in range(0, len(items), a.chunk):
             if dumped < a.dump and (src == "gt" or src.startswith("snake")):
                 sheet(frames, views, f"{a.out}/sheets/{tag}_q{it['qid']}.png")
                 dumped += 1
+            dense = None
+            if any("@" in arm for arm in ARMS):   # fine camera path (about 1.03x zoom per frame) to sample N frames from
+                dense = R.render(im, R.zoom_script(bx), a.frame_px, max_frames=0, ratio=1.03, pan_step=0.05)
             traj = None
             if "img+traj" in ARMS and src in BF:
                 tr = BF[src][it["qid"]]["trace"][:2]
@@ -231,7 +257,7 @@ for c0 in range(0, len(items), a.chunk):
             for arm in ARMS:
                 if arm in ("img", "img4") or (src == "snake2" and arm in ("img+crop", "crop")) or (arm == "img+traj" and traj is None):
                     continue
-                r, nf = req(arm, it, full, views, frames, DESC_SCAN if src.startswith("snake") else DESC, traj)
+                r, nf = req(arm, it, full, views, frames, DESC_SCAN if src.startswith("snake") else DESC, traj, dense)
                 reqs.append(r)
                 sps.append(sp_for(it["text"]))
                 meta.append(dict(arm=arm, src=src, nf=nf, box_ok=ok, hit=hit(it["gt"], bx) if src == "pred" or src in BF else None, loc=locs.get(it["qid"]),
