@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code video VQA sprint</title>
+<meta name="claude:search" content="A two-day research sprint plan for answering image questions by turning the image into a video with code (zooms, tours, aligned blinks, wipes, floods along lines, counting reveals, try-fit pieces, chart drop lines, depth reveals) and feeding it to a vision-language model's video pathway, compared with world-model videos. It has SVG pipeline diagrams, a tested Python toolkit with a simple call interface for small models, a three-person schedule, an experiment matrix, research questions and a reading list. Looks like a navy research poster with teal and yellow diagrams.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@800&family=Red+Hat+Mono:wght@400&family=Red+Hat+Text:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--alt:#0e1a42;--panel:#141e48;--line:#2c3874;--ink:#eef1ff;--mute:#aab4e2;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0 0 .5em}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:19px;line-height:1.25}
+p{margin:0 0 1em;max-width:72ch}a{color:var(--teal)}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}.alt{background:var(--alt)}.wrap{max-width:1240px;margin:0 auto}
+.scroll{overflow-x:auto}figure{margin:0}figcaption{color:var(--mute);font-size:14.5px;margin-top:10px;max-width:90ch}
+svg{display:block;width:100%;height:auto}
+pre{background:#070d24;border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;font:13.5px/1.5 "Red Hat Mono",ui-monospace,monospace;margin:0}
+code{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:.92em;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:14.5px}td b{color:var(--teal)}
+button{font:600 15px "Red Hat Text",sans-serif;background:var(--teal);color:#0b1433;border:0;border-radius:8px;padding:0 16px;min-height:44px;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.hero .lead{font-size:clamp(17px,1.6vw,19px);max-width:80ch}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 22px}
+.chips span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:15px}
+.chips b{color:var(--yel)}
+nav.scroll{display:flex;gap:18px;white-space:nowrap;padding:12px max(5vw,16px);border-block:1px solid var(--line);font-size:15px}
+nav a{text-decoration:none;color:var(--mute)}nav a:hover{color:var(--ink)}
+.f1{min-width:720px}
+</style>
+<header class="band hero"><div class="wrap">
+<h1>Turn the image into a video, with code</h1>
+<p class="lead">A short program can turn any image into a video that makes the evidence obvious. It can zoom to a small object, tour two objects, number instances one by one, alternate two crops, or move a depth-based camera. Every pixel stays real, unlike world-model videos, which can invent details. A director (rules, the VLM itself through a nine-verb interface, or later a learned policy) writes the script, code renders it, and the VLM answers by watching the video. Code-based tools in the literature return images (Thyme, VTool-R1, CodeV), and video-based reasoning relies on generative models (MindJourney, CollabVR). We found no work that renders a video with code and lets the model watch it.</p>
+<div class="chips"><span><b>Day 1</b> toolkit v0 and the gate: does a code video beat the same content shown as images?</span><span><b>Day 2</b> VLM director, many question types, one world-model comparison</span><span><b>Team</b> 3 people, 3 lanes</span></div>
+<figure class="scroll">
+<svg class="f1" viewBox="0 0 900 330" role="img" aria-label="Pipeline: image and question go to a director that writes a tool script; a code toolkit renders a video from real pixels; a video VLM answers in one pass. A world-model branch is used only for new viewpoints and is checked against the image. Easy questions exit early.">
+<defs>
+<marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#eef1ff"/></marker>
+<marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#f7e463"/></marker>
+<marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#e8452c"/></marker>
+</defs>
+<g font-family="Red Hat Text, sans-serif" fill="#eef1ff" font-size="14" text-anchor="middle">
+<path d="M160,52V44H300V52" fill="none" stroke="#aab4e2"/><text x="230" y="36" fill="#aab4e2" font-size="13">rules, the VLM, or a policy</text>
+<path d="M330,52V44H490V52" fill="none" stroke="#4fc1c6" stroke-width="2"/><text x="410" y="36" fill="#4fc1c6" font-size="13" font-weight="600">code: every pixel real</text>
+<path d="M610,52V44H740V52" fill="none" stroke="#aab4e2"/><text x="675" y="36" fill="#aab4e2" font-size="13">video pathway, one pass</text>
+<g fill="#141e48" stroke="#2c3874" stroke-width="1.5">
+<rect x="10" y="70" width="120" height="96" rx="10"/><rect x="160" y="70" width="140" height="96" rx="10"/><rect x="330" y="70" width="160" height="96" rx="10" stroke="#4fc1c6" stroke-width="2"/><rect x="610" y="70" width="130" height="96" rx="10" stroke="#4fc1c6"/><rect x="770" y="70" width="120" height="96" rx="10"/>
+</g>
+<rect x="25" y="82" width="90" height="54" rx="3" fill="#22306a"/><path d="M25,120L55,104L80,116L115,98V136H25z" fill="#2c3d86"/><circle cx="98" cy="124" r="4" fill="#f7e463"/>
+<text x="70" y="156" font-size="13">image + question</text>
+<text x="230" y="102" font-weight="600" font-size="16">Director</text><text x="230" y="125" font-size="13" fill="#aab4e2">writes a script</text><text x="230" y="143" font-size="13" fill="#aab4e2">of tool calls</text>
+<text x="410" y="92" font-weight="600" font-size="16">Toolkit</text>
+<g fill="none" stroke="#4fc1c6" stroke-width="1.4"><rect x="344" y="102" width="28" height="22"/><rect x="354" y="109" width="14" height="11"/><rect x="384" y="102" width="28" height="22"/><rect x="424" y="104" width="16" height="18"/><rect x="446" y="104" width="16" height="18"/></g>
+<text x="398" y="118" font-size="12" fill="#f7e463">1 2</text><circle cx="432" cy="113" r="3" fill="#f7e463"/><circle cx="454" cy="113" r="3" fill="#f7e463"/><rect x="451" y="117" width="6" height="4" fill="#f7e463"/>
+<text x="410" y="150" font-size="13" fill="#aab4e2">zoom, count, blink, …</text>
+<text x="675" y="102" font-weight="600" font-size="16">Video VLM</text><text x="675" y="125" font-size="13" fill="#aab4e2">watches</text><text x="675" y="143" font-size="13" fill="#aab4e2">the video</text>
+<text x="830" y="124" font-weight="600" font-size="16">Answer</text>
+<g stroke="#eef1ff" stroke-width="1.6" marker-end="url(#m1)"><line x1="131" y1="118" x2="158" y2="118"/><line x1="301" y1="118" x2="328" y2="118"/><line x1="491" y1="118" x2="608" y2="118"/><line x1="741" y1="118" x2="768" y2="118"/></g>
+<text x="550" y="108" font-size="13">frames + tags</text>
+<path d="M260,167V220H328" fill="none" stroke="#e8452c" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#m3)"/>
+<rect x="330" y="196" width="160" height="48" rx="8" fill="none" stroke="#e8452c" stroke-dasharray="5 4"/><text x="410" y="216" fill="#e8452c" font-weight="600">World model</text><text x="410" y="234" fill="#e8452c" font-size="12">new viewpoints only</text>
+<line x1="491" y1="220" x2="508" y2="220" stroke="#e8452c" stroke-width="1.6" marker-end="url(#m3)"/>
+<rect x="510" y="196" width="80" height="48" rx="8" fill="none" stroke="#e8452c" stroke-dasharray="5 4"/><text x="550" y="216" fill="#e8452c" font-weight="600">Verify</text><text x="550" y="234" fill="#e8452c" font-size="12">vs the image</text>
+<path d="M591,220H640V169" fill="none" stroke="#e8452c" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#m3)"/>
+<path d="M70,167V298H830V170" fill="none" stroke="#f7e463" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#m2)"/>
+<text x="450" y="290" fill="#f7e463" font-size="13">image pass already confident → answer now, no video</text>
+</g>
+</svg>
+<figcaption>Figure 1. The director decides which video would make the answer obvious, code renders it from real pixels, and the same VLM watches it. Takeaway: imagination enters only for viewpoints the image does not contain, and only after a check against the image.</figcaption>
+</figure>
+</div></header>
+
+<nav class="scroll" aria-label="Sections"><a href="#tiers">Code vs imagination</a><a href="#toolkit">Toolkit</a><a href="#catalog">Tool catalog</a><a href="#camera">Camera tools</a><a href="#director">Interface</a><a href="#plan">2-day plan</a><a href="#experiments">Experiments</a><a href="#questions">Research questions</a><a href="#directions">Directions</a><a href="#papers">Papers</a></nav>
+
+<style>.f2{min-width:720px}</style>
+<section class="band alt" id="tiers"><div class="wrap">
+<h2>Code first, imagination last</h2>
+<p>World models are more general, since they can show the back of an object or a new viewpoint. They also invent things, and fine text, counts and small attributes are exactly what VQA asks about. The toolkit therefore orders video sources by how much they invent and starts from the left.</p>
+<figure class="scroll">
+<svg class="f2" viewBox="0 0 900 262" role="img" aria-label="Four tiers of image-to-video sources from pixel moves to drawn marks, geometry, and imagination; generality grows to the right and faithfulness to the left.">
+<defs>
+<marker id="m4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#aab4e2"/></marker>
+</defs>
+<g font-family="Red Hat Text, sans-serif" fill="#eef1ff" font-size="13" text-anchor="middle">
+<line x1="40" y1="26" x2="858" y2="26" stroke="#aab4e2" stroke-width="1.5" marker-end="url(#m4)"/><text x="860" y="18" text-anchor="end" fill="#aab4e2">more general</text>
+<line x1="858" y1="232" x2="42" y2="232" stroke="#aab4e2" stroke-width="1.5" marker-end="url(#m4)"/><text x="40" y="254" text-anchor="start" fill="#aab4e2">more faithful, cheaper, replayable</text>
+<g fill="#141e48" stroke-width="2"><rect x="20" y="44" width="200" height="170" rx="10" stroke="#4fc1c6"/><rect x="233" y="44" width="200" height="170" rx="10" stroke="#4fc1c6" stroke-dasharray="2 0"/><rect x="446" y="44" width="200" height="170" rx="10" stroke="#f7e463"/><rect x="659" y="44" width="200" height="170" rx="10" stroke="#e8452c" stroke-dasharray="6 4"/></g>
+<g font-size="15" font-weight="600"><text x="120" y="70">T0 Pixel moves</text><text x="333" y="70">T1 Drawn marks</text><text x="546" y="70">T2 Geometry</text><text x="759" y="70">T3 Imagination</text></g>
+<g fill="#aab4e2"><text x="120" y="94">zoom, pan, tour, scan,</text><text x="120" y="111">rotate, rectify</text><text x="333" y="94">numbers, spotlight,</text><text x="333" y="111">blink, rulers, traces</text><text x="546" y="94">depth parallax,</text><text x="546" y="111">layer lift</text><text x="759" y="94">world model,</text><text x="759" y="111">image-to-video</text></g>
+<text x="120" y="146" fill="#4fc1c6">every pixel real</text><text x="333" y="146" fill="#4fc1c6">real pixels + marks</text><text x="546" y="146" fill="#f7e463">invents thin edges</text><text x="759" y="146" fill="#e8452c">may invent content</text>
+<text x="120" y="168">milliseconds</text><text x="333" y="168">+ a detector</text><text x="546" y="168">+ a depth model</text><text x="759" y="168">seconds, a big GPU</text>
+<text x="120" y="194">details, text</text><text x="333" y="194">how many, which one</text><text x="546" y="194">which is closer</text><text x="759" y="194">what is behind</text>
+</g>
+</svg>
+<figcaption>Figure 2. Video sources ordered by how much they invent. Takeaway: use the leftmost tier that can show the evidence, and imagination only for views the image does not contain.</figcaption>
+</figure>
+</div></section>
+
+<style>.f4{min-width:720px}</style>
+<section class="band" id="toolkit"><div class="wrap">
+<h2>Twelve tools, one script format</h2>
+<p>Each tool turns a target (boxes in pixels, or a text query that SAM 3 or GroundingDINO resolves) into a short clip. A script chains clips, with two full-image frames between steps. Every frame carries a text tag with its tool, step and view box.</p>
+<figure class="scroll">
+<svg class="f4" viewBox="0 0 920 420" role="img" aria-label="Ten tool clips drawn on thumbnails. Top row camera moves: push-in, two-shot, scan, reading path, hold. Bottom row: spotlight, count, blink, trace, parallax.">
+<defs><marker id="m5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#4fc1c6"/></marker></defs>
+<g font-family="Red Hat Text, sans-serif" fill="#eef1ff" text-anchor="middle">
+<g fill="#1a2656" stroke="#2c3874"><rect x="10" y="16" width="168" height="112" rx="4"/><rect x="193" y="16" width="168" height="112" rx="4"/><rect x="376" y="16" width="168" height="112" rx="4"/><rect x="559" y="16" width="168" height="112" rx="4"/><rect x="742" y="16" width="168" height="112" rx="4"/>
+<rect x="10" y="225" width="168" height="112" rx="4"/><rect x="193" y="225" width="168" height="112" rx="4"/><rect x="376" y="225" width="168" height="112" rx="4"/><rect x="559" y="225" width="168" height="112" rx="4"/><rect x="742" y="225" width="168" height="112" rx="4"/></g>
+<g fill="none" stroke="#4fc1c6" stroke-width="1.6"><rect x="60" y="40" width="110" height="82"/><rect x="105" y="70" width="60" height="46"/></g>
+<rect x="128" y="90" width="26" height="20" fill="none" stroke="#f7e463" stroke-width="2"/><circle cx="141" cy="100" r="4" fill="#f7e463"/>
+<rect x="205" y="28" width="145" height="90" fill="none" stroke="#4fc1c6" stroke-dasharray="4 3"/>
+<circle cx="225" cy="100" r="4" fill="#f7e463"/><circle cx="330" cy="45" r="4" fill="#f7e463"/>
+<rect x="213" y="90" width="24" height="20" fill="none" stroke="#f7e463" stroke-width="2"/><rect x="318" y="35" width="24" height="20" fill="none" stroke="#f7e463" stroke-width="2"/>
+<path d="M238,96Q285,108 316,56" fill="none" stroke="#4fc1c6" stroke-width="1.8" marker-end="url(#m5)"/>
+<g stroke="#2c3874"><line x1="432" y1="16" x2="432" y2="128"/><line x1="488" y1="16" x2="488" y2="128"/><line x1="376" y1="53" x2="544" y2="53"/><line x1="376" y1="91" x2="544" y2="91"/></g>
+<polyline points="404,34 460,34 516,34 516,72 460,72 404,72 404,110 460,110 512,110" fill="none" stroke="#4fc1c6" stroke-width="1.8" marker-end="url(#m5)"/>
+<g fill="#f7e463"><circle cx="420" cy="46" r="3.5"/><circle cx="500" cy="82" r="3.5"/><circle cx="445" cy="118" r="3.5"/></g>
+<g fill="#2c3d86"><rect x="575" y="28" width="136" height="9" rx="2"/><rect x="575" y="48" width="136" height="9" rx="2"/><rect x="575" y="68" width="110" height="9" rx="2"/><rect x="575" y="88" width="136" height="9" rx="2"/><rect x="575" y="108" width="90" height="9" rx="2"/></g>
+<polyline points="575,33 711,33 575,53 711,53 575,73 685,73" fill="none" stroke="#4fc1c6" stroke-width="1.4" marker-end="url(#m5)"/>
+<rect x="570" y="24" width="72" height="17" fill="none" stroke="#f7e463" stroke-width="2"/>
+<path d="M742,90L790,66L830,80L870,58L910,72V128H742z" fill="#22306a"/><rect x="745" y="19" width="162" height="106" fill="none" stroke="#4fc1c6" stroke-width="2.4"/>
+<g fill="#c95a4a"><circle cx="50" cy="268" r="10"/><circle cx="150" cy="258" r="10"/></g>
+<rect x="10" y="225" width="168" height="112" rx="4" fill="#050a1f" opacity=".6"/>
+<circle cx="95" cy="300" r="12" fill="#e06a55" stroke="#f7e463" stroke-width="2.4"/>
+<g fill="#c95a4a"><circle cx="225" cy="262" r="7"/><circle cx="290" cy="308" r="7"/><circle cx="336" cy="252" r="7"/></g>
+<g fill="none" stroke="#f7e463" stroke-width="2"><rect x="214" y="251" width="22" height="22"/><rect x="279" y="297" width="22" height="22"/><rect x="325" y="241" width="22" height="22"/></g>
+<g fill="#f7e463" font-size="13" font-weight="600"><text x="210" y="247">1</text><text x="275" y="293">2</text><text x="321" y="237">3</text></g>
+<g fill="#22306a" stroke="#4fc1c6" stroke-width="1.6"><rect x="392" y="238" width="58" height="58"/><rect x="470" y="238" width="58" height="58"/></g>
+<circle cx="421" cy="267" r="10" fill="#c95a4a"/><circle cx="499" cy="267" r="10" fill="#c95a4a"/><rect x="506" y="246" width="12" height="9" fill="#f7e463"/>
+<text x="421" y="290" font-size="12" fill="#aab4e2">A</text><text x="499" y="290" font-size="12" fill="#aab4e2">B</text><text x="460" y="272" font-size="16" fill="#4fc1c6">⇄</text>
+<g font-size="11" fill="#aab4e2"><text x="400" y="322">A</text><text x="418" y="322">A</text><text x="436" y="322">B</text><text x="454" y="322">B</text><text x="472" y="322">A</text><text x="490" y="322">A</text><text x="508" y="322">B</text><text x="526" y="322">B</text></g>
+<g stroke="#aab4e2"><line x1="575" y1="235" x2="575" y2="325"/><line x1="575" y1="325" x2="715" y2="325"/></g>
+<polyline points="578,315 605,292 630,302 655,268 680,276 710,242" fill="none" stroke="#eef1ff" stroke-width="1.6"/>
+<rect x="642" y="256" width="30" height="24" fill="none" stroke="#f7e463" stroke-width="2"/>
+<path d="M676,262L700,240" stroke="#4fc1c6" stroke-width="1.8" marker-end="url(#m5)"/>
+<path d="M742,300L790,276L830,290L870,268L910,282V337H742z" fill="#22306a"/>
+<rect x="810" y="268" width="34" height="62" fill="#2c3d86"/><rect x="826" y="268" width="34" height="62" fill="none" stroke="#4fc1c6" stroke-dasharray="4 3"/>
+<path d="M812,258H852" stroke="#4fc1c6" stroke-width="1.8" marker-end="url(#m5)"/><text x="826" y="243" font-size="11" fill="#aab4e2">near moves more</text>
+<g font-size="15" font-weight="600"><text x="94" y="152">Push-in</text><text x="277" y="152">Two-shot</text><text x="460" y="152">Scan</text><text x="643" y="152">Reading path</text><text x="826" y="152">Hold</text>
+<text x="94" y="361">Spotlight</text><text x="277" y="361">Count</text><text x="460" y="361">Blink</text><text x="643" y="361">Trace</text><text x="826" y="361">Parallax (T2)</text></g>
+<g font-size="13"><text x="94" y="172">one small target</text><text x="277" y="172">relations, comparisons</text><text x="460" y="172">counting, “is there any”</text><text x="643" y="172">text, charts, tables</text><text x="826" y="172">scene-level questions</text>
+<text x="94" y="381">one object at a time</text><text x="277" y="381">reveal one by one</text><text x="460" y="381">alternate two crops</text><text x="643" y="381">camera follows a curve</text><text x="826" y="381">depth-based camera move</text></g>
+<g font-size="13" fill="#aab4e2"><text x="94" y="400">which one, attributes</text><text x="277" y="400">how many</text><text x="460" y="400">same or different</text><text x="643" y="400">line charts, maps, wires</text><text x="826" y="400">which is closer</text></g>
+</g>
+</svg>
+<figcaption>Figure 3. Teal shows the camera or the motion, yellow the evidence. The top row moves the camera; the bottom row adds marks or geometry. Takeaway: each question type has a tool whose video makes the evidence obvious.</figcaption>
+</figure>
+<div class="scroll" style="margin-top:22px"><table class="stack">
+<thead><tr><th>Tool</th><th>Video it makes</th><th>Questions</th><th>Tier</th></tr></thead>
+<tbody>
+<tr><td><b>zoom(box)</b></td><td>push-in to the target, then hold</td><td>small details, attributes</td><td>T0</td></tr>
+<tr><td><b>tour(boxes)</b></td><td>target A, pull back to both, target B</td><td>relations, comparisons</td><td>T0</td></tr>
+<tr><td><b>scan(grid)</b></td><td>serpentine over tiles at zoom 2 to 3</td><td>counting, existence, no named anchor</td><td>T0</td></tr>
+<tr><td><b>read(lines)</b></td><td>camera along text lines or chart parts</td><td>signs, documents, charts</td><td>T0</td></tr>
+<tr><td><b>rotate(angle), rectify(quad)</b></td><td>image turns upright or frontal</td><td>rotated or slanted text</td><td>T0</td></tr>
+<tr><td><b>trace(points)</b></td><td>camera follows a curve</td><td>line charts, maps, cables, mazes</td><td>T0</td></tr>
+<tr><td><b>spotlight(boxes)</b></td><td>others dimmed, one object at a time</td><td>which one, attribute binding</td><td>T1</td></tr>
+<tr><td><b>count(query)</b></td><td>instances appear with running numbers</td><td>how many</td><td>T1</td></tr>
+<tr><td><b>blink(a, b)</b></td><td>two crops alternate in place</td><td>same or different, small changes</td><td>T1</td></tr>
+<tr><td><b>measure(p, q)</b></td><td>a ruler grows between two points</td><td>which is longer, alignment</td><td>T1</td></tr>
+<tr><td><b>parallax(path)</b></td><td>depth-based camera move (3D Ken Burns style)</td><td>depth order, occlusion</td><td>T2</td></tr>
+<tr><td><b>imagine(path)</b></td><td>world-model camera move, then verified</td><td>other viewpoints, hidden sides</td><td>T3</td></tr>
+</tbody></table></div>
+</div></section>
+
+<style>
+.f5{min-width:720px}
+.fam{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:6px clamp(20px,3vw,40px);margin-top:26px}
+.fam article{padding:14px 0;border-bottom:1px solid var(--line)}
+.fam h3{color:var(--yel);margin-bottom:2px}
+.fam .bm{color:var(--mute);font-size:14.5px;margin:0 0 8px}
+.fam ul{list-style:none;padding:0;margin:0;display:grid;gap:5px}
+.fam li{font-size:15.5px;line-height:1.45}
+.fam li code{color:var(--teal);font-weight:600}
+.fam li i{font-style:normal;color:var(--teal)}
+.fam li i.p{color:var(--mute)}
+.legend{color:var(--mute);font-size:14.5px;margin-top:14px}
+</style>
+<section class="band alt" id="catalog"><div class="wrap">
+<h2>More tools, one per question family</h2>
+<p>Common questions across V*, HR-Bench, BLINK, BlindTest, ChartQA and the spot-the-difference benchmarks fall into nine families. Each family gets videos whose motion carries the answer. In an aligned blink, only the difference moves. In a flood, the color reaches station B only if the line connects. In a try-fit, only the right piece looks seamless.</p>
+<figure class="scroll">
+<svg class="f5" viewBox="0 0 900 400" role="img" aria-label="Six three-frame storyboards: aligned blink for differences, wipe for before and after, flood for connectivity, try-fit for missing pieces, depth reveal for which is closer, and drop line for chart values.">
+<defs>
+<marker id="m6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#aab4e2"/></marker>
+<pattern id="st" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#1a2656"/><rect width="4" height="10" fill="#2c3d86"/></pattern>
+<pattern id="st2" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#1a2656"/><rect width="10" height="4" fill="#4a5bb0"/></pattern>
+</defs>
+<g font-family="Red Hat Text, sans-serif" font-size="12" fill="#eef1ff">
+<g font-size="14" font-weight="600"><text x="10" y="24">Find the difference: aligned blink</text><text x="460" y="24">Before and after: wipe</text><text x="10" y="154">Is A connected to B: flood</text><text x="460" y="154">Which piece fits: try-fit</text><text x="10" y="284">Which is closer: depth reveal</text><text x="460" y="284">Read a chart value: drop line</text></g>
+<g stroke="#aab4e2" stroke-width="1.4" marker-end="url(#m6)">
+<line x1="139" y1="79" x2="151" y2="79"/><line x1="284" y1="79" x2="296" y2="79"/><line x1="589" y1="79" x2="601" y2="79"/><line x1="734" y1="79" x2="746" y2="79"/>
+<line x1="139" y1="209" x2="151" y2="209"/><line x1="284" y1="209" x2="296" y2="209"/><line x1="589" y1="209" x2="601" y2="209"/><line x1="734" y1="209" x2="746" y2="209"/>
+<line x1="139" y1="339" x2="151" y2="339"/><line x1="284" y1="339" x2="296" y2="339"/><line x1="589" y1="339" x2="601" y2="339"/><line x1="734" y1="339" x2="746" y2="339"/>
+</g>
+<g fill="#1a2656"><rect x="10" y="40" width="125" height="78"/><rect x="155" y="40" width="125" height="78"/><rect x="300" y="40" width="125" height="78"/></g>
+<g fill="#2c3d86"><circle cx="45" cy="75" r="14"/><rect x="80" y="60" width="30" height="30"/><circle cx="190" cy="75" r="14"/><rect x="225" y="60" width="30" height="30"/><circle cx="335" cy="75" r="14"/><rect x="370" y="60" width="30" height="30"/></g>
+<circle cx="260" cy="103" r="6" fill="#f7e463"/>
+<g fill="#aab4e2" text-anchor="middle"><text x="72" y="133">A</text><text x="217" y="133">B, aligned to A</text><text x="362" y="133">A</text></g>
+<g fill="#1a2656"><rect x="460" y="40" width="125" height="78"/><rect x="605" y="40" width="125" height="78"/><rect x="750" y="40" width="125" height="78"/></g>
+<g fill="#2c3d86"><rect x="460" y="40" width="31" height="78"/><rect x="605" y="40" width="69" height="78"/><rect x="750" y="40" width="112" height="78"/></g>
+<g fill="#4a5bb0"><rect x="480" y="66" width="11" height="52"/><rect x="625" y="66" width="25" height="52"/><rect x="770" y="66" width="25" height="52"/></g>
+<g fill="#f7e463"><rect x="490" y="40" width="3" height="78"/><rect x="673" y="40" width="3" height="78"/><rect x="861" y="40" width="3" height="78"/></g>
+<text x="667" y="133" fill="#aab4e2" text-anchor="middle">after on the left of the edge, before on the right</text>
+<g fill="#1a2656"><rect x="10" y="170" width="125" height="78"/><rect x="155" y="170" width="125" height="78"/><rect x="300" y="170" width="125" height="78"/></g>
+<g fill="none" stroke-width="3"><polyline points="20,185 70,230 125,190" stroke="#e8452c"/><polyline points="165,185 215,230 270,190" stroke="#e8452c"/><polyline points="310,185 360,230 415,190" stroke="#f7e463"/>
+<polyline points="20,240 70,195 125,240" stroke="#3b4fd8"/><polyline points="165,240 215,195 270,240" stroke="#3b4fd8"/><polyline points="310,240 360,195 415,240" stroke="#3b4fd8"/>
+<polyline points="20,185 37,200" stroke="#f7e463"/><polyline points="165,185 215,230" stroke="#f7e463"/></g>
+<g fill="#eef1ff"><circle cx="20" cy="185" r="4"/><circle cx="125" cy="190" r="4"/><circle cx="165" cy="185" r="4"/><circle cx="270" cy="190" r="4"/><circle cx="310" cy="185" r="4"/><circle cx="415" cy="190" r="4"/></g>
+<text x="318" y="182" font-size="11">A</text><text x="402" y="183" font-size="11">B</text>
+<text x="217" y="263" fill="#aab4e2" text-anchor="middle">yellow follows the red line through the crossing</text>
+<g fill="url(#st)"><rect x="460" y="170" width="125" height="78"/><rect x="605" y="170" width="125" height="78"/><rect x="750" y="170" width="125" height="78"/></g>
+<rect x="535" y="190" width="30" height="30" fill="#070d24"/>
+<rect x="680" y="190" width="30" height="30" fill="url(#st2)" stroke="#e8452c" stroke-width="2"/><text x="684" y="204" font-size="11">A</text>
+<rect x="825" y="190" width="30" height="30" fill="url(#st)" stroke="#f7e463" stroke-width="2"/><text x="829" y="204" font-size="11">B</text>
+<g fill="#aab4e2" text-anchor="middle"><text x="522" y="263">hole</text><text x="667" y="263">piece A: seam visible</text><text x="812" y="263">piece B: seamless</text></g>
+<g fill="#1a2656"><rect x="10" y="300" width="125" height="78"/><rect x="155" y="300" width="125" height="78"/><rect x="300" y="300" width="125" height="78"/></g>
+<g opacity=".25"><path d="M10,340L50,318L90,335L135,312V378H10z" fill="#4a5bb0"/><rect x="85" y="330" width="16" height="30" fill="#4fc1c6"/></g>
+<rect x="30" y="345" width="34" height="33" fill="#f7e463"/>
+<g opacity=".25"><path d="M155,340L195,318L235,335L280,312V378H155z" fill="#4a5bb0"/></g>
+<rect x="230" y="330" width="16" height="30" fill="#4fc1c6"/><rect x="175" y="345" width="34" height="33" fill="#f7e463"/>
+<path d="M300,340L340,318L380,335L425,312V378H300z" fill="#4a5bb0"/><rect x="375" y="330" width="16" height="30" fill="#4fc1c6"/><rect x="320" y="345" width="34" height="33" fill="#f7e463"/>
+<g fill="#aab4e2" text-anchor="middle"><text x="72" y="393">nearest first</text><text x="217" y="393">then middle</text><text x="362" y="393">then far</text></g>
+<g fill="#1a2656"><rect x="460" y="300" width="125" height="78"/><rect x="605" y="300" width="125" height="78"/><rect x="750" y="300" width="125" height="78"/></g>
+<g stroke="#aab4e2" fill="none"><path d="M472,308V370H578"/><path d="M617,308V370H723"/><path d="M762,308V370H868"/></g>
+<g fill="#4a5bb0"><rect x="485" y="340" width="14" height="30"/><rect x="510" y="320" width="14" height="50"/><rect x="535" y="350" width="14" height="20"/><rect x="560" y="330" width="14" height="40"/>
+<rect x="630" y="340" width="14" height="30"/><rect x="655" y="320" width="14" height="50"/><rect x="680" y="350" width="14" height="20"/><rect x="705" y="330" width="14" height="40"/>
+<rect x="775" y="340" width="14" height="30"/><rect x="800" y="320" width="14" height="50"/><rect x="825" y="350" width="14" height="20"/><rect x="850" y="330" width="14" height="40"/></g>
+<g stroke="#f7e463" stroke-width="2" stroke-dasharray="4 3" fill="none"><path d="M662,320H640"/><path d="M807,320H762"/></g>
+<circle cx="762" cy="320" r="4" fill="#f7e463"/>
+<g fill="#aab4e2" text-anchor="middle"><text x="522" y="393">pick the bar</text><text x="667" y="393">line travels left</text><text x="812" y="393">value read at the axis</text></g>
+</g>
+</svg>
+<figcaption>Figure 4. Six storyboards, three frames each. Takeaway: the right motion turns a hard perception question into an easy one (what moved, where the color arrived, which piece looks seamless).</figcaption>
+</figure>
+<div class="fam">
+<article><h3>Find and read</h3><p class="bm">V*, HR-Bench single-instance, TextVQA, MME-RealWorld OCR</p><ul>
+<li><i>●</i> <code>zoom</code> push-in to the target</li>
+<li><i>●</i> <code>loupe</code> a magnifier glides over the whole scene, so context stays in view</li>
+<li><i>●</i> <code>read</code>, <code>rotate</code> camera along text lines, image turns upright</li>
+<li><i class="p">○</i> <code>exposure</code> brightness and contrast ramp for dark or washed-out regions</li></ul></article>
+<article><h3>Compare two images</h3><p class="bm">Spot-the-Diff, VLM-SubtleBench, VDiff-Bench, change detection</p><ul>
+<li><i>●</i> <code>flicker</code> align, then blink A and B; only changes move</li>
+<li><i>●</i> <code>wipe</code> a before/after edge sweeps across</li>
+<li><i>●</i> <code>diff_fade</code> changed pixels fade in as an overlay</li>
+<li><i>●</i> <code>split_panels</code> cuts a one-image puzzle into its two panels first</li></ul></article>
+<article><h3>Compare regions in one image</h3><p class="bm">BLINK relative reflectance, relative size and attribute questions</p><ul>
+<li><i>●</i> <code>blink</code> two crops alternate in place</li>
+<li><i>●</i> <code>swatch</code> each region's color as a big patch on neutral gray</li>
+<li><i>●</i> <code>lineup</code> instances cut out, on one baseline, one scale</li>
+<li><i class="p">○</i> <code>mirror</code> one half folds onto the other, for symmetry questions</li></ul></article>
+<article><h3>Count and enumerate</h3><p class="bm">BLINK counting, CountBenchQA, BlindTest grids and nested shapes</p><ul>
+<li><i>●</i> <code>count</code> instances appear with running numbers</li>
+<li><i>●</i> <code>sweep</code> a line passes rows, columns or crossings one at a time</li>
+<li><i>●</i> <code>scan</code> serpentine over tiles</li>
+<li><i class="p">○</i> <code>peel</code> counted instances fade out until none are left</li></ul></article>
+<article><h3>Relations and space</h3><p class="bm">V* relative position, BLINK relative depth, spatial relation, multi-view</p><ul>
+<li><i>●</i> <code>tour</code> A, both, B</li>
+<li><i>●</i> <code>depth_reveal</code> pixels appear from near to far</li>
+<li><i class="p">○</i> <code>connect</code> an arrow grows from A to B, so direction becomes motion</li>
+<li><i class="p">○</i> <code>parallax</code>, <code>interpolate</code> depth-based move, or frames between two views</li></ul></article>
+<article><h3>Lines, paths, connectivity</h3><p class="bm">BlindTest subway paths and line intersections, maps, mazes, wiring</p><ul>
+<li><i>●</i> <code>flood</code> color spreads along the seed's line, through crossings</li>
+<li><i>●</i> <code>sweep</code> intersections appear one by one</li>
+<li><i class="p">○</i> <code>trace</code> the camera follows a curve at high zoom</li></ul></article>
+<article><h3>Charts, tables, gauges, geometry</h3><p class="bm">ChartQA, PlotQA, gauges and clocks, MathVista geometry</p><ul>
+<li><i>●</i> <code>drop_line</code> a line carries a data point to the axes</li>
+<li><i>●</i> <code>isolate</code> one series color at a time, rest faded</li>
+<li><i class="p">○</i> <code>crosshair</code> row and column lines meet at the cell</li>
+<li><i class="p">○</i> <code>unwrap</code> a round dial unrolls into a straight scale</li>
+<li><i class="p">○</i> <code>construct</code> auxiliary lines and a protractor appear step by step</li></ul></article>
+<article><h3>Pick one candidate</h3><p class="bm">BLINK object localization, correspondence, jigsaw, IQ test</p><ul>
+<li><i>●</i> <code>cycle</code> one labeled candidate box or point at a time</li>
+<li><i>●</i> <code>try_fit</code> each piece pasted into the hole in turn</li></ul></article>
+<article><h3>Real or generated</h3><p class="bm">BLINK forensics</p><ul>
+<li><i>●</i> <code>loupe</code> over hands, text and edges</li>
+<li><i class="p">○</i> <code>residual</code> image and its high-frequency residual alternate</li></ul></article>
+</div>
+<p class="legend">● tested in render.py, ops.py or ops2.py on synthetic images; ○ to build.</p>
+<div class="codehead"><h3>ops2.py: comparison, counting, path and chart tools (tested)</h3><button id="c3">Copy code</button></div>
+<pre id="p3">"""More video tools, grouped by question type. Pixels come from the input images; marks are drawn on top.
+Needs pillow, numpy, opencv-python. Every tool returns a list of PIL frames; call fit() before encoding."""
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+YEL, GRAY = (247, 228, 99), (128, 128, 128)
+
+
+def _np(img):
+    return np.asarray(img.convert("RGB"))
+
+
+def _pil(a):
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
+def _font(img):
+    return ImageFont.load_default(size=max(16, img.size[0] // 40))
+
+
+def fit(frames, size):
+    return [f.resize(size, Image.LANCZOS) for f in frames]
+
+
+def label_boxes(img, boxes, start=0):
+    f = img.copy()
+    d, w = ImageDraw.Draw(f), max(2, img.size[0] // 300)
+    for i, b in enumerate(boxes):
+        d.rectangle(tuple(b), outline=YEL, width=w)
+        d.text((b[0] + 3, b[1] + 1), chr(65 + start + i), fill=YEL, font=_font(img))
+    return f
+
+
+# ---------- two images: find the difference, before / after ----------
+def split_panels(img):
+    """Spot-the-difference puzzles drawn as one image: cut at the most uniform column near the middle."""
+    a = _np(img).astype(np.float32)
+    W = a.shape[1]
+    lo, hi = int(W * 0.4), int(W * 0.6)
+    c = lo + int(a[:, lo:hi].std(axis=(0, 2)).argmin())
+    return img.crop((0, 0, c, img.height)), img.crop((c, 0, W, img.height))
+
+
+def register(a, b):
+    """Warp b onto a (ORB + RANSAC homography), so that only real changes move. Falls back to a resize."""
+    A, B = _np(a), _np(b.resize(a.size))
+    orb = cv2.ORB_create(2000)
+    ka, da = orb.detectAndCompute(cv2.cvtColor(A, cv2.COLOR_RGB2GRAY), None)
+    kb, db = orb.detectAndCompute(cv2.cvtColor(B, cv2.COLOR_RGB2GRAY), None)
+    if da is None or db is None:
+        return _pil(B)
+    m = sorted(cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=True).match(db, da), key=lambda x: x.distance)[:500]
+    if len(m) &lt; 12:
+        return _pil(B)
+    H, _ = cv2.findHomography(np.float32([kb[x.queryIdx].pt for x in m]),
+                              np.float32([ka[x.trainIdx].pt for x in m]), cv2.RANSAC, 3.0)
+    return _pil(B) if H is None else _pil(cv2.warpPerspective(B, H, a.size, borderMode=cv2.BORDER_REPLICATE))
+
+
+def flicker(a, b, cycles=4, align=True):
+    """Blink comparator for two images: A A B B ..., aligned first. Changes jump, everything else stays still."""
+    b = register(a, b) if align else b.resize(a.size)
+    return [a, a, b, b] * cycles
+
+
+def wipe(a, b, n=12, align=True):
+    """Before / after slider: an edge sweeps left to right with B on its left and A on its right."""
+    b = register(a, b) if align else b.resize(a.size)
+    A, B = _np(a), _np(b)
+    out = []
+    for i in range(n + 1):
+        x = round(A.shape[1] * i / n)
+        f = A.copy()
+        f[:, :x] = B[:, :x]
+        f[:, max(0, x - 2):x + 2] = YEL
+        out.append(_pil(f))
+    return out
+
+
+def diff_fade(a, b, n=6, thr=40, align=True):
+    """Changed pixels fade in as a yellow overlay on A ('what changed', 'how many differences')."""
+    b = register(a, b) if align else b.resize(a.size)
+    A, B = _np(a).astype(np.float32), _np(b).astype(np.float32)
+    m = (np.abs(A - B).max(axis=2) &gt; thr).astype(np.uint8)
+    m = cv2.dilate(cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)), np.ones((5, 5), np.uint8))
+    m = m[..., None].astype(np.float32)
+    out = [_pil(A * (1 - 0.7 * i / n * m) + np.float32(YEL) * 0.7 * i / n * m) for i in range(n + 1)]
+    return out + [out[-1]] * 2
+
+
+# ---------- compare attributes of several regions ----------
+def swatch(img, boxes, size=(448, 448)):
+    """Color and brightness questions (e.g. relative reflectance): each region's median color as a large
+    patch on neutral gray, removing the shadows and surrounding colors that fool perception."""
+    a, out = _np(img), Image.new("RGB", size, GRAY)
+    d, k = ImageDraw.Draw(out), len(boxes)
+    w = size[0] // (k + 1)
+    gap = (size[0] - k * w) // (k + 1)
+    frames = [label_boxes(img, boxes).resize(size)] * 2
+    for i, (x1, y1, x2, y2) in enumerate(boxes):
+        c = tuple(int(v) for v in np.median(a[int(y1):int(y2), int(x1):int(x2)].reshape(-1, 3), axis=0))
+        x = gap + i * (w + gap)
+        d.rectangle((x, size[1] // 3, x + w, size[1] // 3 + w), fill=c, outline=(255, 255, 255), width=2)
+        d.text((x, size[1] // 3 + w + 8), chr(65 + i), fill=(255, 255, 255), font=_font(out))
+        frames += [out.copy()] * 2
+    return frames
+
+
+def lineup(img, boxes, size=(448, 448)):
+    """'Which is biggest', 'are they the same kind': cut instances out and stand them on one baseline at a
+    shared scale, sorted by area, so size and shape can be compared directly."""
+    crops = [img.crop(tuple(map(int, b))) for b in boxes]
+    order = sorted(range(len(crops)), key=lambda i: -crops[i].size[0] * crops[i].size[1])
+    s = min((size[0] - 12 * (len(crops) + 1)) / sum(c.size[0] for c in crops),
+            size[1] * 0.6 / max(c.size[1] for c in crops))
+    out, x, base = Image.new("RGB", size, GRAY), 12, int(size[1] * 0.8)
+    d = ImageDraw.Draw(out)
+    for i in order:
+        c = crops[i].resize((max(1, int(crops[i].size[0] * s)), max(1, int(crops[i].size[1] * s))), Image.LANCZOS)
+        out.paste(c, (x, base - c.size[1]))
+        d.text((x, base + 6), chr(65 + i), fill=(255, 255, 255), font=_font(out))
+        x += c.size[0] + 12
+    return [label_boxes(img, boxes).resize(size)] * 2 + [out] * 4
+
+
+def cycle(img, boxes, hold=3):
+    """Multiple-choice boxes or points (localization, correspondence): one labeled candidate at a time."""
+    frames = [img] * 2
+    for i, b in enumerate(boxes):
+        frames += [label_boxes(img, [b], start=i)] * hold
+    return frames
+
+
+def try_fit(img, hole, candidates, hold=3):
+    """Jigsaw, IQ matrices, 'which piece fits': paste each candidate into the hole in turn, labeled."""
+    x1, y1, x2, y2 = map(int, hole)
+    frames = [img] * 2
+    for i, c in enumerate(candidates):
+        f = img.copy()
+        f.paste(c.resize((x2 - x1, y2 - y1), Image.LANCZOS), (x1, y1))
+        ImageDraw.Draw(f).text((x1 + 4, y1 + 2), chr(65 + i), fill=YEL, font=_font(img))
+        frames += [f] * hold
+    return frames
+
+
+# ---------- lines, paths, charts ----------
+def sweep(img, axis="x", n=16):
+    """A line sweeps across; passed area is clear, the rest dimmed. Crossings, rows and columns
+    appear one at a time (line intersections, grid size, 'how many bars above 50')."""
+    a = _np(img).astype(np.float32)
+    H, W = a.shape[:2]
+    out = []
+    for i in range(n + 1):
+        f = a * 0.35
+        if axis == "x":
+            x = round(W * i / n)
+            f[:, :x] = a[:, :x]
+            f[:, max(0, x - 2):x + 2] = YEL
+        else:
+            y = round(H * i / n)
+            f[:y] = a[:y]
+            f[max(0, y - 2):y + 2] = YEL
+        out.append(_pil(f))
+    return out
+
+
+def flood(img, seed, tol=40, n=12, bridge=11):
+    """Connectivity: yellow spreads from a seed along pixels of the seed's color, in order of path
+    distance (subway lines, wires, mazes, 'are A and B connected', 'where does this line end').
+    `bridge` closes gaps where another line crosses on top."""
+    a = _np(img)
+    H, W = a.shape[:2]
+    sx, sy = int(seed[0]), int(seed[1])
+    col = (np.abs(a.astype(np.int16) - a[sy, sx].astype(np.int16)).max(axis=2) &lt; tol).astype(np.uint8)
+    grow = cv2.dilate(col, np.ones((bridge, bridge), np.uint8)) if bridge else col
+    lab = cv2.connectedComponents(grow, connectivity=8)[1]
+    region = (lab == lab[sy, sx]).astype(np.uint8)  # search runs on the grown mask, paint only on col
+    dist = np.full((H, W), -1, np.int32)
+    reached = np.zeros((H, W), np.uint8)
+    reached[int(seed[1]), int(seed[0])] = 1
+    dist[reached &gt; 0] = 0
+    it, k = 0, np.ones((3, 3), np.uint8)
+    while True:                                   # BFS by repeated dilation inside the region
+        nxt = cv2.dilate(reached, k) &amp; region
+        new = (nxt &gt; 0) &amp; (reached == 0)
+        if not new.any():
+            break
+        it += 1
+        dist[new] = it
+        reached = nxt
+    A = a.astype(np.float32)
+    out = []
+    for i in range(1, n + 1):
+        m = ((dist &gt;= 0) &amp; (dist &lt;= it * i / n) &amp; (col &gt; 0))[..., None]
+        out.append(_pil(np.where(m, np.float32(YEL), A)))
+    return [img] * 2 + out + [out[-1]] * 2
+
+
+def drop_line(img, point, y_axis_x, x_axis_y, n=10):
+    """Chart reading: a line travels from a data point to the y-axis, then down to the x-axis."""
+    px, py = point
+    frames = [img] * 2
+    for i in range(1, n + 1):
+        t = i / n
+        f = img.copy()
+        d, w = ImageDraw.Draw(f), max(2, img.size[0] // 300)
+        d.line((px, py, px + (y_axis_x - px) * min(1, 2 * t), py), fill=YEL, width=w)
+        if t &gt; 0.5:
+            d.line((px, py, px, py + (x_axis_y - py) * (2 * t - 1)), fill=YEL, width=w)
+        d.ellipse((px - 3 * w, py - 3 * w, px + 3 * w, py + 3 * w), outline=YEL, width=w)
+        frames.append(f)
+    return frames + [frames[-1]] * 2
+
+
+def isolate(img, colors, tol=60, hold=3):
+    """Multi-series charts and maps: show one color at a time, everything else faded."""
+    a = _np(img).astype(np.float32)
+    g = a.mean(axis=2, keepdims=True)
+    frames = [img] * 2
+    for c in colors:
+        m = (np.abs(a - np.float32(c)).max(axis=2) &lt; tol)[..., None]
+        frames += [_pil(np.where(m, a, 200 + 0.2 * g))] * hold
+    return frames
+
+
+# ---------- depth and detail ----------
+def depth_reveal(img, depth, n=8, near_is_large=True):
+    """'Which is closer': pixels appear from near to far. Depth comes from e.g. Depth Anything V2
+    (larger = nearer); no pixel is invented, the depth model only sets the order."""
+    a = _np(img).astype(np.float32)
+    d = cv2.resize(np.asarray(depth, np.float32), (a.shape[1], a.shape[0]))
+    d = -d if near_is_large else d
+    frames = [_pil(np.where((d &lt;= q)[..., None], a, a * 0.2)) for q in np.quantile(d, np.linspace(0, 1, n + 1)[1:])]
+    return frames + [img] * 2
+
+
+def loupe(img, points, size=(560, 364), r=70, mag=3.0, n=16):
+    """A magnifier moves along a path over the whole downscaled image: full-resolution detail inside the
+    lens while the scene stays in view (reading, fine details without losing context)."""
+    W, H = img.size
+    sx, sy = size[0] / W, size[1] / H
+    base = img.resize(size, Image.LANCZOS)
+    p = np.float32(points)
+    seg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+    lens = Image.new("L", (2 * r, 2 * r))
+    ImageDraw.Draw(lens).ellipse((0, 0, 2 * r - 1, 2 * r - 1), fill=255)
+    half = r / (sx * mag)                         # original pixels covered by half the lens
+    frames = []
+    for s in np.linspace(0, seg[-1], n):
+        x, y = np.interp(s, seg, p[:, 0]), np.interp(s, seg, p[:, 1])
+        crop = img.crop((round(x - half), round(y - half), round(x + half), round(y + half))).resize((2 * r, 2 * r), Image.LANCZOS)
+        f = base.copy()
+        cx, cy = int(x * sx), int(y * sy)
+        f.paste(crop, (cx - r, cy - r), lens)
+        ImageDraw.Draw(f).ellipse((cx - r, cy - r, cx + r, cy + r), outline=YEL, width=3)
+        frames.append(f)
+    return frames + [frames[-1]] * 2
+</pre>
+</div></section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.steps{list-style:none;padding:0;margin:0}
+.steps li{padding:9px 0;border-bottom:1px solid var(--line)}
+.steps b{color:var(--teal)}
+.f3{min-width:640px}
+.codehead{display:flex;justify-content:space-between;align-items:center;margin:26px 0 8px;gap:12px;flex-wrap:wrap}
+.codehead h3{margin:0}
+</style>
+<section class="band" id="camera"><div class="wrap">
+<h2>Camera tools: constant ratio, cropped from the original</h2>
+<div class="two">
+<figure class="scroll">
+<svg class="f3" viewBox="0 0 900 360" role="img" aria-label="Nested camera views shrink geometrically from the full image to a small target; view width over time follows an eased curve and holds at the end.">
+<g font-family="Red Hat Text, sans-serif" font-size="13" fill="#eef1ff">
+<rect x="20" y="30" width="440" height="290" rx="4" fill="#1a2656"/>
+<path d="M20,215L90,170L150,195L230,140L300,180L380,150L460,185V320H20z" fill="#22306a"/>
+<g fill="#2c3d86"><rect x="320" y="200" width="70" height="80"/><rect x="200" y="230" width="60" height="70"/><rect x="60" y="240" width="80" height="60"/></g>
+<circle cx="360" cy="230" r="5" fill="#f7e463"/>
+<g fill="none" stroke="#4fc1c6" stroke-width="1.6"><rect x="154" y="108" width="272" height="180" opacity=".55"/><rect x="237" y="157" width="169" height="111" opacity=".7"/><rect x="288" y="187" width="104" height="69" opacity=".85"/><rect x="320" y="205" width="65" height="43"/></g>
+<rect x="340" y="217" width="40" height="26" fill="none" stroke="#f7e463" stroke-width="2.4"/>
+<polyline points="240,175 290,198 321,212 341,221 353,227 360,230" fill="none" stroke="#4fc1c6" stroke-dasharray="4 4"/>
+<text x="32" y="50">frame 0: full view</text>
+<text x="160" y="100" fill="#4fc1c6">each view ≈ ×1.25 smaller</text>
+<text x="246" y="168" fill="#4fc1c6" font-size="12">center drifts while zooming</text>
+<line x1="360" y1="244" x2="360" y2="330" stroke="#f7e463"/><text x="360" y="348" text-anchor="middle" fill="#f7e463">final view: target × 1.6, at most 2× upsampled</text>
+<line x1="540" y1="40" x2="540" y2="300" stroke="#aab4e2"/><line x1="540" y1="300" x2="880" y2="300" stroke="#aab4e2"/>
+<text x="0" y="0" transform="translate(526,170) rotate(-90)" text-anchor="middle" fill="#aab4e2">view width (log)</text>
+<rect x="790" y="40" width="80" height="260" fill="#f7e463" opacity=".12"/>
+<line x1="540" y1="274" x2="880" y2="274" stroke="#e8452c" stroke-dasharray="5 4"/><text x="552" y="292" fill="#e8452c" font-size="12">upsampling floor (2×)</text>
+<path d="M540,60C620,60 700,260 790,260H870" fill="none" stroke="#4fc1c6" stroke-width="3"/>
+<text x="548" y="52" fill="#aab4e2" font-size="12">full image</text>
+<text x="590" y="92" font-size="12">ease in</text>
+<text x="678" y="150" font-size="12">≈ ×1.25 per frame</text>
+<text x="830" y="236" text-anchor="middle" fill="#f7e463" font-size="12">hold ≥ 2</text>
+<g stroke="#aab4e2"><line x1="540" y1="300" x2="540" y2="306"/><line x1="580" y1="300" x2="580" y2="306"/><line x1="620" y1="300" x2="620" y2="306"/><line x1="660" y1="300" x2="660" y2="306"/><line x1="700" y1="300" x2="700" y2="306"/><line x1="740" y1="300" x2="740" y2="306"/><line x1="780" y1="300" x2="780" y2="306"/><line x1="820" y1="300" x2="820" y2="306"/><line x1="860" y1="300" x2="860" y2="306"/></g>
+<g fill="#4fc1c6" opacity=".5"><rect x="541" y="310" width="38" height="5"/><rect x="621" y="310" width="38" height="5"/><rect x="701" y="310" width="38" height="5"/><rect x="781" y="310" width="38" height="5"/></g>
+<text x="710" y="336" text-anchor="middle" fill="#aab4e2">frame (Qwen fuses each pair)</text>
+</g>
+</svg>
+<figcaption>Figure 5. Views shrink geometrically from the full image to the target, and width over time eases in, keeps a steady ratio, then holds. Takeaway: a constant zoom ratio per frame keeps the object trackable from context to detail.</figcaption>
+</figure>
+<ol class="steps">
+<li><b>Frame size.</b> Same aspect as the image, area near the token budget, sides a multiple of 28 (one Qwen2.5-VL token is 28 px).</li>
+<li><b>Final view.</b> Target box × 1.6 for context, fitted to the frame aspect and kept inside the image.</li>
+<li><b>Scale path.</b> Width shrinks geometrically, so every frame zooms by the same ratio (about 1.25).</li>
+<li><b>Center path.</b> Pan progress is tied to zoom progress, so the target drifts smoothly to the center.</li>
+<li><b>Easing.</b> Smoothstep gives a slow start and a slow arrival.</li>
+<li><b>Resolution cap.</b> Stop once a crop would be upsampled more than 2×, since frames past that add pixels, not information.</li>
+<li><b>Hold and parity.</b> Keep the final view at least 2 frames and the frame count even, since Qwen2.5-VL and Qwen3-VL fuse frames in pairs.</li>
+<li><b>Source.</b> Crop every frame from the original image, never from the previous frame.</li>
+<li><b>Budget.</b> Cap the frame count; tours and scans are subsampled evenly to fit.</li>
+</ol>
+</div>
+<div class="codehead"><h3>render.py: camera tools (tested)</h3><button id="c1">Copy code</button></div>
+<pre id="p1">import math
+from PIL import Image
+
+def frame_size(W, H, pixels=448 * 448, mult=28):
+    # frame aspect = image aspect, area ~ pixels, sides a multiple of 28
+    s = math.sqrt(pixels / (W * H))
+    return max(mult, round(W * s / mult) * mult), max(mult, round(H * s / mult) * mult)
+
+def clamp(c, W, H):
+    cx, cy, w, h = c
+    return min(max(cx, w / 2), W - w / 2), min(max(cy, h / 2), H - h / 2), w, h
+
+def to_cam(box, W, H, ar, margin, floor):
+    # xyxy -> camera (cx, cy, w, h): frame aspect, context margin, upsampling floor, inside image
+    x1, y1, x2, y2 = box
+    w = max((x2 - x1) * margin, (y2 - y1) * margin * ar, floor)
+    w = min(w, W, H * ar)
+    return clamp(((x1 + x2) / 2, (y1 + y2) / 2, w, w / ar), W, H)
+
+def interp(a, b, s):
+    r = b[2] / a[2]
+    k = r ** s                                        # geometric zoom: same ratio every frame
+    t = s if abs(r - 1) &lt; 1e-6 else (1 - k) / (1 - r)  # pan progress tied to zoom progress
+    return a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] * k, a[3] * k
+
+def ease(t):
+    return t * t * (3 - 2 * t)                        # slow start, slow arrival
+
+def render(img, script, pixels=448 * 448, ratio=1.25, pan_step=0.25, max_up=2.0,
+           margin=1.6, max_frames=32):
+    """script: [{"box": None or [x1, y1, x2, y2] in pixels, "hold": int}, ...]
+    push-in = [full, target]; tour = [full, A, union, B]; scan or trace = a list of boxes.
+    returns equal-size PIL frames (even count) and per-frame view boxes (normalized xyxy)"""
+    W, H = img.size
+    fw, fh = frame_size(W, H, pixels)
+    ar, floor = fw / fh, fw / max_up                  # never upsample a crop more than max_up
+    cams = [to_cam(k["box"], W, H, ar, margin, floor) if k["box"]
+            else to_cam((0, 0, W, H), W, H, ar, 1.0, floor) for k in script]
+    path = [cams[0]] * max(1, script[0].get("hold", 1))
+    for a, b, key in zip(cams, cams[1:], script[1:]):
+        zoom = abs(math.log(b[2] / a[2])) / math.log(ratio)
+        pan = math.hypot(b[0] - a[0], b[1] - a[1]) / (pan_step * min(a[2], b[2]))
+        n = max(2, math.ceil(max(zoom, pan)))
+        path += [clamp(interp(a, b, ease(i / n)), W, H) for i in range(1, n + 1)]
+        path += [b] * key.get("hold", 0)
+    if max_frames and len(path) &gt; max_frames:         # fit the token budget
+        path = [path[round(i * (len(path) - 1) / (max_frames - 1))] for i in range(max_frames)]
+    if len(path) % 2:
+        path.append(path[-1])                         # Qwen-VL fuses frame pairs
+    frames, boxes = [], []
+    for cx, cy, w, h in path:                         # always crop from the ORIGINAL image
+        x1, y1 = cx - w / 2, cy - h / 2
+        frames.append(img.crop((round(x1), round(y1), round(x1 + w), round(y1 + h)))
+                      .resize((fw, fh), Image.LANCZOS))
+        boxes.append([round(v, 3) for v in (x1 / W, y1 / H, (x1 + w) / W, (y1 + h) / H)])
+    return frames, boxes
+
+def tags(boxes):
+    return "\n".join(f"frame {i}: view {b}" for i, b in enumerate(boxes))
+
+# usage with Qwen2.5-VL / Qwen3-VL (check: qwen_vl_utils resizes frame lists with its own
+# min/max pixels; pass resized_height / resized_width to pin the frame size you chose)
+# frames, boxes = render(img, [{"box": None, "hold": 2}, {"box": target_xyxy, "hold": 4}])
+# msgs = [{"role": "user", "content": [
+#     {"type": "video", "video": frames, "fps": 2.0},
+#     {"type": "text", "text": "The video is made from one still image.\n" + tags(boxes) + "\n" + question}]}]</pre>
+<div class="codehead"><h3>ops.py: mark tools (tested)</h3><button id="c2">Copy code</button></div>
+<pre id="p2">from PIL import Image, ImageDraw, ImageEnhance, ImageFont
+
+def fit(frames, size):
+    # all frames of one video must share a size
+    return [f.resize(size, Image.LANCZOS) for f in frames]
+
+def spotlight(img, boxes, hold=4, dim=0.3):
+    """One object at a time, everything else dimmed (attribute binding, 'which one')."""
+    dark = ImageEnhance.Brightness(img).enhance(dim)
+    frames = [img] * 2
+    for b in boxes:
+        f = dark.copy()
+        f.paste(img.crop(b), (int(b[0]), int(b[1])))
+        frames += [f] * hold
+    return frames
+
+def count(img, boxes, hold=2, color=(247, 228, 99)):
+    """Reveal instances one by one with a running number (counting)."""
+    W = img.size[0]
+    font = ImageFont.load_default(size=max(14, W // 50))
+    f, frames = img.copy(), [img] * 2
+    d = ImageDraw.Draw(f)
+    for i, b in enumerate(boxes, 1):
+        d.rectangle(b, outline=color, width=max(2, W // 400))
+        d.text((b[0], b[1] - W // 45), str(i), fill=color, font=font)
+        frames += [f.copy()] * hold
+    return frames
+
+def blink(img, a, b, size=(448, 448), cycles=4):
+    """Blink comparator: alternate two crops of equal size (same or different?)."""
+    A, B = img.crop(a).resize(size, Image.LANCZOS), img.crop(b).resize(size, Image.LANCZOS)
+    return [A, A, B, B] * cycles
+
+def rotate_in(img, angle, n=8, hold=4):
+    """Animate the image turning upright by `angle` degrees (rotated text, tilted scenes)."""
+    frames = [img.rotate(angle * i / (n - 1), resample=Image.BICUBIC) for i in range(n)]
+    return frames + [frames[-1]] * hold</pre>
+</div></section>
+
+<style>
+.f6{min-width:720px}
+.lv{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:0 clamp(20px,3vw,36px);margin:26px 0}
+.lv article{padding:14px 0;border-bottom:1px solid var(--line)}
+.lv h3{color:var(--yel);margin-bottom:4px}.lv p{margin:0;font-size:15.5px}
+.lv .who{color:var(--mute);font-size:14px;margin-top:6px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+@media(max-width:900px){.pair{grid-template-columns:minmax(0,1fr)}}
+.forg{list-style:none;padding:0;margin:12px 0 0}
+.forg li{padding:7px 0;border-bottom:1px solid var(--line);font-size:15.5px}
+.forg b{color:var(--teal)}
+</style>
+<section class="band alt" id="director"><div class="wrap">
+<h2>An interface a 2B model can use</h2>
+<p>The model never writes coordinates, timings or code. It picks one of eight verbs and names a target, usually a number from a 3×3 grid drawn on its copy of the image. The renderer does everything else, including zoom ratio, holds, frame size and token budget. A grammar can force every output to be a valid call.</p>
+<figure class="scroll" style="margin-bottom:28px">
+<svg class="f6" viewBox="0 0 900 360" role="img" aria-label="Eight verbs drawn as thumbnails: zoom, tour, compare, count, follow, scan, focus and options, each with its call.">
+<defs><marker id="m8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#4fc1c6"/></marker></defs>
+<g font-family="Red Hat Text, sans-serif" fill="#eef1ff" text-anchor="middle">
+<g fill="#1a2656" stroke="#2c3874"><rect x="10" y="16" width="210" height="110" rx="4"/><rect x="232" y="16" width="210" height="110" rx="4"/><rect x="454" y="16" width="210" height="110" rx="4"/><rect x="676" y="16" width="210" height="110" rx="4"/><rect x="10" y="196" width="210" height="110" rx="4"/><rect x="232" y="196" width="210" height="110" rx="4"/><rect x="454" y="196" width="210" height="110" rx="4"/><rect x="676" y="196" width="210" height="110" rx="4"/></g>
+<path d="M10,100L60,80L110,94L170,70L220,88V126H10z" fill="#22306a"/>
+<rect x="188" y="66" width="12" height="9" fill="#e8452c"/>
+<g fill="none" stroke="#4fc1c6" stroke-width="1.6"><rect x="100" y="34" width="116" height="84" opacity=".6"/><rect x="152" y="48" width="62" height="44"/></g>
+<rect x="178" y="59" width="32" height="22" fill="none" stroke="#f7e463" stroke-width="2.2"/>
+<circle cx="258" cy="40" r="5" fill="#f7e463"/><circle cx="410" cy="104" r="5" fill="#f7e463"/>
+<g fill="none" stroke="#f7e463" stroke-width="2"><rect x="247" y="30" width="22" height="20"/><rect x="399" y="94" width="22" height="20"/></g>
+<rect x="242" y="25" width="186" height="96" fill="none" stroke="#4fc1c6" stroke-dasharray="4 3"/>
+<path d="M270,46Q360,44 398,98" fill="none" stroke="#4fc1c6" stroke-width="1.8" marker-end="url(#m8)"/>
+<g fill="#22306a" stroke="#4fc1c6" stroke-width="1.5"><rect x="472" y="28" width="74" height="58"/><rect x="574" y="28" width="74" height="58"/></g>
+<circle cx="509" cy="57" r="13" fill="#c95a4a"/><circle cx="611" cy="57" r="13" fill="#c95a4a"/><rect x="628" y="34" width="12" height="9" fill="#f7e463"/>
+<text x="560" y="63" font-size="16" fill="#4fc1c6">⇄</text>
+<g font-size="11" fill="#aab4e2"><text x="486" y="110">A</text><text x="506" y="110">A</text><text x="526" y="110">B</text><text x="546" y="110">B</text><text x="566" y="110">A</text><text x="586" y="110">A</text><text x="606" y="110">B</text><text x="626" y="110">B</text></g>
+<g fill="#c95a4a"><circle cx="712" cy="56" r="8"/><circle cx="782" cy="98" r="8"/><circle cx="856" cy="50" r="8"/></g>
+<g fill="none" stroke="#f7e463" stroke-width="2"><rect x="700" y="44" width="24" height="24"/><rect x="770" y="86" width="24" height="24"/><rect x="844" y="38" width="24" height="24"/></g>
+<g fill="#f7e463" font-size="13" font-weight="600"><text x="696" y="40">1</text><text x="766" y="82">2</text><text x="840" y="34">3</text></g>
+<g fill="none" stroke-width="3"><polyline points="24,294 110,228 210,280" stroke="#e8452c"/><polyline points="24,216 110,290 210,224" stroke="#3b4fd8"/><polyline points="24,294 110,228 150,249" stroke="#f7e463"/></g>
+<circle cx="24" cy="294" r="4" fill="#eef1ff"/><circle cx="210" cy="280" r="4" fill="#eef1ff"/>
+<g fill="#2c3d86"><rect x="246" y="208" width="180" height="10" rx="2"/><rect x="246" y="230" width="150" height="10" rx="2"/><rect x="246" y="258" width="180" height="10" rx="2"/><rect x="246" y="282" width="120" height="10" rx="2"/></g>
+<rect x="232" y="250" width="210" height="56" fill="#050a1f" opacity=".6"/>
+<rect x="232" y="248" width="210" height="3" fill="#f7e463"/>
+<path d="M428,228V244" stroke="#4fc1c6" stroke-width="1.8" marker-end="url(#m8)"/>
+<g fill="#c95a4a"><circle cx="490" cy="232" r="10"/><circle cx="620" cy="240" r="10"/></g>
+<rect x="454" y="196" width="210" height="110" rx="4" fill="#050a1f" opacity=".6"/>
+<circle cx="552" cy="272" r="13" fill="#e06a55" stroke="#f7e463" stroke-width="2.4"/>
+<g fill="#2c3d86"><rect x="706" y="218" width="30" height="22"/><rect x="776" y="252" width="30" height="22"/><rect x="846" y="222" width="30" height="22"/></g>
+<g fill="none" stroke="#aab4e2" stroke-dasharray="4 3" opacity=".7"><rect x="700" y="212" width="42" height="34"/><rect x="840" y="216" width="42" height="34"/></g>
+<rect x="770" y="246" width="42" height="34" fill="none" stroke="#f7e463" stroke-width="2.4"/>
+<g font-size="12" font-weight="600"><text x="694" y="208" fill="#aab4e2">A</text><text x="764" y="242" fill="#f7e463">B</text><text x="834" y="212" fill="#aab4e2">C</text></g>
+<g font-family="Red Hat Mono, monospace" font-size="15" fill="#4fc1c6"><text x="115" y="148">zoom(6)</text><text x="337" y="148">tour(1, 9)</text><text x="559" y="148">compare(4, 6)</text><text x="781" y="148">count("cars")</text><text x="115" y="328">follow(7)</text><text x="337" y="328">scan(rows)</text><text x="559" y="328">focus("the dog")</text><text x="781" y="328">options(2, 5, 8)</text></g>
+<g font-size="13" fill="#aab4e2"><text x="115" y="167">look closely</text><text x="337" y="167">where things are</text><text x="559" y="167">same or different?</text><text x="781" y="167">how many?</text><text x="115" y="347">where does the line go?</text><text x="337" y="347">pass over every row</text><text x="559" y="347">only that object stays lit</text><text x="781" y="347">one choice at a time</text></g>
+</g>
+</svg>
+<figcaption>Figure 6. The eight verbs and the video each one makes. Takeaway: a call is a verb plus one or two targets, so even a 2B model only has to choose, not write code.</figcaption>
+</figure>
+<figure class="scroll">
+<svg class="f6" viewBox="0 0 900 290" role="img" aria-label="The model sees the image with a numbered 3 by 3 grid and a short menu, writes one call such as zoom(6), and gets back a zoom video into cell 6 that it then answers from.">
+<defs><marker id="m7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#eef1ff"/></marker></defs>
+<g font-family="Red Hat Text, sans-serif" font-size="13" fill="#eef1ff">
+<g font-size="15" font-weight="600"><text x="10" y="24">What the model sees</text><text x="330" y="24">What it writes</text><text x="610" y="24">What it gets back</text></g>
+<rect x="10" y="38" width="270" height="168" fill="#1a2656"/>
+<path d="M10,150L70,120L130,140L200,105L280,130V206H10z" fill="#22306a"/>
+<g stroke="#f7e463" stroke-width="1.5"><line x1="100" y1="38" x2="100" y2="206"/><line x1="190" y1="38" x2="190" y2="206"/><line x1="10" y1="94" x2="280" y2="94"/><line x1="10" y1="150" x2="280" y2="150"/></g>
+<g fill="#f7e463" font-weight="600" font-size="14"><text x="16" y="56">1</text><text x="106" y="56">2</text><text x="196" y="56">3</text><text x="16" y="112">4</text><text x="106" y="112">5</text><text x="196" y="112">6</text><text x="16" y="168">7</text><text x="106" y="168">8</text><text x="196" y="168">9</text></g>
+<rect x="238" y="118" width="16" height="12" fill="#e8452c"/>
+<text x="10" y="228">Q: What color is the small sign?</text>
+<text x="10" y="248" fill="#aab4e2">+ the 9-line menu</text>
+<line x1="286" y1="122" x2="322" y2="122" stroke="#eef1ff" stroke-width="1.6" marker-end="url(#m7)"/>
+<g fill="#141e48" stroke="#2c3874"><rect x="330" y="40" width="240" height="58" rx="8"/><rect x="330" y="108" width="240" height="58" rx="8" stroke="#4fc1c6" stroke-width="2"/><rect x="330" y="176" width="240" height="72" rx="8"/></g>
+<text x="344" y="62" font-weight="600">Level 0: one digit</text><text x="344" y="84" fill="#aab4e2" font-size="12">“6”, read from logprobs, no generation</text>
+<text x="344" y="130" font-family="Red Hat Mono, monospace" fill="#4fc1c6" font-size="15">zoom(6)</text><text x="344" y="152" fill="#aab4e2" font-size="12">Level 1: one line, grammar-constrained</text>
+<text x="344" y="198" font-family="Red Hat Mono, monospace" fill="#4fc1c6" font-size="14">zoom(6)</text><text x="344" y="216" font-family="Red Hat Mono, monospace" fill="#4fc1c6" font-size="14">compare(6, 4)</text><text x="344" y="238" fill="#aab4e2" font-size="12">Level 2: up to three lines</text>
+<line x1="574" y1="137" x2="604" y2="137" stroke="#eef1ff" stroke-width="1.6" marker-end="url(#m7)"/>
+<g fill="#1a2656" stroke="#4fc1c6"><rect x="612" y="96" width="62" height="42"/><rect x="682" y="96" width="62" height="42"/><rect x="752" y="96" width="62" height="42"/><rect x="822" y="96" width="62" height="42"/></g>
+<rect x="662" y="120" width="5" height="4" fill="#e8452c"/><rect x="722" y="114" width="12" height="9" fill="#e8452c"/><rect x="773" y="108" width="22" height="16" fill="#e8452c"/><rect x="834" y="104" width="38" height="27" fill="#e8452c"/>
+<text x="612" y="160" font-family="Red Hat Mono, monospace" font-size="12" fill="#aab4e2">frames 0-9: zoom(6)</text>
+<text x="612" y="190">the same model answers</text><text x="612" y="208">from video + tags</text>
+</g>
+</svg>
+<figcaption>Figure 7. The director's view has a numbered grid; the answer video does not. Takeaway: the model only has to pick a verb and a number, which small models can do reliably, and the grammar makes invalid calls impossible.</figcaption>
+</figure>
+<figure class="scroll" style="margin-top:26px">
+<svg class="f6" viewBox="0 0 900 165" role="img" aria-label="Five target formats: a grid cell, a nested cell, a position word, words resolved by a grounder, and a box.">
+<g font-family="Red Hat Text, sans-serif" fill="#eef1ff" text-anchor="middle">
+<g fill="#1a2656" stroke="#2c3874"><rect x="10" y="10" width="168" height="100" rx="4"/><rect x="193" y="10" width="168" height="100" rx="4"/><rect x="376" y="10" width="168" height="100" rx="4"/><rect x="559" y="10" width="168" height="100" rx="4"/><rect x="742" y="10" width="168" height="100" rx="4"/></g>
+<g stroke="#f7e463" stroke-width="1" opacity=".55">
+<path d="M66,10V110M122,10V110M10,43.3H178M10,76.7H178"/><path d="M249,10V110M305,10V110M193,43.3H361M193,76.7H361"/><path d="M432,10V110M488,10V110M376,43.3H544M376,76.7H544"/></g>
+<rect x="122" y="43.3" width="56" height="33.4" fill="#f7e463" fill-opacity=".3" stroke="#f7e463" stroke-width="2"/><text x="150" y="66" font-size="14" font-weight="600" fill="#f7e463">6</text>
+<rect x="305" y="43.3" width="56" height="33.4" fill="none" stroke="#4fc1c6" stroke-width="2"/>
+<g stroke="#4fc1c6" stroke-width=".8" opacity=".8"><path d="M323.7,43.3V76.7M342.3,43.3V76.7M305,54.4H361M305,65.6H361"/></g>
+<rect x="323.7" y="43.3" width="18.6" height="11.1" fill="#f7e463" stroke="#f7e463"/>
+<rect x="376" y="10" width="56" height="33.3" fill="#f7e463" fill-opacity=".3" stroke="#f7e463" stroke-width="2"/>
+<rect x="612" y="58" width="44" height="16" rx="4" fill="#e8452c"/><rect x="620" y="48" width="26" height="12" rx="3" fill="#e8452c"/><circle cx="622" cy="76" r="5" fill="#0b1433"/><circle cx="646" cy="76" r="5" fill="#0b1433"/>
+<rect x="604" y="42" width="60" height="42" fill="none" stroke="#f7e463" stroke-width="2"/>
+<rect x="790" y="34" width="70" height="48" fill="none" stroke="#f7e463" stroke-width="2"/><circle cx="790" cy="34" r="4" fill="#f7e463"/><circle cx="860" cy="82" r="4" fill="#f7e463"/>
+<g font-family="Red Hat Mono, monospace" font-size="15" fill="#4fc1c6"><text x="94" y="134">6</text><text x="277" y="134">6.2</text><text x="460" y="134">top left</text><text x="643" y="134">"red car"</text><text x="826" y="134">[x1, y1, x2, y2]</text></g>
+<g font-size="13" fill="#aab4e2"><text x="94" y="153">a grid cell</text><text x="277" y="153">cell 2 inside cell 6</text><text x="460" y="153">a position word</text><text x="643" y="153">words, via a grounder</text><text x="826" y="153">a box, for big models</text></g>
+</g>
+</svg>
+<figcaption>Figure 8. Five ways to name a target, from easiest (a digit) to hardest (a box). Takeaway: small models use cells, larger models can use words or boxes, and the renderer accepts all five.</figcaption>
+</figure>
+<div class="pair" style="margin-top:22px">
+<div><h3>Forgiving by design</h3>
+<ul class="forg">
+<li>Finds calls anywhere in the text, so “I will zoom(5.3) first” works.</li>
+<li>Synonyms map to verbs: blink and diff → <code>compare</code>, magnify → <code>zoom</code>, trace → <code>follow</code>.</li>
+<li>Bad boxes are swapped, clipped or dropped. A target that cannot be found falls back to the whole image, and the tag says so.</li>
+<li><code>count</code> that finds nothing becomes a grid <code>scan</code>. With two input images, <code>compare()</code> is an aligned blink.</li>
+</ul></div>
+<div><h3>The menu, word for word</h3>
+<details><summary style="cursor:pointer;color:var(--teal);min-height:44px;display:flex;align-items:center">Show the nine-line prompt</summary>
+<pre>You can ask for a short video of this image before you answer.
+Write ONE line, or none.
+zoom(X)            look closely at X
+tour(X, Y)         go from X to Y (where things are)
+compare(X, Y)      flip between X and Y (same or different?)
+count(X)           number every X one by one
+follow(X)          follow the line or path that starts at X
+scan(rows)         pass over the image (rows, columns or grid)
+focus(X)           dim everything except X
+options(X, Y, Z)   show each choice one at a time
+none               the image is enough
+X is a cell number 1-9 from the grid, or a few words like "red car".</pre></details>
+<p style="margin-top:10px;font-size:15.5px">It goes to the model together with <code>grid_view(image)</code>. Each verb's line fits in one breath, and the examples in Figure 6 double as few-shot examples.</p></div>
+</div>
+<div class="lv">
+<article><h3>Level 0: point</h3><p>Rules pick the verb from the question type. The model only scores the nine cell digits in one forward pass, and the top cell (or top two, for a tour) becomes the target.</p><p class="who">any size, no generation</p></article>
+<article><h3>Level 1: one line</h3><p>The model writes one call under the grammar. The menu has nine lines and one example per verb.</p><p class="who">2B to 4B models</p></article>
+<article><h3>Level 2: script</h3><p>Up to three calls, free text, with words and boxes allowed. The parser cleans it up.</p><p class="who">7B and up</p></article>
+<article><h3>Later: learned</h3><p>GRPO on Level 1 outputs, reward = correct answer minus frames used.</p><p class="who">trained director</p></article>
+</div>
+<h3>Grammar for constrained decoding</h3>
+<pre>none|(zoom|focus|count|follow)\(([1-9](\.[1-9])?|"[^"\n]{1,40}")\)|(tour|compare|options)\(([1-9](\.[1-9])?|"[^"\n]{1,40}")(, ?([1-9](\.[1-9])?|"[^"\n]{1,40}")){1,3}\)|compare\(\)|scan\((rows|columns|grid)\)</pre>
+<p style="margin-top:10px">Pass it as a regex to vLLM structured outputs (or any regex-guided decoder). Every sample is then a valid call, so failures come from bad choices, never bad syntax.</p>
+<div class="codehead"><h3>interface.py: parser, targets, dispatch (tested)</h3><button id="c4">Copy code</button></div>
+<pre id="p4">"""A tiny video interface that even small VLMs can use: one short line per call.
+
+    zoom(5)              zoom("red car")          zoom([812, 344, 870, 401])
+    tour(1, 9)           compare(4, 6)            compare()   (two images)
+    count("people")      follow(7)                scan(rows)
+    focus("the dog")     options(2, 5, 8)         none
+
+Targets X can be
+  * a grid cell 1-9 in reading order, nested for depth (5.3 = cell 3 inside cell 5),
+  * a position word (top left, center, bottom right, ...),
+  * a few words ("red car"), resolved by a grounding function you pass (SAM 3, GroundingDINO, the VLM),
+  * a box [x1, y1, x2, y2] (pixels of the image the model saw, 0-1000, or 0-1).
+The parser forgives synonyms (blink -&gt; compare, magnify -&gt; zoom), extra text, missing quotes and bad boxes.
+"""
+import re
+
+from PIL import Image, ImageDraw, ImageFont
+
+import ops
+import ops2
+import render
+
+VERBS = {"zoom": "zoom", "magnify": "zoom", "look": "zoom", "crop": "zoom", "inspect": "zoom",
+         "tour": "tour", "visit": "tour", "relate": "tour",
+         "compare": "compare", "blink": "compare", "diff": "compare", "difference": "compare",
+         "count": "count", "number": "count", "enumerate": "count",
+         "follow": "follow", "trace": "follow", "flood": "follow", "path": "follow",
+         "scan": "scan", "sweep": "scan", "read": "scan",
+         "focus": "focus", "spotlight": "focus", "highlight": "focus",
+         "options": "options", "choices": "options", "candidates": "options",
+         "none": "none", "skip": "none"}
+POS = {"top left": "1", "upper left": "1", "top": "2", "top right": "3", "upper right": "3",
+       "left": "4", "center": "5", "centre": "5", "middle": "5", "right": "6",
+       "bottom left": "7", "lower left": "7", "bottom": "8", "bottom right": "9", "lower right": "9"}
+CALL = re.compile(r"([A-Za-z_]+)\s*\(([^()]*)\)")
+ARG = re.compile(r'\s*("[^"]*"|\'[^\']*\'|\[[^\]]*\]|[^,]+)')
+
+MENU = """You can ask for a short video of this image before you answer.
+Write ONE line, or none.
+zoom(X)            look closely at X
+tour(X, Y)         go from X to Y (where things are)
+compare(X, Y)      flip between X and Y (same or different?)
+count(X)           number every X one by one
+follow(X)          follow the line or path that starts at X
+scan(rows)         pass over the image (rows, columns or grid)
+focus(X)           dim everything except X
+options(X, Y, Z)   show each choice one at a time
+none               the image is enough
+X is a cell number 1-9 from the grid, or a few words like "red car"."""
+
+# for constrained decoding (e.g. vLLM structured outputs with a regex): every output is a valid call
+CELL = r'[1-9](\.[1-9])?'
+T = r'(%s|"[^"\n]{1,40}")' % CELL
+GRAMMAR = (r'none|(zoom|focus|count|follow)\(%s\)|(tour|compare|options)\(%s(, ?%s){1,3}\)'
+           r'|compare\(\)|scan\((rows|columns|grid)\)') % (T, T, T)
+
+
+def grid_view(img, g=3):
+    """The image the director sees: a numbered grid on top (never shown in the answer video)."""
+    f = img.convert("RGB").copy()
+    d, (W, H) = ImageDraw.Draw(f), f.size
+    font = ImageFont.load_default(size=max(18, W // 18))
+    for i in range(1, g):
+        d.line((W * i / g, 0, W * i / g, H), fill=(255, 255, 0), width=max(2, W // 300))
+        d.line((0, H * i / g, W, H * i / g), fill=(255, 255, 0), width=max(2, W // 300))
+    for k in range(g * g):
+        x, y = W * (k % g) / g, H * (k // g) / g
+        d.text((x + W // 60, y + H // 80), str(k + 1), fill=(255, 255, 0), font=font, stroke_width=3, stroke_fill=(0, 0, 0))
+    return f
+
+
+def cell_box(cell, W, H, g=3):
+    x1, y1, x2, y2 = 0.0, 0.0, float(W), float(H)
+    for c in cell.split("."):
+        k = int(c) - 1
+        w, h = (x2 - x1) / g, (y2 - y1) / g
+        x1, y1 = x1 + w * (k % g), y1 + h * (k // g)
+        x2, y2 = x1 + w, y1 + h
+    return [x1, y1, x2, y2]
+
+
+def parse(text, max_calls=3):
+    """Text from the model -&gt; [(verb, [args])]. Finds calls anywhere; also accepts 'blink top left, center'."""
+    calls = [(VERBS[v.lower()], a) for v, a in CALL.findall(text) if v.lower() in VERBS]
+    if not calls:
+        for line in re.split(r"[\n;]", text):
+            w = line.strip().split(maxsplit=1)
+            if w and w[0].lower().strip(":") in VERBS:
+                calls.append((VERBS[w[0].lower().strip(":")], w[1] if len(w) &gt; 1 else ""))
+    out = []
+    for v, a in calls[:max_calls]:
+        args = [s.strip() for s in ARG.findall(a) if s.strip()]
+        out.append((v, args))
+    return out
+
+
+def resolve(arg, img, ground=None, seen_size=None, g=3):
+    """One argument -&gt; list of pixel boxes (empty if it cannot be resolved)."""
+    W, H = img.size
+    a = arg.strip().strip("\"'").strip()
+    low = a.lower()
+    if re.fullmatch(r"[1-9](\.[1-9])*", a):
+        return [cell_box(a, W, H, g)]
+    if low in POS:
+        return [cell_box(POS[low], W, H, g)]
+    if arg.strip().startswith("["):
+        n = [float(x) for x in re.findall(r"-?\d+\.?\d*", arg)]
+        if len(n) != 4:
+            return []
+        x1, y1, x2, y2 = min(n[0], n[2]), min(n[1], n[3]), max(n[0], n[2]), max(n[1], n[3])
+        if max(n) &lt;= 1.0:                                  # normalized
+            sx, sy = W, H
+        elif max(n) &lt;= 1000 and seen_size is None:         # Qwen3-VL style 0-1000
+            sx, sy = W / 1000, H / 1000
+        else:                                              # pixels of the image the model saw
+            sw, sh = seen_size or (W, H)
+            sx, sy = W / sw, H / sh
+        b = [max(0, x1 * sx), max(0, y1 * sy), min(W, x2 * sx), min(H, y2 * sy)]
+        return [b] if b[2] - b[0] &gt;= 2 and b[3] - b[1] &gt;= 2 else []
+    return list(ground(img, a)) if ground and a else []
+
+
+def _first(boxes_per_arg):
+    return [b[0] for b in boxes_per_arg if b]
+
+
+def _fit_box(b, W, H, ar, margin=1.3):
+    cx, cy, w, h = render.to_cam(b, W, H, ar, margin, 1.0)
+    return (round(cx - w / 2), round(cy - h / 2), round(cx + w / 2), round(cy + h / 2))
+
+
+def _seed(img, b):
+    # a pixel on the line inside the box: the one least like the box's median (background) color
+    import numpy as np
+    a = ops2._np(img.crop(tuple(map(int, b)))).astype(np.int16)
+    med = np.median(a.reshape(-1, 3), axis=0)
+    y, x = np.unravel_index(np.abs(a - med).max(axis=2).argmax(), a.shape[:2])
+    return int(b[0]) + int(x), int(b[1]) + int(y)
+
+
+def run(img, text, img2=None, ground=None, seen_size=None, pixels=448 * 448, max_calls=3, max_frames=32, g=3):
+    """Model text -&gt; dict(frames, text, log). frames is empty when the model wrote none or nothing usable."""
+    img = img.convert("RGB")
+    W, H = img.size
+    fw, fh = render.frame_size(W, H, pixels)
+    ar, size, full = fw / fh, (fw, fh), img.resize((fw, fh), Image.LANCZOS)
+    clips, log = [], []
+    for verb, args in parse(text, max_calls):
+        per = [resolve(a, img, ground, seen_size, g) for a in args]
+        boxes, note = _first(per), ""
+        if verb == "none":
+            continue
+        if verb in ("zoom", "focus", "count", "follow", "options", "tour") and args and not boxes:
+            note = "target not found, showed the whole image"
+        if verb == "zoom" or (verb == "tour" and len(boxes) == 1):
+            fr = render.render(img, [{"box": None, "hold": 2}] + [{"box": b, "hold": 4} for b in boxes[:1]], pixels)[0]
+        elif verb == "tour":
+            keys = [{"box": None, "hold": 2}]
+            for i, b in enumerate(boxes[:4]):
+                if i:
+                    p = boxes[i - 1]
+                    keys.append({"box": [min(p[0], b[0]), min(p[1], b[1]), max(p[2], b[2]), max(p[3], b[3])], "hold": 1})
+                keys.append({"box": b, "hold": 2})
+            fr = render.render(img, keys, pixels)[0]
+        elif verb == "compare":
+            if img2 is not None:
+                img2r = ops2.register(img, img2)
+                if boxes:
+                    c = _fit_box(boxes[0], W, H, ar)
+                    A, B = img.crop(c).resize(size, Image.LANCZOS), img2r.crop(c).resize(size, Image.LANCZOS)
+                    fr = [A, A, B, B] * 4
+                else:
+                    fr = ops2.flicker(img, img2r, align=False)
+            elif len(boxes) &gt;= 2:
+                fr = ops.blink(img, _fit_box(boxes[0], W, H, ar), _fit_box(boxes[1], W, H, ar), size=size)
+            else:
+                fr = render.render(img, [{"box": None, "hold": 2}] + [{"box": b, "hold": 4} for b in boxes[:1]], pixels)[0]
+        elif verb == "count":
+            allb = [b for p in per for b in p]
+            if allb:
+                fr = ops.count(img, allb)
+            else:
+                verb, fr, note = "scan", None, "nothing found, scanned the grid instead"
+        elif verb == "follow":
+            fr = ops2.flood(img, _seed(img, boxes[0])) if boxes else [img] * 2
+        elif verb == "focus":
+            fr = ops.spotlight(img, [b for p in per for b in p][:6]) if boxes else [img] * 2
+        elif verb == "options":
+            fr = ops2.cycle(img, boxes) if boxes else [img] * 2
+        if verb == "scan":
+            mode = (args[0].strip("\"' ").lower() if args else "grid")
+            if mode.startswith("row") or mode == "text":
+                fr = ops2.sweep(img, axis="y")
+            elif mode.startswith("col"):
+                fr = ops2.sweep(img, axis="x")
+            else:
+                order = [1, 2, 3, 6, 5, 4, 7, 8, 9]
+                fr = render.render(img, [{"box": None, "hold": 2}] + [{"box": cell_box(str(k), W, H, g), "hold": 2} for k in order],
+                                   pixels, max_frames=0)[0]
+        clips.append(ops2.fit(fr, size))
+        log.append({"call": f"{verb}({', '.join(args)})", "boxes": [list(map(round, b)) for b in boxes], "note": note})
+    frames, text_tags = [], []
+    for i, c in enumerate(clips):
+        if frames:
+            frames += [full, full]
+        start = len(frames)
+        frames += c
+        text_tags.append(f"frames {start}-{len(frames) - 1}: {log[i]['call']}" + (f" ({log[i]['note']})" if log[i]["note"] else ""))
+    if max_frames and len(frames) &gt; max_frames:
+        idx = [round(i * (len(frames) - 1) / (max_frames - 1)) for i in range(max_frames)]
+        frames = [frames[i] for i in idx]
+        text_tags.append(f"(subsampled to {max_frames} frames)")
+    if len(frames) % 2:
+        frames.append(frames[-1])
+    return {"frames": frames, "text": "\n".join(text_tags), "log": log}
+</pre>
+<p style="margin-top:12px">Usage: <code>r = run(image, model_text, img2=None, ground=my_grounder)</code> returns <code>r["frames"]</code> for the video, <code>r["text"]</code> for the frame tags, and <code>r["log"]</code> with the resolved boxes. Show <code>grid_view(image)</code> together with <code>MENU</code> to the model when asking for the call.</p>
+</div></section>
+
+
+
+<style>
+.tl{display:grid;grid-template-columns:112px repeat(4,minmax(0,1fr));gap:8px;min-width:860px}
+.tl div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14.5px;line-height:1.45}
+.tl .h{background:none;border:0;color:var(--mute);font-weight:600;padding:4px 12px}
+.tl .who{background:none;border:0;font-family:"Red Hat Display",sans-serif;font-weight:800;font-size:17px;padding:10px 4px}
+.tl .who small{display:block;font:400 13px "Red Hat Text",sans-serif;color:var(--mute)}
+.tl .d2{border-left:3px solid var(--yel)}
+.gate{background:var(--yel);color:#0b1433;border-radius:12px;padding:16px 20px;margin-top:18px;max-width:920px}
+.gate b{font-family:"Red Hat Display",sans-serif;font-weight:800}
+.deliv{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.deliv span{border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14.5px}
+</style>
+<section class="band" id="plan"><div class="wrap">
+<h2>Two days, three lanes, one gate</h2>
+<p>Each person owns a lane. Boxes, scripts and rendered videos are cached on disk, so no lane waits on another lane's GPU job. Day 1 uses oracle inputs to answer the one question everything else depends on.</p>
+<div class="scroll"><div class="tl">
+<div class="h"></div><div class="h">Day 1 morning</div><div class="h">Day 1 afternoon</div><div class="h">Day 2 morning</div><div class="h">Day 2 afternoon</div>
+<div class="who">A<small>toolkit</small></div>
+<div>Camera tools from render.py (zoom, tour, scan, read). Unit checks: even frame count, views inside the image, target inside the final view. Export mp4 to eyeball.</div>
+<div>Mark tools from ops.py and ops2.py (spotlight, count, flicker, wipe, flood, try-fit, drop line), script schema, frame tags, matched-budget presets.</div>
+<div class="d2">Tools marked ○ in the catalog: trace, crosshair, unwrap, connect, and parallax (Depth Anything V2 plus forward warping, or the 3D Ken Burns code).</div>
+<div>Stretch: one world-model video per item on about 100 spatial items, plus a check that the first frame still matches the image.</div>
+<div class="who">B<small>inputs and director</small></div>
+<div>Oracle inputs per slice: V* target boxes (annotation file if your copy has it, else SAM 3 or GroundingDINO on the named object), counting boxes. Rule director.</div>
+<div>Oracle runs: zoom and tour on V* and HR-Bench 4K, count on a counting slice, flicker and wipe on difference pairs, flood on BlindTest paths.</div>
+<div class="d2">VLM director with interface.py at levels 0, 1 and 2 for 2B to 8B models. Valid-call rate, agreement with the oracle cell and tool.</div>
+<div>Accuracy by level and model size against the oracle tool on every slice. A gallery of 20 failures with their calls.</div>
+<div class="who">C<small>harness and stats</small></div>
+<div>Harness for Qwen3-VL-4B and Mage-VL-4B (same LLM, different encoder), VideoChat3-4B, and InternVL3.5-8B as the per-frame control. One prompt, one answer parser, image-only baselines, visual tokens logged per sample.</div>
+<div>Output-form matrix at matched tokens: final image, keyframes as images, video. Shuffled and keyframes-only controls. Paired McNemar tests, bootstrap intervals.</div>
+<div class="d2">Ablations: zoom ratio 1.1 / 1.25 / 1.5 / 2, hold 0 / 2 / 4, tags on or off, video plus the full-resolution image.</div>
+<div>Accuracy vs visual tokens and latency. Results table, tool × question-type matrix, one-page decision note.</div>
+</div></div>
+<div class="gate"><b>Gate at the end of Day 1.</b> Go if, with oracle inputs and matched tokens, the video beats the same content shown as images for zoom and tour (V* and HR-Bench 4K pooled, paired test), or for at least one other tool on its own slice. Otherwise run Day 2 with image outputs as the main arm and write up when motion helps and when it does not. That is still a result.</div>
+<div class="deliv"><span>Results table: tools × output forms × models</span><span>Tool × question-type matrix</span><span>Wrong-input robustness curve</span><span>Director accuracy</span><span>One-page decision note</span></div>
+</div></section>
+
+<style>
+.note{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:clamp(16px,2.5vw,32px);margin-top:28px}
+.note h3{color:var(--yel)}
+.big{font:800 clamp(26px,3vw,34px)/1.1 "Red Hat Display",sans-serif;color:var(--teal);margin:0 0 6px}
+.slices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:0 clamp(20px,3vw,40px);margin-top:10px}
+.slices p{padding:10px 0;border-bottom:1px solid var(--line);margin:0;font-size:15.5px}
+.slices b{color:var(--teal)}
+</style>
+<section class="band alt" id="experiments"><div class="wrap">
+<h2>Same content, three forms</h2>
+<p>The core experiment holds the content fixed and changes only its form. Every tool can output the final frame alone (what image tools like Thyme return), its keyframes as separate images, or the full video. If the video wins at the same token count, the motion itself carries information.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Arm</th><th>What the model sees</th><th>Isolates</th></tr></thead>
+<tbody>
+<tr><td><b>Image</b></td><td>the full image at native budget</td><td>baseline</td></tr>
+<tr><td><b>Final frame</b></td><td>the tool's last frame as one image (crop, rotated image, numbered image)</td><td>image-tool style</td></tr>
+<tr><td><b>Keyframes</b></td><td>the video's keyframes as separate images, matched tokens</td><td>pathway: image vs video</td></tr>
+<tr><td><b>Video</b></td><td>the full clip through the video pathway</td><td>this plan</td></tr>
+<tr><td><b>Video + image</b></td><td>the clip plus the full-resolution image</td><td>hybrid for fine text</td></tr>
+<tr><td><b>Shuffled</b></td><td>the clip with frames in random order</td><td>order</td></tr>
+<tr><td><b>Keyframes as video</b></td><td>the clip without the frames in between</td><td>continuity</td></tr>
+</tbody></table></div>
+<div class="slices">
+<p><b>zoom, tour, loupe.</b> V*, HR-Bench 4K and 8K, TreeBench. Also against the way recent search papers show evidence (one crop, image plus crops, ordered crops, annotated panel, merged crop).</p>
+<p><b>flicker, wipe, diff_fade.</b> Spot-the-Diff, VLM-SubtleBench, VDiff-Bench. Single-image puzzles go through split_panels first.</p>
+<p><b>count, sweep, scan.</b> BLINK counting, CountBenchQA, BlindTest grids and nested squares.</p>
+<p><b>flood, sweep.</b> BlindTest subway paths and line intersections.</p>
+<p><b>swatch, lineup, cycle, try_fit.</b> BLINK relative reflectance, object localization, correspondence, jigsaw and IQ test.</p>
+<p><b>drop_line, isolate, read.</b> ChartQA line and bar charts, OCR items, rotated copies of V* and OCR images.</p>
+<p><b>depth_reveal vs parallax vs imagine.</b> BLINK relative depth and multi-view reasoning, SAT. Log how often a world-model video changes text, counts or colors.</p>
+</div>
+<div class="note">
+<div><p class="big">(T/2)·(H/28)·(W/28)</p><h3>Match tokens, not frames</h3><p>Qwen2.5-VL spends one token group per pair of video frames, but each image counts as a full pair. The same frames therefore cost twice as much as images. Halve the frames or shrink the frame area for the keyframes arm.</p></div>
+<div><p class="big">64.9 to 79.1</p><h3>Run every baseline yourself</h3><p>That is the range of vanilla Qwen2.5-VL-7B V* scores in four 2026 papers (VisLens, CVSearch, DeepScan, LazyMCoT). Prompt and parser matter more than many method gains.</p></div>
+<div><p class="big">0.52 points</p><h3>One V* question</h3><p>V* has 191 questions, so a 2-point gap is noise. Use paired tests on the same items and pool V* with HR-Bench 4K and 8K (800 each).</p></div>
+</div>
+<div class="note">
+<div><h3>Models</h3><p>True video encoders: VideoChat3-4B (I3D-ViT, 3D attention across frames), Mage-VL-4B (codec-native Mage-ViT), LLaVA-OneVision-2-8B (OneVision-Encoder). Two-frame tubelets: Qwen3-VL-4B. Per-frame control: InternVL3.5-8B. Mage-VL-4B and Qwen3-VL-4B share the Qwen3-4B language model, so that pair isolates the encoder.</p></div>
+<div><h3>Known risks</h3><p>Video frames get fewer tokens than images, video fine-tuning tends to hurt static image skills, and models may not notice slow motion. Frame tags and the hybrid arm address the last two.</p></div>
+<div><h3>Faithfulness check for T3</h3><p>Crop the regions the world-model video still shows from the input and compare OCR, counts and colors. A video that changes any of them is rejected.</p></div>
+</div>
+</div></section>
+
+<style>
+.rq{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:0 clamp(20px,3vw,40px)}
+.rq article{padding:16px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:56px minmax(0,1fr);gap:4px 14px}
+.rq .k{font:800 22px "Red Hat Display",sans-serif;color:var(--teal);grid-row:span 3}
+.rq h3{margin:0}.rq p{margin:0;font-size:15.5px}.rq p span{color:var(--mute)}
+</style>
+<section class="band" id="questions"><div class="wrap">
+<h2>Research questions</h2>
+<div class="rq">
+<article><div class="k">RQ1</div><h3>Does motion carry information?</h3><p><span>Test:</span> video vs final frame vs keyframes, matched tokens.</p><p><span>Signal:</span> a paired gain for video on the pooled set.</p></article>
+<article><div class="k">RQ2</div><h3>Does continuity matter?</h3><p><span>Test:</span> shuffled, keyframes as video, zoom-ratio sweep.</p><p><span>Signal:</span> ordered beats shuffled, with a sweet spot in step size.</p></article>
+<article><div class="k">RQ3</div><h3>Which tool fits which question?</h3><p><span>Test:</span> every tool on every slice with oracle inputs.</p><p><span>Signal:</span> a clear diagonal in the tool × question-type matrix.</p></article>
+<article><div class="k">RQ4</div><h3>Can a small VLM direct itself?</h3><p><span>Test:</span> levels 0, 1, 2 for 2B to 8B models vs the oracle tool.</p><p><span>Signal:</span> how much of the oracle gain survives a self-chosen call, by model size.</p></article>
+<article><div class="k">RQ5</div><h3>Where does code beat imagination?</h3><p><span>Test:</span> parallax vs world-model video vs image on spatial slices, plus the faithfulness check.</p><p><span>Expect:</span> code wins on details, text and counts; imagination only on new viewpoints.</p></article>
+<article><div class="k">RQ6</div><h3>Does a video survive wrong inputs?</h3><p><span>Test:</span> box noise from oracle to distractor; counts with one missed instance.</p><p><span>Signal:</span> a flatter curve than a single crop, since context frames still show the truth.</p></article>
+<article><div class="k">RQ7</div><h3>What does it cost?</h3><p><span>Test:</span> accuracy per visual token and per second against multi-pass search.</p><p><span>Signal:</span> one pass reaches the accuracy of several passes.</p></article>
+<article><div class="k">RQ8</div><h3>Which architectures gain?</h3><p><span>Test:</span> per-frame (InternVL3.5) vs pairs (Qwen3-VL) vs true video encoders (VideoChat3, Mage-VL, LLaVA-OV-2).</p><p><span>Signal:</span> the gain grows with how much the encoder mixes frames.</p></article>
+</div>
+</div></section>
+
+<style>
+.dir{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:0 clamp(20px,3vw,40px)}
+.dir li{padding:14px 0;border-bottom:1px solid var(--line)}
+.dir b{display:block;font-family:"Red Hat Display",sans-serif;font-size:18px;color:var(--yel);margin-bottom:2px}
+</style>
+<section class="band alt" id="directions"><div class="wrap">
+<h2>Directions beyond the sprint</h2>
+<ul class="dir">
+<li><b>Free training data for the video pathway</b>Any image VQA set becomes a video VQA set: run the tools with known boxes and keep the script as exact metadata. Short SFT on it may undo the spatial weakness that video fine-tuning leaves.</li>
+<li><b>Learned director</b>GRPO on scripts, reward = correct answer minus token cost. Thinking-with-images loops one crop at a time; this plans the whole video in one go.</li>
+<li><b>Residual tokens</b>Code knows the exact motion between frames, so each frame minus the warped previous frame is exactly the new detail. Keep only tokens where it is large. Codec pruning has to estimate motion; here it is free.</li>
+<li><b>Code plus imagination</b>Render every real pixel with code and let the world model fill only the regions the image does not contain, then verify the rest is unchanged.</li>
+<li><b>Zoom-aware positions</b>The position grid restarts every frame. Give zoomed tokens their real, fractional image coordinates in M-RoPE.</li>
+<li><b>Adaptive compute</b>Image first, video only when unsure, tool chosen per question. This is a new action for a test-time strategy router and a new view type for test-time augmentation.</li>
+</ul>
+</div></section>
+
+<style>
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:clamp(20px,3vw,40px)}
+.groups h3{color:var(--yel)}
+.papers{list-style:none;padding:0;margin:0}
+.papers li{padding:10px 0;border-bottom:1px solid var(--line);font-size:15.5px}
+.papers a{font-weight:600}.papers span{color:var(--mute)}
+footer{padding:24px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
+</style>
+<section class="band" id="papers"><div class="wrap">
+<h2>Papers to know</h2>
+<div class="groups">
+<div><h3>Where to look</h3><ul class="papers">
+<li><a href="https://arxiv.org/abs/2312.14135">V* / SEAL</a> <span>(2023)</span> LLM-guided visual search with a visual working memory; introduced V* Bench.</li>
+<li><a href="https://arxiv.org/abs/2411.16044">ZoomEye</a> <span>(2024)</span> Tree search over zoomed sub-images scored by the model's confidence; many forward passes.</li>
+<li><a href="https://aclanthology.org/2025.acl-long.376.pdf">ActiView</a> <span>(ACL 2025)</span> Benchmark with restricted views and zoom, shift and mixed pipelines; 314 images, 1,625 items.</li>
+<li><a href="https://arxiv.org/abs/2612.09681">HiVES</a> <span>(Dec 2026)</span> Attention-guided hierarchical search; merges crops from several depths into one evidence crop.</li>
+<li><a href="https://arxiv.org/abs/2603.03857">DeepScan</a> <span>(CVPR 2026)</span> Bottom-up scan with BLIP-ITM and LangSAM, refocusing over four zoom views, ordered multi-image prompt; 90.6 on V* with Qwen2.5-VL-7B. <a href="https://github.com/YChenL/DeepScan">code</a></li>
+<li><a href="https://arxiv.org/abs/2605.23655">CVSearch</a> <span>(2026)</span> Confidence check, SAM 3, then scene-aware scan; answers from one crop; 90.1 on V* with Qwen2.5-VL-7B.</li>
+<li><a href="https://arxiv.org/abs/2608.30705">VisLens</a> <span>(2026)</span> Single-pass localization via a tuned logit lens; image plus one crop per target.</li>
+<li><a href="https://arxiv.org/abs/2606.16158">Focus When Necessary</a> <span>(2026)</span> Confidence routing, SAM 3 and attention boxes drawn as a labeled panel.</li>
+</ul></div>
+<div><h3>Code tools that return images</h3><ul class="papers">
+<li><a href="https://arxiv.org/abs/2508.11630">Thyme</a> <span>(ICLR 2026)</span> The model writes and runs image-processing code (crop, rotate, contrast) inside its reasoning.</li>
+<li><a href="https://arxiv.org/abs/2505.19255">VTool-R1</a> <span>(2025)</span> RL teaches the model to call Python image-editing tools and reason over the edited images.</li>
+<li><a href="https://arxiv.org/abs/2511.19661">CodeV</a> <span>(2025)</span> Code with images, with a focus on whether tool use is faithful.</li>
+<li><a href="https://arxiv.org/abs/2510.11718">CodePlot-CoT</a> <span>(2025)</span> Plotting code renders images as visual thoughts for math.</li>
+</ul>
+<h3 style="margin-top:22px">Videos from images</h3><ul class="papers">
+<li><a href="https://arxiv.org/abs/2507.12508">MindJourney</a> <span>(NeurIPS 2025)</span> A world model renders camera-motion videos from one image for spatial reasoning (SAT).</li>
+<li><a href="https://arxiv.org/abs/2605.08735">CollabVR</a> <span>(2026)</span> A VLM plans and verifies, an image-to-video model generates, step by step.</li>
+<li><a href="https://arxiv.org/abs/2511.04570">Thinking with Video</a> <span>(2025)</span> Sora-2 videos as a reasoning medium.</li>
+<li><a href="https://arxiv.org/abs/1909.05483">3D Ken Burns</a> <span>(2019)</span> Depth-based parallax video from one image; a ready T2 tool.</li>
+<li><a href="https://arxiv.org/abs/2412.09613">PVC</a> <span>(CVPR 2025)</span> Images as static videos, trained; the closest "image as video" architecture.</li>
+</ul>
+<h3 style="margin-top:22px">Benchmarks for the new tools</h3><ul class="papers">
+<li><a href="https://arxiv.org/abs/2407.06581">Vision language models are blind (BlindTest)</a> <span>(ACCV 2024)</span> Line intersections, overlapping circles, nested squares, grid rows and columns, subway paths.</li>
+<li><a href="https://arxiv.org/abs/2603.07888">VLM-SubtleBench</a> <span>(2026)</span> Subtle paired-image differences of ten types, including industrial, aerial and medical images.</li>
+<li><a href="https://arxiv.org/abs/2609.06245">VDiff-Bench</a> <span>(2026)</span> Multiple-choice fine-grained difference identification with a "no difference" option.</li>
+</ul>
+<h3 style="margin-top:22px">Risks</h3><ul class="papers">
+<li><a href="https://arxiv.org/abs/2603.17541">Temporal Gains, Spatial Costs</a> <span>(2026)</span> Video fine-tuning often hurts image benchmarks.</li>
+<li><a href="https://arxiv.org/abs/2612.12272">Demystifying Thinking With Images</a> <span>(Dec 2026)</span> Crop gains grow with the resolution gap; sets the upsampling cap.</li>
+</ul></div>
+</div>
+</div></section>
+<footer><div class="wrap">Plan for a 2-day sprint. Reported numbers are as stated in each paper and come from different evaluation setups.</div></footer>
+
+<script>
+{
+const wire=(btn,pre)=>{
+  const b=document.getElementById(btn);
+  b.addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText(document.getElementById(pre).textContent);b.textContent='Copied'}
+    catch(e){b.textContent='Select and copy'}
+    setTimeout(()=>{b.textContent='Copy code'},1800);
+  });
+};
+wire('c1','p1');wire('c2','p2');wire('c3','p3');wire('c4','p4');
+}
+</script>
+</body>
+</html>

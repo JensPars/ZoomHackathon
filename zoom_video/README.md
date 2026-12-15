@@ -2,6 +2,8 @@
 
 Does showing a VLM a code-rendered video of an image (every pixel real) beat showing it images? First tests on V*Bench (191 questions), Qwen3-VL Instruct in vLLM, one greedy pass, answer constrained to the option letters.
 
+Plan for the whole idea (tool catalog, director interface, experiment matrix, research questions, reading list): `plan/index.html` (claude.ai artifact: https://claude.ai/artifact/ETZpqWcoEdkBcXK6gxVgBK).
+
 Report with all numbers, paired tests and worked examples (input, box, camera path, crop, playable videos, every model's answer): open `report/index.html` in a browser (also published as a claude.ai artifact, visible inside the DTU organization: https://claude.ai/artifact/ATZTFguS3wJPc6zpegcHWt).
 
 ## Results so far
