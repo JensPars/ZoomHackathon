@@ -1,10 +1,11 @@
 #!/bin/bash
 # Tile search + zoom answering on HR-Bench (4K or 8K, 800 rows = 200 questions x 4 option rotations), one H100 (p1 queue).
 #
-#   From the login node (data already converted with prep_hrbench.py into $WORK/hrbench<split>_vstar):
-#     mkdir -p logs && SPLIT=4k bsub < zoom_video/jobs/hrbench_tiles.sh
-#     mkdir -p logs && SPLIT=8k bsub < zoom_video/jobs/hrbench_tiles.sh
-#     N=20 ... for a smoke test on the first 20 rows
+#   From the login node (data already converted with prep_hrbench.py into $WORK/hrbench<split>_vstar).
+#   Environment variables set before bsub do not reach the job here, so pass them with -env:
+#     mkdir -p logs && bsub -env "all,SPLIT=4k" < zoom_video/jobs/hrbench_tiles.sh
+#     mkdir -p logs && bsub -env "all,SPLIT=8k" < zoom_video/jobs/hrbench_tiles.sh
+#     -env "all,SPLIT=4k,N=20" for a smoke test on the first 20 rows
 #
 # Tests the best V* arm (tile-search box, full image + zoom video) against the greedy baselines (full image 1 MP, native <= 4 MP).
 # Steps: refine_loc.py (tile search; each distinct question searched once) -> vstar_zoom.py
@@ -45,12 +46,16 @@ BOXES=$OUT/boxes/$NAME
 mkdir -p "$OUT/results"
 
 # 1. Box search: the tile search (the best V* method)
-python refine_loc.py --model "$MODEL" --data "$DATA" --out "$OUT" --n "$N" --gpu_util "$GPU_UTIL" --strategies tiles@1m:0.5:2:2
+python refine_loc.py --model "$MODEL" --data "$DATA" --out "$OUT" --n "$N" --gpu_util "$GPU_UTIL" --strategies tiles@1m:0.5:2:2 \
+    || echo "refine_loc.py exited $? (vLLM can crash at shutdown after saving); continuing if the boxes exist"
+test -f "$BOXES/tiles_1m_0.5_2_2.json"
 
 # 2. Answer with each box source
 python vstar_zoom.py --model "$MODEL" --data "$DATA" --out "$OUT/results" --n "$N" --gpu_util "$GPU_UTIL" --suffix "_hrbench$SPLIT" \
-    --src tiles --boxes_file "tiles=$BOXES/tiles_1m_0.5_2_2.json" --arms img,img4,img+vid
+    --src tiles --boxes_file "tiles=$BOXES/tiles_1m_0.5_2_2.json" --arms img,img4,img+vid \
+    || echo "vstar_zoom.py exited $?; continuing if the results exist"
+TAG=$NAME$([ "$N" != 0 ] && echo "_n$N")_hrbench$SPLIT
+test -f "$OUT/results/$TAG.jsonl"
 
 # 3. HR-Bench scores
-TAG=$NAME$([ "$N" != 0 ] && echo "_n$N")_hrbench$SPLIT
 python score_hrbench.py --data "$DATA" --results "$OUT/results/$TAG.jsonl"

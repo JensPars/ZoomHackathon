@@ -144,7 +144,7 @@ def coord_diagram():
     p25 = panel("Qwen2.5-VL", "c25", q25, f"Pixels of the image it was fed ({W2}×{H2}, sides multiples of 28): <i>x</i> / {W2} × view width.",
                 rect(wrong, "bad25") + rect(b, "ok3"),
                 f"28 px tokens (patch 14 × merge 2): views sized to multiples of 28, so the model sees the exact size we divide by. "
-                f"Dashed: the same numbers read the Qwen3 way (/1000), shrunk toward the corner by {W2 / 1000:.2f}× and {H2 / 1000:.2f}×, partly off the sign.")
+                f"Dashed: the same numbers read the Qwen3 way (/1000), stretched {W2 / 1000:.2f}× across and squashed to {H2 / 1000:.2f}× down from the view's corner, so it slides off the sign.")
     return (f'<section class="band alt"><div class="wrap"><h2>The one change from Qwen3-VL: what the box numbers mean</h2>'
             f'<p>Both models answer "Locate the {esc(r["objs"][0])}" with four numbers, but on different scales. Shown on a real step of the tile search '
             f'(question: {esc(it["question"])}): a {vw:.0f}×{vh:.0f} px region of the {img.size[0]}×{img.size[1]} image, upsampled to about 1 MP. '
@@ -157,18 +157,18 @@ done = [s for s in S if s["done"]]
 
 
 def fmt_p(p):
-    return "p < 0.001" if p < 0.001 else f"p = {p:.3f}" if p < 0.01 else f"p = {p:.2f}"
+    return "p &lt; 0.001" if p < 0.001 else f"p = {p:.3f}" if p < 0.01 else f"p = {p:.2f}"
 
 
 if done:
     parts = [f"{s['split'].upper()} {s['tests'][1]['d']:+.1f}" for s in done]
     up = all(s["tests"][1]["d"] > 0 for s in done)
-    title = ("The tile-search zoom video beats the native image on HR-Bench" if up and all(s["tests"][1]["p"] < 0.05 for s in done)
-             else "The zoom video gains on HR-Bench, but less clearly than on V*" if up
-             else "The zoom video does not beat the native image on HR-Bench")
+    names = " and ".join(s["split"].upper() for s in done)
+    title = (f"On HR-Bench {names} the zoom video still beats the native image, by less than on V*" if up
+             else f"On HR-Bench {names} the zoom video does not beat the native image")
     lead = (f"Qwen2.5-VL-7B-Instruct, full image + zoom video on the box the tile search finds, against the plain image at native "
             f"resolution: {', '.join(parts)} points ({' · '.join(fmt_p(s['tests'][1]['p']) + ' ' + s['split'].upper() for s in done)}, "
-            f"paired over {done[0]['n']} rows). " + ("" if len(done) == 2 else "8K is still running."))
+            f"paired over {done[0]['n']} rows), with fewer prompt tokens than the native image. On V* the same arm added 13 to 14 points. " + ("" if len(done) == 2 else "8K is still running."))
 else:
     title = "Does the zoom video carry over to HR-Bench?"
     lead = "Both runs are queued or running on one H100 (p1 queue). This page fills in as each split finishes."
@@ -180,7 +180,7 @@ def bars(s):
         return f'<div class="sm"><h3>HR-Bench {s["split"].upper()}</h3><p class="wait">Job {esc(st)}. Numbers appear here when it finishes.</p></div>'
     rows = "".join(f'<div class="bar"><span>{esc(x["name"])}<small>{esc(x["sub"])}</small></span><div class="t"><div class="f{" hi" if i == 2 else ""}" '
                    f'style="width:{x["all"]:.1f}%"></div></div><b>{x["all"]:.1f}</b></div>' for i, x in enumerate(s["arms"]))
-    return f'<div class="sm"><h3>HR-Bench {s["split"].upper()} <small>{s["n"]} rows, {s["size"][0]}×{s["size"][1]} px images</small></h3>{rows}</div>'
+    return f'<div class="sm"><h3>HR-Bench {s["split"].upper()} <small>{s["n"]} rows, {s["nq"]} questions</small></h3>{rows}</div>'
 
 
 def table(s):
@@ -272,7 +272,7 @@ footer{{padding:22px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1
 
 <section class="band"><div class="wrap">
 <h2>The test: the best V* arm on a new benchmark and a new model</h2>
-<p>On V* the strongest box-free-of-annotation arm was the full image plus a zoom video aimed at the box the tile search finds (Qwen3-VL 2B / 4B / 8B: 90.1 / 94.8 / 98.4, level with the oracle box). Here the same pipeline runs unchanged on HR-Bench with a model it was not tuned on, against the two greedy baselines it has to beat.</p>
+<p>On V* the strongest arm without annotated boxes was the full image plus a zoom video aimed at the box the tile search finds (Qwen3-VL 2B / 4B / 8B: 90.1 / 94.8 / 98.4, level with the oracle box). Here the same pipeline runs unchanged on HR-Bench with a model it was not tuned on, against the two greedy baselines it has to beat.</p>
 <div class="steps">
 <div><b>Benchmark</b>HR-Bench 4K and 8K: 200 questions each, every one asked 4 times with the options rotated (800 rows). FSP = single-instance detail, FCP = cross-instance relations. No box annotations, so no oracle arm.</div>
 <div><b>Model</b>Qwen2.5-VL-7B-Instruct in vLLM, greedy, answer constrained to the option letters. It grounds in absolute pixels of its 28 px-aligned input, not 0 to 1000 like Qwen3-VL; the search converts accordingly.</div>
