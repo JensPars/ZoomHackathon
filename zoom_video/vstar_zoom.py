@@ -159,25 +159,10 @@ def prompt(n_img, n_vid, text):
     return proc.apply_chat_template([{"role": "user", "content": content}], tokenize=False, add_generation_prompt=True)
 
 
-def nframes_video(dense, spec, qid):
-    """spec = '<N>' (N frames evenly spaced along the fine path, in order), '<N>s' (same frames shuffled), '<N>p' (same frames,
-    order of the fused frame pairs shuffled: order destroyed, each fused pair intact)."""
-    n = int(spec.rstrip("sp"))
-    fr = [dense[round(i * (len(dense) - 1) / (n - 1))] for i in range(n)]
-    rng = random.Random(int(qid) * 1000 + n)
-    if spec.endswith("s"):
-        rng.shuffle(fr)
-    elif spec.endswith("p"):
-        pairs = [fr[i:i + 2] for i in range(0, n, 2)]
-        rng.shuffle(pairs)
-        fr = [f for pr in pairs for f in pr]
-    return fr
-
-
 def req(arm, it, full, views, frames, desc=DESC, traj=None, dense=None):
     if "@" in arm:
         base, spec = arm.split("@")
-        fr = nframes_video(dense, spec, it["qid"])
+        fr = R.nframes_video(dense, spec, it["qid"])
         vid = (np.stack([np.asarray(f) for f in fr]), vmeta(len(fr)))
         if base == "vid":
             return dict(prompt=prompt(0, 1, desc["vid"] + it["text"]), multi_modal_data={"video": [vid]}), len(fr)

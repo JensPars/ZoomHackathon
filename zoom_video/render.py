@@ -1,6 +1,7 @@
 """Camera tools: zoom / tour videos cropped from the ORIGINAL image (port of render.py from the sprint plan,
 token side = 32 px for Qwen3-VL: patch 16 x spatial merge 2)."""
 import math
+import random
 
 from PIL import Image
 
@@ -131,3 +132,18 @@ def traj_script(trace, final_boxes, W, H):
         cx, cy, w, h = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, (b[2] - b[0]) * 1.6, (b[3] - b[1]) * 1.6
         keys.append({"box": [max(0, cx - w / 2), max(0, cy - h / 2), min(W, cx + w / 2), min(H, cy + h / 2)], "hold": 3})
     return keys
+
+
+def nframes_video(dense, spec, qid):
+    """spec = '<N>' (N frames evenly spaced along the fine path, in order), '<N>s' (same frames shuffled), '<N>p' (same frames,
+    order of the fused frame pairs shuffled: order destroyed, each fused pair intact)."""
+    n = int(spec.rstrip("sp"))
+    fr = [dense[round(i * (len(dense) - 1) / (n - 1))] for i in range(n)]
+    rng = random.Random(int(qid) * 1000 + n)
+    if spec.endswith("s"):
+        rng.shuffle(fr)
+    elif spec.endswith("p"):
+        pairs = [fr[i:i + 2] for i in range(0, n, 2)]
+        rng.shuffle(pairs)
+        fr = [f for pr in pairs for f in pr]
+    return fr

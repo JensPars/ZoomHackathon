@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 import render as R
 
@@ -357,10 +357,72 @@ for d, key in chosen:
     ex.append(e)
     print("example", q, LABEL[key], len(frames), "frames")
 
+# ---------------- shuffle examples: 8-frame zoom videos in order / shuffled frames / shuffled pairs ----------------
+def ordstrip(fr, ranks, path):
+    """Frames boxed in the pairs Qwen3-VL merges into one token group; each labelled with its rank along the zoom (1 = full view)."""
+    tw, th, gin, gout, pad = 192, 125, 4, 22, 6
+    W_ = pad * 2 + 8 * tw + 4 * gin + 3 * gout + 8 * 0
+    S_ = Image.new("RGB", (W_, th + 2 * pad), (11, 20, 51))
+    d_ = ImageDraw.Draw(S_)
+    font = ImageFont.load_default(size=18)
+    x = pad
+    for k, (f, rk) in enumerate(zip(fr, ranks)):
+        S_.paste(f.resize((tw, th), Image.LANCZOS), (x, pad))
+        d_.rectangle((x, pad, x + 30, pad + 24), fill=(11, 20, 51))
+        d_.text((x + 5, pad + 2), str(rk), fill=(247, 228, 99) if rk == 8 else (238, 241, 255), font=font)
+        if k % 2 == 1:
+            d_.rectangle((x - tw - gin - 3, pad - 3, x + tw + 2, pad + th + 2), outline=(79, 193, 198), width=3)
+        x += tw + (gin if k % 2 == 0 else gout)
+    S_.save(f"{OUT}/media/{path}", quality=85)
+    return f"media/{path}"
+
+
+shuf = []
+FR = {}
+for m in models:
+    f = f"{HERE}/results/{m}_frames.jsonl"
+    if os.path.exists(f):
+        for line in open(f):
+            r = json.loads(line)
+            if r["arm"] in ("img+vid@8", "img+vid@8s", "img+vid@8p"):
+                FR.setdefault(m, {}).setdefault(r["arm"], {})[r["qid"]] = r
+SEL = "Qwen3-VL-4B-Instruct"
+if SEL in FR and all(len(FR[SEL].get(k, {})) == len(qids) for k in ("img+vid@8", "img+vid@8s", "img+vid@8p")):
+    S8 = FR[SEL]
+    score = lambda q, arm: sum(FR[m][arm][q]["correct"] for m in FR)        # how many models get it right
+    typ = [d for d in items if S8["img+vid@8"][d["question_id"]]["correct"] and not S8["img+vid@8s"][d["question_id"]]["correct"]
+           and S8["img+vid@8p"][d["question_id"]]["correct"]]
+    typ.sort(key=lambda d: -(score(d["question_id"], "img+vid@8") - score(d["question_id"], "img+vid@8s")))
+    pick = [d for d in typ if d["category"] == "direct_attributes"][:3] + [d for d in typ if d["category"] == "relative_position"][:1]
+    counter = [d for d in items if not S8["img+vid@8"][d["question_id"]]["correct"] and S8["img+vid@8s"][d["question_id"]]["correct"]]
+    counter += [d for d in items if S8["img+vid@8"][d["question_id"]]["correct"] and not S8["img+vid@8p"][d["question_id"]]["correct"]]
+    for d in pick + counter[:2]:
+        q = d["question_id"]
+        im = Image.open(f"{RAW}/{d['image']}").convert("RGB")
+        ann = json.load(open(f"{RAW}/{d['image'].replace('.jpg', '.json')}"))
+        gt = [[x, y, x + w, y + h] for x, y, w, h in ann["bbox"]]
+        dense = R.render(im, R.zoom_script(gt), a.frame_px, max_frames=0, ratio=1.03, pan_step=0.05)
+        base = R.nframes_video(list(range(len(dense))), "8", q)
+        rows = []
+        for name, spec in (("In order", "8"), ("Shuffled frames", "8s"), ("Shuffled pairs", "8p")):
+            idx = R.nframes_video(list(range(len(dense))), spec, q)
+            ranks = [base.index(i) + 1 for i in idx]
+            pos = ranks.index(8)
+            partner = ranks[pos + 1] if pos % 2 == 0 else ranks[pos - 1]
+            arm = f"img+vid@{spec}"
+            rows.append(dict(name=name, img=ordstrip([dense[i] for i in idx], ranks, f"q{q}_ord{spec}.jpg"), partner=partner,
+                             ans={m: dict(p=FR[m][arm][q]["pred"], ok=FR[m][arm][q]["correct"]) for m in FR if arm in FR[m]}))
+        o8, s8, p8 = (S8[k][q]["correct"] for k in ("img+vid@8", "img+vid@8s", "img+vid@8p"))
+        kind = ("typical: in order right, shuffled frames wrong, shuffled pairs right" if (o8, s8, p8) == (1, 0, 1) else
+                "counter-example: shuffled frames right, in order wrong" if (o8, s8) == (0, 1) else "counter-example: shuffled pairs wrong")
+        shuf.append(dict(qid=q, cat=d["category"], kind=kind, question=d["text"].split("\n")[0], options=opts(d["text"]), label=d["label"],
+                         nframes=len(dense), rows=rows))
+        print("shuffle example", q, kind)
+
 allq = [dict(qid=d["question_id"], cat=d["category"], q=d["text"].split("\n")[0], label=d["label"],
              a={m: "".join(res[m][arm][d["question_id"]]["pred"] or "-" for arm in ARMS if arm in res[m]) for m in models})
         for d in items]
-data = dict(models=models, main=a.main, arms=ARMS, names=NAMES, acc=acc, tests=tests, accp=accp, testsp=testsp, boxq=boxq, scan=scan, gap=gap, frames=fdata, ex=ex, allq=allq,
+data = dict(models=models, main=a.main, arms=ARMS, names=NAMES, acc=acc, tests=tests, accp=accp, testsp=testsp, boxq=boxq, scan=scan, gap=gap, frames=fdata, shuf=shuf, ex=ex, allq=allq,
             frame_px=a.frame_px, max_frames=a.max_frames)
 json.dump(data, open(f"{OUT}/data.json", "w"))
 tpl = open(f"{HERE}/report_template.html").read()

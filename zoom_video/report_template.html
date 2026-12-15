@@ -67,6 +67,10 @@ nav a{text-decoration:none;color:var(--mute)}
 .fbox{position:relative}.fbox svg{display:block;width:100%;height:230px;overflow:visible}
 .tip{position:absolute;top:6px;pointer-events:none;background:#070d24;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13.5px;line-height:1.45;white-space:nowrap;z-index:2}
 .tip b{font-variant-numeric:tabular-nums}
+.sx{border-top:1px solid var(--line);padding:22px 0 6px}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) 13em;gap:16px;align-items:center;margin:10px 0}
+@media(max-width:900px){.srow{grid-template-columns:minmax(0,1fr)}}
+.srow h4{margin:0 0 4px;font-size:15px;font-weight:600}.srow .ans{margin:0}
 footer{padding:24px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -116,6 +120,9 @@ footer{padding:24px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1p
 <div class="fgrid" id="fgrid"></div>
 <details style="margin-top:16px"><summary>Table view and paired tests</summary><div class="scroll"><table id="ftab"></table></div></details>
 </div>
+<h3 style="margin-top:34px">Examples: the same 8 frames in three orders</h3>
+<p class="cap" id="shuflead">Full image + 8-frame zoom video, oracle box. Numbers are each frame's place along the zoom (1 = full view, 8 = final close-up, in yellow); each teal box is one token group, the two frames Qwen3-VL merges. Picked from 4B, where shuffling single frames costs the most at 8 frames; answers of all three models are listed beside each order.</p>
+<div id="shuf"></div>
 </div></section>
 
 <section class="band" id="pred"><div class="wrap">
@@ -245,6 +252,15 @@ if (D.frames && D.frames.models.length) {
     F.tests.map(r => { const S = F.series[r.model][r.base], g = o => (S[o].find(p => p.n === r.n) || {}).acc; const tk = (S['in order'].find(p => p.n === r.n) || {}).tok;
       return `<tr><td>${esc(short(r.model))}</td><td>${r.base === 'vid' ? 'video only' : 'full image + video'}</td><td class="n">${r.n}</td><td class="n">${tk ? Math.round(tk) : ''}</td><td class="n">${g('in order')?.toFixed(1) ?? ''}</td><td class="n">${g('shuffled frames')?.toFixed(1) ?? ''}</td><td class="n">${r.n === 2 ? '' : (g('shuffled pairs')?.toFixed(1) ?? '')}</td><td>${pv(r.s)}</td><td>${pv(r.p)}</td></tr>`; }).join('')}</tbody>`;
 } else document.getElementById('frames').hidden = true;
+if (D.shuf && D.shuf.length) {
+  document.getElementById('shuf').innerHTML = D.shuf.map(e => `<article class="sx">
+<span class="tag p">${esc(e.kind)}</span><span class="tag">q${esc(e.qid)}</span><span class="tag">${esc(e.cat.replace('_', ' '))}</span>
+<h3>${esc(e.question)}</h3>
+<ul class="opts">${Object.entries(e.options).map(([k, v]) => `<li class="${k === e.label ? 'gt' : ''}">(${esc(k)}) ${esc(v)}${k === e.label ? ' ✓' : ''}</li>`).join('')}</ul>
+${e.rows.map(r => `<div class="srow"><div><h4>${esc(r.name)}</h4><div class="scroll"><img loading="lazy" src="${esc(r.img)}" alt="${esc(r.name)}: 8 frames in pairs" style="min-width:640px"></div><p class="cap">Close-up 8 shares its token group with frame ${r.partner}.</p></div>
+<div class="ans">${Object.entries(r.ans).map(([m, x]) => `<div><span>${esc(short(m))}</span><b class="${x.ok ? 'ok' : 'bad'}">${esc(x.p || '?')}</b><span>${x.ok ? '✓' : '✗'} ${esc(e.options[x.p] || '')}</span></div>`).join('')}</div></div>`).join('')}
+</article>`).join('');
+} else document.getElementById('shuflead').hidden = true;
 const one = (r) => r ? `<b class="${r.ok ? 'ok' : 'bad'}">${esc(r.p || '?')}</b> ${r.ok ? '✓' : '✗'}` : '';
 const sAns = (e, k) => `<div class="ans">${D.models.map(m => { const r = (e.scan.ans[m]||{})[k]; return r ? `<div><span>${esc(short(m))}</span><b class="${r.ok ? 'ok' : 'bad'}">${esc(r.p || '?')}</b><span>${r.ok ? '✓' : '✗'} ${esc(e.options[r.p] || '')}</span></div>` : ''; }).join('')}</div>`;
 document.getElementById('exlead').textContent = `Picked from ${short(D.main)} by its oracle-box outcome (greedy / zoomed-in image / zoom video), mixing helpful and harmful cases. Top row of each card: the annotated (oracle) box, answers of all three models. Next rows: ${short(D.main)}'s one-shot box, then ${short(D.main)}'s tile search (its steps, crop and trajectory video). Last row: the box-free snake scan (answers of all three models).`;
