@@ -23,14 +23,15 @@ os.environ.setdefault("VLLM_USE_FLASHINFER_SAMPLER", "0")
 import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
+import bench  # noqa: E402
 import render as R  # noqa: E402
 
 RAW = "/work3/monka/TTAugV2/data/vstar_raw"
 HERE = "/work3/monka/Hackt"
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", default="Qwen/Qwen3-VL-8B-Instruct")
-ap.add_argument("--data", default=RAW, help="benchmark folder in V* layout (V* itself, or prep_treebench.py output)")
-ap.add_argument("--out", default=HERE, help="boxes are saved to <out>/boxes/<model>/")
+ap.add_argument("--bench", default="vstar", help="vstar, or a benchdata/<bench> folder from prep_bench.py")
+ap.add_argument("--chunk_q", type=int, default=64, help="questions whose images are open at once")
 ap.add_argument("--strategies", default="one@1m")
 ap.add_argument("--n", type=int, default=0)
 ap.add_argument("--view_px", type=int, default=1024 * 1024, help="pixels of a refinement view")
@@ -39,32 +40,28 @@ ap.add_argument("--margin", type=float, default=3.0, help="zoom target = box x m
 ap.add_argument("--min_side", type=float, default=160.0)
 ap.add_argument("--tile_mag", type=float, default=1.0, help="tiles = snake views of width frame_width / tile_mag (1 = native-res 640 px views)")
 ap.add_argument("--tile_px", type=int, default=512 * 512, help="pixels a tile is rendered at for the yes/no check")
+ap.add_argument("--tile_max", type=int, default=0, help="cap on tiles per object (tiles widen until under it); 0 = no cap")
 ap.add_argument("--tag", default="", help="appended to the saved file names")
+ap.add_argument("--attn", default="", help="attention seeds from attn_loc.py, used by the attn strategy")
 ap.add_argument("--gpu_util", type=float, default=0.8)
+ap.add_argument("--max_model_len", type=int, default=16384)
 a = ap.parse_args()
-PX = {"1m": 1024 * 1024, "4m": 4 * 1024 * 1024}
+PX = {"512": 512 * 512, "1m": 1024 * 1024, "2m": 2 * 1024 * 1024, "4m": 4 * 1024 * 1024}
 mname = a.model.split("/")[-1]
-os.makedirs(f"{a.out}/boxes/{mname}", exist_ok=True)
+bdir = f"{HERE}/boxes/{mname}" + (f"/{a.bench}" if a.bench != "vstar" else "")
+os.makedirs(bdir, exist_ok=True)
 
 
-def load():
-    out = []
-    for line in open(f"{a.data}/test_questions.jsonl"):
-        d = json.loads(line)
-        ann = json.load(open(f"{a.data}/{d['image'].replace('.jpg', '.json')}"))
-        out.append(dict(qid=d["question_id"], path=f"{a.data}/{d['image']}", q=d.get("question", d["text"].split("\n")[0]), cat=d["category"],
-                        gt=[[x, y, x + w, y + h] for x, y, w, h in ann["bbox"]]))
-    return out[:a.n] if a.n else out
-
-
-items = load()
-imgs = [Image.open(it["path"]).convert("RGB") for it in items]
+ALL = bench.load(a.bench, a.n)        # every question; searches run on chunks of them (items, imgs, OBJS = the current chunk)
+items, imgs = ALL, []
 
 from transformers import AutoProcessor  # noqa: E402
 from vllm import LLM, SamplingParams  # noqa: E402
+from vllm.sampling_params import StructuredOutputsParams  # noqa: E402
+from PIL import ImageDraw, ImageFont  # noqa: E402
 
 proc = AutoProcessor.from_pretrained(a.model)
-llm = LLM(model=a.model, max_model_len=16384, limit_mm_per_prompt={"image": 1, "video": 0},
+llm = LLM(model=a.model, max_model_len=a.max_model_len, limit_mm_per_prompt={"image": 1, "video": 0},
           gpu_memory_utilization=a.gpu_util, seed=0)
 SP_LOC = SamplingParams(temperature=0.0, max_tokens=200)
 SP_YN = SamplingParams(temperature=0.0, max_tokens=1, logprobs=20)
@@ -183,7 +180,12 @@ def search(kind, P, lam=0.5, K=0, B=1, T=0):
         for i, os_ in enumerate(OBJS):
             W, H = imgs[i].size
             fw, fh = R.frame_size(W, H, 512 * 512)
-            tiles = [[cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2] for cx, cy, w, h in R.snake_views(W, H, fw / fh, fw / a.tile_mag)]
+            vw_ = fw / a.tile_mag
+            sv = R.snake_views(W, H, fw / fh, vw_)
+            while a.tile_max and len(sv) > a.tile_max:
+                vw_ *= 1.05
+                sv = R.snake_views(W, H, fw / fh, vw_)
+            tiles = [[cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2] for cx, cy, w, h in sv]
             tj += [(i, j, t) for j in range(len(os_)) for t in tiles]
         py = p_yes([(i, t, OBJS[i][j]) for i, j, t in tj], a.tile_px)
         best = {}
@@ -193,6 +195,11 @@ def search(kind, P, lam=0.5, K=0, B=1, T=0):
         for (i, j, t), bs in zip(top, localize([(i, t, OBJS[i][j]) for i, j, t in top], a.view_px)):
             if bs:
                 nodes.append(dict(i=i, j=j, view=t, box=bs[0], trace=[dict(view=full_view(i), box=None, px=P), dict(view=t, box=bs[0], px=a.view_px)]))
+    return finish(nodes, lam, K)
+
+
+def finish(nodes, lam, K):
+    """Refine every stack entry K rounds, pick the best entry per (item, object) with P(yes), format the output."""
     for _ in range(K):
         jobs = []
         for n in nodes:
@@ -226,14 +233,183 @@ def search(kind, P, lam=0.5, K=0, B=1, T=0):
     return out
 
 
+COLORS = [("red", (235, 45, 45)), ("green", (40, 190, 70)), ("blue", (45, 100, 240)), ("yellow", (245, 225, 40)), ("purple", (160, 70, 210)),
+          ("orange", (250, 145, 30)), ("pink", (245, 120, 190)), ("cyan", (40, 215, 225)), ("white", (250, 250, 250))]
+
+
+def choose(jobs, sp_tag):
+    """jobs: [(PIL image, prompt text, choices)] -> chosen string per job (constrained decoding)."""
+    reqs = [dict(prompt=chat(t), multi_modal_data={"image": [im]}) for im, t, ch in jobs]
+    sps = [SamplingParams(temperature=0.0, max_tokens=4, structured_outputs=StructuredOutputsParams(choice=list(ch))) for _, _, ch in jobs]
+    CALLS[sp_tag] = CALLS.get(sp_tag, 0) + len(reqs)
+    outs = llm.generate(reqs, sps, use_tqdm=False) if reqs else []
+    TOK[sp_tag] = TOK.get(sp_tag, 0) + sum(len(o.prompt_token_ids) for o in outs)
+    return [o.outputs[0].text.strip() for o in outs]
+
+
+def halves(v, axis, o):
+    x1, y1, x2, y2 = v
+    if axis == 0:
+        w = (x2 - x1) * (1 + o) / 2
+        return [[x1, y1, x1 + w, y2], [x2 - w, y1, x2, y2]]
+    h = (y2 - y1) * (1 + o) / 2
+    return [[x1, y1, x2, y1 + h], [x1, y2 - h, x2, y2]]
+
+
+def grid_cells(v, g, o):
+    x1, y1, x2, y2 = v
+    cw, ch = (x2 - x1) / g, (y2 - y1) / g
+    out = []
+    for r in range(g):
+        for c in range(g):
+            cx, cy = x1 + (c + 0.5) * cw, y1 + (r + 0.5) * ch
+            w, h = cw * (1 + o), ch * (1 + o)
+            out.append([max(x1, cx - w / 2), max(y1, cy - h / 2), min(x2, cx + w / 2), min(y2, cy + h / 2)])
+    return out
+
+
+def draw_split(img, v, axis, px):
+    """The view with a yellow dividing line through its middle and the two side names written in."""
+    im = render_view(img, v, px)
+    d = ImageDraw.Draw(im)
+    W2, H2 = im.size
+    f = ImageFont.load_default(size=max(18, W2 // 30))
+    lw = max(3, W2 // 250)
+    if axis == 0:
+        d.line((W2 / 2, 0, W2 / 2, H2), fill=(255, 230, 0), width=lw)
+        for t, x in (("left", W2 * 0.02), ("right", W2 * 0.98)):
+            d.text((x, H2 * 0.03), t, fill=(255, 230, 0), font=f, anchor="la" if t == "left" else "ra", stroke_width=3, stroke_fill=(0, 0, 0))
+    else:
+        d.line((0, H2 / 2, W2, H2 / 2), fill=(255, 230, 0), width=lw)
+        for t, y in (("top", H2 * 0.02), ("bottom", H2 * 0.98)):
+            d.text((W2 * 0.02, y), t, fill=(255, 230, 0), font=f, anchor="la" if t == "top" else "ld", stroke_width=3, stroke_fill=(0, 0, 0))
+    return im
+
+
+def draw_cells(img, v, cells, px):
+    """The view with each candidate box outlined in its colour and labelled with the colour name."""
+    im = render_view(img, v, px)
+    d = ImageDraw.Draw(im)
+    W2, H2 = im.size
+    sx, sy = W2 / (v[2] - v[0]), H2 / (v[3] - v[1])
+    f = ImageFont.load_default(size=max(16, W2 // 40))
+    lw = max(3, W2 // 300)
+    for (name, col), c in zip(COLORS, cells):
+        r = ((c[0] - v[0]) * sx, (c[1] - v[1]) * sy, (c[2] - v[0]) * sx, (c[3] - v[1]) * sy)
+        d.rectangle(r, outline=col, width=lw)
+        d.text((r[0] + lw + 2, r[1] + lw + 1), name, fill=col, font=f, stroke_width=3, stroke_fill=(0, 0, 0))
+    return im
+
+
+def hier(kind, P, o=0.25, beam=1, K=1, lam=0.5, g=3):
+    """Hierarchical searches; each (item, object) keeps a frontier of views until they reach native-resolution tile size.
+    bin:   two halves (overlap o) along alternating axes (left/right, then top/bottom), keep the `beam` halves with the highest P(yes)
+    binvp: one call per level: a line is drawn through the view and the model answers left/right (top/bottom)
+    som:   one call per level: a g x g grid of coloured boxes is drawn; the model names the colour that contains the object
+    Leaves are localized (then refined K rounds); with several leaves the yes/no check picks one."""
+    chains = []
+    for i, os_ in enumerate(OBJS):
+        W, H = imgs[i].size
+        fw, fh = R.frame_size(W, H, 512 * 512)
+        for j in range(len(os_)):
+            chains.append(dict(i=i, j=j, stop=(fw, fh), front=[dict(view=full_view(i), path=[full_view(i)])], axis=0))
+    small = lambda v, st: (v[2] - v[0]) <= st[0] * 1.05 and (v[3] - v[1]) <= st[1] * 1.05
+    for depth in range(14):
+        live = [c for c in chains if not all(small(f["view"], c["stop"]) for f in c["front"])]
+        if not live:
+            break
+        if kind == "bin":
+            jobs, owner = [], []
+            for c in live:
+                for f in c["front"]:
+                    v = f["view"]
+                    ax = c["axis"] if (v[2] - v[0] > c["stop"][0] * 1.05 and v[3] - v[1] > c["stop"][1] * 1.05) else (0 if v[2] - v[0] > c["stop"][0] * 1.05 else 1)
+                    for h in halves(v, ax, o):
+                        jobs.append((c["i"], h, OBJS[c["i"]][c["j"]]))
+                        owner.append((c, f, h))
+            py = p_yes(jobs, P)
+            cand = {}
+            for (c, f, h), p in zip(owner, py):
+                cand.setdefault(id(c), (c, []))[1].append((p, dict(view=h, path=f["path"] + [h])))
+            for c, lst in cand.values():
+                c["front"] = [x for p, x in sorted(lst, key=lambda t: -t[0])[:beam]]
+                c["axis"] = 1 - c["axis"]
+        else:
+            jobs, owner = [], []
+            for c in live:
+                f = c["front"][0]
+                v = f["view"]
+                obj = OBJS[c["i"]][c["j"]]
+                if kind == "binvp":
+                    ax = c["axis"] if (v[2] - v[0] > c["stop"][0] * 1.05 and v[3] - v[1] > c["stop"][1] * 1.05) else (0 if v[2] - v[0] > c["stop"][0] * 1.05 else 1)
+                    names = ("left", "right") if ax == 0 else ("top", "bottom")
+                    q = f'Is the {obj} on the {names[0]} or the {names[1]} side of the yellow line? Answer "{names[0]}" or "{names[1]}".'
+                    jobs.append((draw_split(imgs[c["i"]], v, ax, P), q, names))
+                    owner.append((c, f, dict(zip(names, halves(v, ax, o)))))
+                else:
+                    cells = grid_cells(v, g, o)
+                    names = tuple(n for n, _ in COLORS[:len(cells)])
+                    q = f"Which coloured box contains the {obj}? Answer with the colour name only."
+                    jobs.append((draw_cells(imgs[c["i"]], v, cells, P), q, names))
+                    owner.append((c, f, dict(zip(names, cells))))
+            for (c, f, opts_), ans in zip(owner, choose(jobs, kind)):
+                nv = opts_.get(ans, list(opts_.values())[0])
+                c["front"] = [dict(view=nv, path=f["path"] + [nv])]
+                c["axis"] = 1 - c["axis"]
+    leaves = [(c, f) for c in chains for f in c["front"]]
+    found = localize([(c["i"], f["view"], OBJS[c["i"]][c["j"]]) for c, f in leaves], a.view_px)
+    nodes = []
+    for (c, f), bs in zip(leaves, found):
+        v = f["view"]
+        if bs:
+            ctr = [(v[0] + v[2]) / 2, (v[1] + v[3]) / 2] * 2
+            b = closest(bs, ctr)
+        else:
+            w, h = (v[2] - v[0]) / 4, (v[3] - v[1]) / 4
+            b = [v[0] + w, v[1] + h, v[2] - w, v[3] - h]
+        tr = [dict(view=pv, box=None, px=P) for pv in f["path"]] + [dict(view=v, box=b, px=a.view_px, found=bool(bs))]
+        nodes.append(dict(i=c["i"], j=c["j"], view=v, box=b, trace=tr))
+    return finish(nodes, lam, K)
+
+
+def attn_search(T, B, K, lam=0.5):
+    """Seeds = the top-T attention peaks (native-resolution views around them) + the first B full-image boxes; each seed is
+    localized, refined K rounds, and the yes/no check picks the winner. Object lists come from the attention file."""
+    A = json.load(open(a.attn))["res"]
+    bad = sum(A[it["qid"]]["objs"] != OBJS[i] for i, it in enumerate(items))
+    print(f"attn seeds: object lists differ from this run's on {bad} questions", flush=True)
+    nodes = []
+    if B:
+        seeds = localize([(i, full_view(i), o) for i, os_ in enumerate(OBJS) for o in os_], PX["4m"])
+        k = 0
+        for i, os_ in enumerate(OBJS):
+            for j, o in enumerate(os_):
+                for b in seeds[k][:B]:
+                    nodes.append(dict(i=i, j=j, view=full_view(i), box=b, trace=[dict(view=full_view(i), box=b, px=PX["4m"])]))
+                k += 1
+    jobs = []
+    for i, it in enumerate(items):
+        for j, ob in enumerate(A[it["qid"]]["objects"][:len(OBJS[i])]):
+            for sd in ob["seeds"][:T]:
+                jobs.append((i, j, sd["view"]))
+    for (i, j, v), bs in zip(jobs, localize([(i, v, OBJS[i][j]) for i, j, v in jobs], a.view_px)):
+        if bs:
+            ctr = [(v[0] + v[2]) / 2, (v[1] + v[3]) / 2] * 2
+            b = closest(bs, ctr)
+            nodes.append(dict(i=i, j=j, view=v, box=b, trace=[dict(view=full_view(i), box=None, px=0), dict(view=v, box=b, px=a.view_px)]))
+    return finish(nodes, lam, K)
+
+
 def metrics(res, part=None):
     """GT centre inside a final box / inside the final zoom view (the crop the answer arms show); per GT box.
     part: None = all, 0 = dev (even question ids), 1 = held-out (odd)."""
     hb, hv, iou = [], [], []
-    for i, it in enumerate(items):
+    for i, it in enumerate(ALL):
         if part is not None and int(it["qid"]) % 2 != part:
             continue
-        W, H = imgs[i].size
+        if not it["gt"]:
+            continue
+        W, H = it["size"]
         fw, fh = R.frame_size(W, H, 512 * 512)
         bx = res[it["qid"]]["boxes"]
         views = [R.to_cam(b, W, H, fw / fh, 1.6, fw / 2.0) for b in bx]
@@ -248,29 +424,47 @@ def metrics(res, part=None):
                 inter = ix * iy
                 best = max(best, inter / ((b[2] - b[0]) * (b[3] - b[1]) + (g[2] - g[0]) * (g[3] - g[1]) - inter))
             iou.append(best)
+    if not hb:
+        return dict(box_hit=float("nan"), view_hit=float("nan"), iou=float("nan"))
     return dict(box_hit=100 * np.mean(hb), view_hit=100 * np.mean(hv), iou=float(np.mean(iou)))
 
 
 t0 = time.time()
-OBJS = objects()
+OBJ_ALL = objects()
+OBJS = OBJ_ALL
 print("objects, first 5:", OBJS[:5], flush=True)
-for spec in a.strategies.split(","):
-    CALLS.clear()
-    TOK.clear()
-    kind, rest = spec.split("@")
-    parts = rest.split(":")
-    P = PX[parts[0]]
+def run(kind, parts, P):
+    if kind == "attn":   # attn@<T top peaks>:<B full-image seeds at 4 MP>:<refine rounds>   (needs --attn)
+        return attn_search(T=int(parts[0]), B=int(parts[1]), K=int(parts[2]))
+    if kind in ("bin", "binvp", "som"):   # <kind>@<px>:<overlap>:<refine rounds>[:<beam>]   (refinement uses lam 0.5)
+        return hier(kind, P, o=float(parts[1]), K=int(parts[2]), beam=int(parts[3]) if len(parts) > 3 else 1)
     kw = dict(lam=float(parts[1]) if len(parts) > 1 else 0.5, K=int(parts[2]) if len(parts) > 2 else 0)
     if kind == "tree":
         kw["B"] = int(parts[3])
     if kind == "tiles":
         kw["B"], kw["T"] = 2, int(parts[3])
+    return search(kind, P, **kw)
+
+
+for spec in a.strategies.split(","):
+    CALLS.clear()
+    TOK.clear()
+    kind, rest = spec.split("@")
+    parts = rest.split(":")
+    P = PX.get(parts[0], 0)
     t1 = time.time()
-    res = search(kind, P, **kw)
+    res = {}
+    for c0 in range(0, len(ALL), a.chunk_q):           # only this chunk's images are open
+        items, OBJS = ALL[c0:c0 + a.chunk_q], OBJ_ALL[c0:c0 + a.chunk_q]
+        imgs = [Image.open(it["path"]).convert("RGB") for it in items]
+        res.update(run(kind, parts, P))
+        if len(ALL) > a.chunk_q:
+            print(f"  [{time.time() - t1:.0f}s] {spec}: {min(len(ALL), c0 + a.chunk_q)}/{len(ALL)} questions", flush=True)
+    items, OBJS, imgs = ALL, OBJ_ALL, []
     m = dict(all=metrics(res), dev=metrics(res, 0), held=metrics(res, 1))
     name = spec.replace("@", "_").replace(":", "_") + a.tag
-    json.dump(dict(spec=spec, metrics=m, calls=dict(CALLS), tokens=dict(TOK), sec=time.time() - t1, res=res), open(f"{a.out}/boxes/{mname}/{name}.json", "w"))
-    print(f"{mname} {spec:22s} view_hit dev {m['dev']['view_hit']:5.1f} held {m['held']['view_hit']:5.1f} | all: box_hit "
+    json.dump(dict(spec=spec, metrics=m, calls=dict(CALLS), tokens=dict(TOK), sec=time.time() - t1, res=res), open(f"{bdir}/{name}.json", "w"))
+    print(f"{mname} {a.bench} {spec:22s} view_hit dev {m['dev']['view_hit']:5.1f} held {m['held']['view_hit']:5.1f} | all: box_hit "
           f"{m['all']['box_hit']:5.1f} view_hit {m['all']['view_hit']:5.1f} iou {m['all']['iou']:.3f}  "
-          f"calls/q {sum(CALLS.values()) / len(items):5.1f}  prompt tok/q {sum(TOK.values()) / len(items):6.0f}  {time.time() - t1:5.0f}s", flush=True)
+          f"calls/q {sum(CALLS.values()) / len(ALL):5.1f}  prompt tok/q {sum(TOK.values()) / len(ALL):6.0f}  {time.time() - t1:5.0f}s", flush=True)
 print(f"total {time.time() - t0:.0f}s")

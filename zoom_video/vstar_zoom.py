@@ -26,15 +26,17 @@ os.environ.setdefault("VLLM_USE_FLASHINFER_SAMPLER", "0")
 import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
+import bench  # noqa: E402
 import render as R  # noqa: E402
 
 RAW = "/work3/monka/TTAugV2/data/vstar_raw"
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", default="Qwen/Qwen3-VL-4B-Instruct")
-ap.add_argument("--data", default=RAW, help="benchmark folder in V* layout (V* itself, or prep_treebench.py output)")
+ap.add_argument("--bench", default="vstar", help="vstar, or a benchdata/<bench> folder from prep_bench.py")
 ap.add_argument("--n", type=int, default=0, help="first n questions (0 = all 191)")
 ap.add_argument("--full_px", type=int, default=1024 * 32 * 32)
 ap.add_argument("--native_px", type=int, default=4 * 1024 * 32 * 32)
+ap.add_argument("--full16_px", type=int, default=16 * 1024 * 32 * 32, help="image budget of the imgfull arm (the model's default maximum)")
 ap.add_argument("--frame_px", type=int, default=512 * 512)
 ap.add_argument("--max_frames", type=int, default=16)
 ap.add_argument("--src", default="gt,pred")
@@ -53,7 +55,7 @@ a = ap.parse_args()
 ARMS = a.arms.split(",")
 SRCS = a.src.split(",")
 os.makedirs(f"{a.out}/sheets", exist_ok=True)
-tag = a.model.split("/")[-1] + (f"_n{a.n}" if a.n else "") + a.suffix
+tag = a.model.split("/")[-1] + (f"_{a.bench}" if a.bench != "vstar" else "") + (f"_n{a.n}" if a.n else "") + a.suffix
 
 DESC = {
     "img": "",
@@ -85,15 +87,7 @@ LOC = ("{q}\n\nDo not answer the question. Locate each object named in the quest
 
 
 def load():
-    out = []
-    for line in open(f"{a.data}/test_questions.jsonl"):
-        d = json.loads(line)
-        ann = json.load(open(f"{a.data}/{d['image'].replace('.jpg', '.json')}"))
-        gt = [[x, y, x + w, y + h] for x, y, w, h in ann["bbox"]]
-        out.append(dict(qid=d["question_id"], path=f"{a.data}/{d['image']}", text=d["text"],
-                        q=d.get("question", d["text"].split("\n")[0]), label=d["label"], cat=d["category"], gt=gt,
-                        letters=d.get("letters")))
-    return out[:a.n] if a.n else out
+    return bench.load(a.bench, a.n)
 
 
 def fit(img, px):
@@ -101,7 +95,7 @@ def fit(img, px):
 
 
 def letter(t):
-    m = re.match(r"\s*\(?([A-K])\b", t) or re.search(r"\b([A-K])\b", t)
+    m = re.match(r"\s*\(?([A-D])\b", t) or re.search(r"\b([A-D])\b", t)
     return m.group(1) if m else ""
 
 
@@ -146,15 +140,14 @@ llm = LLM(model=a.model, max_model_len=32768, limit_mm_per_prompt={"image": 48, 
 _SP = {}
 
 
-def sp_for(text, letters=None):
-    """Answer = one option letter (constrained decoding), so no arm loses points to replies that start explaining
-    and get cut off (seen with several images in the prompt, 2B most). letters: allowed letters when the options are
-    not in the text (TreeBench OCR questions show them in the image)."""
-    L = tuple(letters or re.findall(r"^\(([A-K])\)", text, re.M))
+def sp_for(it):
+    """Answer = one option letter, or a number for counting benchmarks (constrained decoding), so no arm loses points to
+    replies that start explaining and get cut off (seen with several images in the prompt, 2B most)."""
+    L = tuple(it.get("choices") or re.findall(r"^\(([A-G])\)", it["text"], re.M))
     if L not in _SP:
-        _SP[L] = SamplingParams(temperature=0.0, max_tokens=2, structured_outputs=StructuredOutputsParams(choice=list(L)))
+        _SP[L] = (SamplingParams(temperature=0.0, max_tokens=2, logprobs=1, structured_outputs=StructuredOutputsParams(choice=list(L))) if L else
+                  SamplingParams(temperature=0.0, max_tokens=6, logprobs=1, structured_outputs=StructuredOutputsParams(regex=r"[0-9]{1,3}")))
     return _SP[L]
-SPL = SamplingParams(temperature=0.0, max_tokens=160)
 
 
 def prompt(n_img, n_vid, text):
@@ -162,13 +155,15 @@ def prompt(n_img, n_vid, text):
     return proc.apply_chat_template([{"role": "user", "content": content}], tokenize=False, add_generation_prompt=True)
 
 
-STILL = ("still@", "stilln@", "imgx")   # box-free still-image arms: the picture repeated as a video, or as several images
+STILL = ("still@", "stilln@", "imgx", "imgfull")   # box-free still-image arms: the picture repeated as a video, or as several images
 
 
 def req(arm, it, full, views, frames, desc=DESC, traj=None, dense=None):
     if arm.startswith(("still@", "stilln@")):           # the full image repeated T times as a video (no motion)
         T = int(arm.split("@")[1])
         return dict(prompt=prompt(0, 1, it["text"]), multi_modal_data={"video": [(np.stack([np.asarray(full)] * T), vmeta(T))]}), T
+    if arm == "imgfull":                                 # the plain image at up to 16 MP (the model's own default budget)
+        return dict(prompt=prompt(1, 0, it["text"]), multi_modal_data={"image": [full]}), 0
     if arm.startswith("imgx"):                           # the full image given k times as separate images (token control)
         k = int(arm[4:])
         return dict(prompt=prompt(k, 0, it["text"]), multi_modal_data={"image": [full] * k}), 0
@@ -177,6 +172,19 @@ def req(arm, it, full, views, frames, desc=DESC, traj=None, dense=None):
         fr = [v for v in views for _ in range(T)]
         return dict(prompt=prompt(0, 1, "The video shows enlarged views of the part(s) of a photo that matter for the question.\n" + it["text"]),
                     multi_modal_data={"video": [(np.stack([np.asarray(f) for f in fr]), vmeta(len(fr)))]}), len(fr)
+    if arm.split("@")[0] in ("tvid", "img+tvid"):
+        base, spec = arm.split("@")
+        style, dwell = spec.split(":")
+        if style == "cut":
+            n_t = (16 - 2) // max(1, len(views))
+            fr = [frames[0]] * 2 + [v for v in views for _ in range(n_t)]
+            fr = fr + [fr[-1]] * (16 - len(fr))
+        else:
+            fr = R.render(it["_im"], R.tour_script(it["_bx"], style, int(dwell)), a.frame_px, max_frames=16)
+        vid = (np.stack([np.asarray(f) for f in fr]), vmeta(len(fr)))
+        if base == "tvid":
+            return dict(prompt=prompt(0, 1, desc["vid"] + it["text"]), multi_modal_data={"video": [vid]}), len(fr)
+        return dict(prompt=prompt(1, 1, desc["img+vid"] + it["text"]), multi_modal_data={"image": [full], "video": [vid]}), len(fr)
     if "@" in arm:
         base, spec = arm.split("@")
         fr = R.nframes_video(dense, spec, it["qid"])
@@ -232,9 +240,10 @@ for c0 in range(0, len(items), a.chunk):
         s0 = len(meta)
         for arm in [x for x in ARMS if x in ("img", "img4") or x.startswith(STILL)]:
             if True:
-                r, nf = req(arm, it, fit(im, a.native_px) if arm == "img4" or arm.startswith("stilln@") else full, [], [])
+                src_im = fit(im, a.full16_px) if arm == "imgfull" else fit(im, a.native_px) if arm == "img4" or arm.startswith("stilln@") else full
+                r, nf = req(arm, it, src_im, [], [])
                 reqs.append(r)
-                sps.append(sp_for(it["text"], it["letters"]))
+                sps.append(sp_for(it))
                 meta.append(dict(arm=arm, src="none", nf=nf))
         for src in SRCS:
             mag = None
@@ -249,6 +258,7 @@ for c0 in range(0, len(items), a.chunk):
             if dumped < a.dump and (src == "gt" or src.startswith("snake")):
                 sheet(frames, views, f"{a.out}/sheets/{tag}_q{it['qid']}.png")
                 dumped += 1
+            it["_im"], it["_bx"] = im, bx      # for the trajectory arms
             dense = None
             if any("@" in arm for arm in ARMS):   # fine camera path (about 1.03x zoom per frame) to sample N frames from
                 dense = R.render(im, R.zoom_script(bx), a.frame_px, max_frames=0, ratio=1.03, pan_step=0.05)
@@ -259,17 +269,27 @@ for c0 in range(0, len(items), a.chunk):
             for arm in ARMS:
                 if arm in ("img", "img4") or arm.startswith(STILL) or (src == "snake2" and arm in ("img+crop", "crop")) or (arm == "img+traj" and traj is None):
                     continue
-                r, nf = req(arm, it, full, views, frames, DESC_SCAN if src.startswith("snake") else DESC, traj, dense)
+                if arm.startswith("img4+"):            # same arm with the full image at native resolution (<= 4 MP) instead of 1 MP
+                    r, nf = req(arm.replace("img4+", "img+"), it, fit(im, a.native_px), views, frames, DESC, traj, dense)
+                else:
+                    r, nf = req(arm, it, full, views, frames, DESC_SCAN if src.startswith("snake") else DESC, traj, dense)
                 reqs.append(r)
-                sps.append(sp_for(it["text"], it["letters"]))
+                sps.append(sp_for(it))
                 meta.append(dict(arm=arm, src=src, nf=nf, box_ok=ok, hit=hit(it["gt"], bx) if src == "pred" or src in BF else None, loc=locs.get(it["qid"]),
                                  mag=None if mag is None else round(mag, 3), nviews=len(bx),
                                  boxes=[[round(v) for v in b] for b in bx]))
+        it.pop("_im", None)                     # do not keep this question's image past its requests
+        it.pop("_bx", None)
         for m in meta[s0:]:
             m.update(qid=it["qid"], cat=it["cat"], label=it["label"])
     for m, o in zip(meta, llm.generate(reqs, sps, use_tqdm=False)):
-        p = letter(o.outputs[0].text)
-        m.update(out=o.outputs[0].text, pred=p, correct=int(p == m["label"]), ptok=len(o.prompt_token_ids))
+        p = o.outputs[0].text.strip() or letter(o.outputs[0].text)
+        lps = o.outputs[0].logprobs or []         # probability of the chosen answer's first token (raw model distribution)
+        conf = math.exp(next(iter(lps[0].values())).logprob) if lps and lps[0] else None
+        if lps and lps[0] and o.outputs[0].token_ids:
+            t0_ = o.outputs[0].token_ids[0]
+            conf = math.exp(lps[0][t0_].logprob) if t0_ in lps[0] else conf
+        m.update(out=o.outputs[0].text, pred=p, correct=int(p == m["label"]), ptok=len(o.prompt_token_ids), conf=conf)
         rows.append(m)
     print(f"[{time.time() - t0:.0f}s] {c0 + len(chunk)}/{len(items)} questions, {len(rows)} answers", flush=True)
 
@@ -290,7 +310,7 @@ for r in rows:
     by.setdefault((r["arm"], r["src"]), {})[r["qid"]] = r
 qids = [it["qid"] for it in items]
 base = by[("img", "none")]
-lines = [f"# {a.model}  {os.path.basename(a.data.rstrip('/'))} n={len(items)}  frame_px={a.frame_px} full_px={a.full_px} max_frames={a.max_frames}",
+lines = [f"# {a.model}  V*Bench n={len(items)}  frame_px={a.frame_px} full_px={a.full_px} max_frames={a.max_frames}",
          f"{'arm':10s} {'box':5s} {'all':>6s} {'attr':>6s} {'pos':>6s} {'tokens':>7s} {'frames':>6s} {'d_img':>6s} {'p_img':>6s} {'d_crop':>6s} {'p_crop':>6s}"]
 for (arm, src), d in sorted(by.items(), key=lambda kv: (kv[0][1] != "none", kv[0][1], ARMS.index(kv[0][0]))):
     x = [d[q]["correct"] for q in qids]

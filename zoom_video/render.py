@@ -147,3 +147,15 @@ def nframes_video(dense, spec, qid):
         rng.shuffle(pairs)
         fr = [f for pr in pairs for f in pr]
     return fr
+
+
+def tour_script(boxes, style="tour", dwell=2):
+    """Camera keyframes from the full view to the target(s). One target: push-in, holding `dwell` frames on it.
+    Two targets: tour (A, both, B), direct (pan A to B), viafull (A, whole image, B); each target held `dwell` frames."""
+    keys = [{"box": None, "hold": 1}]
+    if len(boxes) == 1:
+        return keys + [{"box": boxes[0], "hold": dwell}]
+    a, b = boxes[:2]
+    u = [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])]
+    mid = {"tour": [{"box": u, "hold": 0}], "direct": [], "viafull": [{"box": None, "hold": 0}]}[style]
+    return keys + [{"box": a, "hold": dwell}] + mid + [{"box": b, "hold": dwell}]

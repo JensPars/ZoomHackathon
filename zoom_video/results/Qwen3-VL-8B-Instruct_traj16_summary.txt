@@ -1,0 +1,24 @@
+# Qwen/Qwen3-VL-8B-Instruct  V*Bench n=191  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+img        none    71.2   71.3   71.1    1064    0.0   +0.0  1.000   +nan    nan
+img+tvid@tour:0 gt      94.8   97.4   90.8    2813   12.8  +23.6  0.000   +nan    nan
+tvid@tour:0 gt      95.8   96.5   94.7    1786   12.8  +24.6  0.000   +nan    nan
+img+tvid@tour:2 gt      97.4   98.3   96.1    3010   14.3  +26.2  0.000   +nan    nan
+tvid@tour:2 gt      96.9   99.1   93.4    1983   14.3  +25.7  0.000   +nan    nan
+img+tvid@tour:6 gt      96.9   99.1   93.4    3229   16.0  +25.7  0.000   +nan    nan
+tvid@tour:6 gt      96.3   99.1   92.1    2202   16.0  +25.1  0.000   +nan    nan
+img+tvid@direct:0 gt      95.3   97.4   92.1    2788   12.7  +24.1  0.000   +nan    nan
+tvid@direct:0 gt      94.8   96.5   92.1    1761   12.7  +23.6  0.000   +nan    nan
+img+tvid@direct:2 gt      96.9   98.3   94.7    3009   14.3  +25.7  0.000   +nan    nan
+tvid@direct:2 gt      95.8   99.1   90.8    1982   14.3  +24.6  0.000   +nan    nan
+img+tvid@direct:6 gt      96.3   99.1   92.1    3229   16.0  +25.1  0.000   +nan    nan
+tvid@direct:6 gt      96.3   99.1   92.1    2202   16.0  +25.1  0.000   +nan    nan
+img+tvid@viafull:0 gt      94.2   96.5   90.8    2836   13.0  +23.0  0.000   +nan    nan
+tvid@viafull:0 gt      95.3   96.5   93.4    1809   13.0  +24.1  0.000   +nan    nan
+img+tvid@viafull:2 gt      96.3   98.3   93.4    3010   14.3  +25.1  0.000   +nan    nan
+tvid@viafull:2 gt      95.3   99.1   89.5    1983   14.3  +24.1  0.000   +nan    nan
+img+tvid@viafull:6 gt      96.3   99.1   92.1    3229   16.0  +25.1  0.000   +nan    nan
+tvid@viafull:6 gt      96.3   99.1   92.1    2202   16.0  +25.1  0.000   +nan    nan
+img+tvid@cut:0 gt      94.8   98.3   89.5    3233   16.0  +23.6  0.000   +nan    nan
+tvid@cut:0 gt      90.6   99.1   77.6    2206   16.0  +19.4  0.000   +nan    nan
+wall time 1043s

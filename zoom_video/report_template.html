@@ -86,7 +86,7 @@ footer{padding:24px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1p
 </div>
 <div class="chart" id="chart"></div>
 </div></header>
-<nav class="scroll" aria-label="Sections"><a href="#setup">Setup</a><a href="#results">All results</a><a href="#tests">Paired tests</a><a href="#frames">Frames and order</a><a href="#still">Still video</a><a href="#pred">Model's own box</a><a href="#scan">Snake scan</a><a href="#gap">Closing the gap</a><a href="#examples">Examples</a><a href="#allq">Every question</a></nav>
+<nav class="scroll" aria-label="Sections"><a href="#setup">Setup</a><a href="#results">All results</a><a href="#tests">Paired tests</a><a href="#frames">Frames and order</a><a href="#still">Still video</a><a href="#pred">Model's own box</a><a href="#scan">Snake scan</a><a href="#gap">Closing the gap</a><a href="#bench">More benchmarks</a><a href="#traj">Trajectory</a><a href="#lit">Literature</a><a href="#examples">Examples</a><a href="#allq">Every question</a></nav>
 
 <section class="band alt" id="setup"><div class="wrap">
 <h2>Same target, three ways to show it</h2>
@@ -151,6 +151,7 @@ footer{padding:24px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1p
 <section class="band" id="gap"><div class="wrap">
 <h2>Closing the gap: search for the box</h2>
 <p>The model's one-shot box at 1 MP misses too often, so the box is searched for. Every method starts the same way: the model lists the objects named in the question (one text-only call; the annotation's object names are never used), then asks "Locate the &lt;object&gt;" and reads the JSON box. <b>Refine</b> (the iterative loop): the next view is λ × (box × 3, at least 160 px) + (1 − λ) × the current view, rendered at up to 1 MP and at most 3× upsampled; the model locates the object again inside it and the box nearest the previous one is kept. <b>Stack</b>: every first-round box is a stack entry, each is refined, and the leaf with the highest P(yes) for "Is there a &lt;object&gt; in this image?" wins. <b>Tile search</b>: the yes/no check runs on every native-resolution snake view (16 to 30 per image); the best tiles and the two first full-image boxes become stack entries, are refined, and the yes/no check picks the winner. Methods are compared on dev (even question ids) and reported on held-out (odd ids) too.</p>
+<p id="moresearch"><b>More search methods.</b> <b>Binary search</b>: split the current view into halves (25% overlap), alternating left/right and top/bottom, keep the half with the higher P(yes) until the view is one native-resolution tile, then localize and refine (beam 2 keeps the two best halves). <b>Drawn line</b>: one call per level; a yellow line splits the view and the model answers left/right or top/bottom. <b>Coloured-box grid</b> (set-of-mark style): a 3×3 grid of coloured, labelled boxes; the model names the colour that holds the object, the view zooms into it, repeat. <b>Attention peaks</b> (WILMA / ViCrop style, Hugging Face pass with eager attention): attention of the last prompt token to the image tokens for "Locate the &lt;object&gt;" against three generic prompts ("a nondescript area", "the space between objects", "everything except the subject"); the 16 heads with the highest attention mass × difference from the generic map are averaged as log ratios; the top peaks seed native-resolution views, which are localized, refined and checked with yes/no. Their calls and tokens below exclude the attention passes (one per object plus three per image, at 1 MP).</p>
 <h3>How often the zoom view contains the target</h3>
 <div class="scroll"><table class="stack" id="gloc"></table></div>
 <p class="cap">"In view": share of annotated targets whose centre lies inside the final zoom view, the crop the answer arms show. Calls and prompt tokens are for the localization alone (answering adds one call), from 8B where it was run, otherwise 4B (marked). Token counts were added partway through; runs without one were not re-measured.</p>
@@ -158,6 +159,40 @@ footer{padding:24px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1p
 <p class="cap">All 191 questions, with dev / held-out in brackets. Same answer arms as the oracle rows: full image + zoomed-in crop, full image + zoom video, and full image + search-trajectory video (the camera follows the search's own views: tile, refinement views, final zoom).</p>
 <div class="scroll"><table class="stack" id="gacc"></table></div>
 <div class="scroll" style="margin-top:22px"><table class="stack" id="gtest"></table></div>
+</div></section>
+
+<section class="band alt" id="bench"><div class="wrap">
+<h2 id="btitle">Beyond V*: HR-Bench and more</h2>
+<p>Same pipeline on other high-resolution benchmarks (no annotated boxes, so the boxes are the model's own): the model lists the objects, localizes them (one shot at native resolution, or the tile search), and answers from the full image plus the crop or the zoom video. Greedy rows are the plain model at 1 MP and at native resolution (≤4 MP).</p>
+<div class="scroll"><table class="stack" id="btab"></table></div>
+<h3 style="margin-top:26px">Confidence gate</h3>
+<p class="cap">Keep the plain native-resolution answer when its probability is at least τ, otherwise use the tile search + zoom video answer. τ is chosen on the dev half (even question ids); held-out is the odd half. "Skipped" is the share of questions answered without any search.</p>
+<div class="scroll"><table class="stack" id="gtab2"></table></div>
+</div></section>
+
+<section class="band" id="traj"><div class="wrap">
+<h2 id="ttitle">Trajectory: pause on each target, then move</h2>
+<p>Both models agree that moving without pausing is the worst choice: dwell 0 is lowest for every path shape. With a 2-frame pause on each target, 8B reaches 97.4 overall and 98.1 on the 54 two-object questions (tour), against 88.9 with no pause; 4B gains less and prefers longer pauses (6 frames, 96.3). Once the camera pauses, the path shape matters less; the tour (A, both, B) is best for 8B, and a cut with no motion at all is clearly worse for 8B on two-object questions (90.7). One two-object question is 1.9 points, so treat single cells as rough.</p>
+<p>Oracle box, full image + 16-frame video. Path shapes for two-object questions: tour (A, pull back to both, B), direct (pan from A to B), via the full view (A, whole image, B), and cut (no motion: still views of each target). Dwell is how many of the 16 frames are held on each target; more dwell leaves fewer frames for moving, so the camera moves faster. One-object questions only see the dwell (push-in, then hold).</p>
+<div class="scroll"><table class="stack" id="trtab"></table></div>
+</div></section>
+
+<section class="band alt" id="lit"><div class="wrap">
+<h2>Literature: training-free localization and the baselines to beat</h2>
+<p>Verified from each paper (base → with method, as reported; base models and protocols differ, so compare within rows). No published method renders a zoom video for high-resolution VQA; the closest are ordered or layout-preserving crop composites (HiDe, RAP).</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Method</th><th>Mechanism</th><th>Base model</th><th>V*</th><th>HR-4K</th><th>HR-8K</th></tr></thead><tbody>
+<tr><td>LazyMCoT / Focus When Necessary (2026)</td><td>confidence gate, then attention + SAM 3</td><td>Qwen3-VL-8B</td><td class="n">83.2 → 91.1</td><td class="n">78.4 → 80.4</td><td class="n">74.4 → 77.4</td></tr>
+<tr><td>HiVES (Dec 2026, preprint)</td><td>attention vs reference token, recursive, merged crops</td><td>LLaVA-OV-2-8B</td><td class="n">83.3 → 96.3</td><td class="n">72.8 → 80.4</td><td class="n">65.3 → 77.6</td></tr>
+<tr><td>HiDe (ICML 2026)</td><td>attention minus generic map, layout-preserving crop composite</td><td>Qwen2.5-VL-7B</td><td class="n">79.1 → 92.1</td><td class="n">71.8 → 77.5</td><td class="n">67.9 → 75.4</td></tr>
+<tr><td>FOCUS (NeurIPS 2025)</td><td>"Is there a {obj}" relevance from KV values, rank regions</td><td>Qwen2.5-VL-7B</td><td class="n">79.1 → 90.6</td><td class="n">71.6 → 79.3</td><td class="n">68.6 → 76.3</td></tr>
+<tr><td>CVSearch (ICML 2026)</td><td>confidence gate, SAM 3, patch search</td><td>Qwen2.5-VL-7B</td><td class="n">71.2 → 90.1</td><td class="n">68.8 → 76.6</td><td class="n">65.3 → 75.6</td></tr>
+<tr><td>DeepScan (CVPR 2026)</td><td>bottom-up scan, LangSAM refocus</td><td>Qwen2.5-VL-7B</td><td class="n">74.3 → 90.6</td><td class="n">72.1 → 75.0</td><td class="n">68.8 → 72.4</td></tr>
+<tr><td>ZoomEye (EMNLP 2025)</td><td>quadtree search with yes/no confidences</td><td>InternVL2.5-8B</td><td class="n">69.1 → 84.8</td><td class="n">66.0 → 75.1</td><td class="n">57.4 → 73.6</td></tr>
+<tr><td>ViCrop (ICLR 2025)</td><td>attention / generic-prompt attention ratio, crop</td><td>Qwen2.5-VL-7B (re-run)</td><td class="n">79.1 → 82.2</td><td class="n">74.0</td><td class="n">69.3</td></tr>
+<tr><td>Zoom-Refine (2025)</td><td>answer + box on low-res, full-res crop, self-refine</td><td>InternVL3-78B</td><td class="n">not reported</td><td class="n">76.8 → 81.0</td><td class="n">69.1 → 74.1</td></tr>
+</tbody></table></div>
+<p class="cap">Set-of-mark prompting works for GPT-4V-class models but small open models "can hardly interpret the marks" (SoM paper), consistent with the coloured-box grid result above.</p>
 </div></section>
 
 <section class="band alt" id="examples"><div class="wrap">
@@ -276,6 +311,19 @@ ${e.rows.map(r => `<div class="srow"><div><h4>${esc(r.name)}</h4><div class="scr
 <div class="ans">${Object.entries(r.ans).map(([m, x]) => `<div><span>${esc(short(m))}</span><b class="${x.ok ? 'ok' : 'bad'}">${esc(x.p || '?')}</b><span>${x.ok ? '✓' : '✗'} ${esc(e.options[x.p] || '')}</span></div>`).join('')}</div></div>`).join('')}
 </article>`).join('');
 } else document.getElementById('shuflead').hidden = true;
+if (D.benches && D.benches.rows.length) {
+  const COLS = ['Greedy, full image 1 MP', 'Greedy, full image native ≤4 MP', 'Greedy, full image ≤16 MP (model default)', 'One-shot box: full image + crop', 'One-shot box: full image + zoom video', 'Tile search: full image + crop', 'Tile search: full image + zoom video', 'Tile search: full image 4 MP + crop', 'Tile search: full image 4 MP + zoom video', 'Zoom-select: most confident of native, crop, video', 'Zoom-select + gate (τ from dev)'];
+  document.getElementById('btab').innerHTML = `<thead><tr><th>Benchmark</th><th>Model</th><th>n</th>${COLS.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${
+    D.benches.rows.map(r => { const best = Math.max(...COLS.map(c => r.acc[c] ?? -1)); return `<tr><td>${esc(r.name)}</td><td>${esc(short(r.model))}</td><td class="n">${r.n}</td>${COLS.map(c => r.acc[c] != null ? `<td class="n">${r.acc[c] === best ? '<b class="ok">' : '<b>'}${r.acc[c].toFixed(1)}</b>${c.startsWith('Zoom-select +') && r.gate ? `<br><small>searched ${r.gate.searched.toFixed(0)}%, held-out ${r.gate.held.toFixed(1)}</small>` : ''}</td>` : '<td></td>').join('')}</tr>`; }).join('')}</tbody>`;
+  document.getElementById('gtab2').innerHTML = `<thead><tr><th>Benchmark</th><th>Model</th><th>τ (from dev)</th><th>Gated accuracy, all</th><th>Held-out</th><th>Skipped (all)</th></tr></thead><tbody>${
+    D.benches.gates.map(g => `<tr><td>${esc(g.name)}</td><td>${esc(short(g.model))}</td><td class="n">${g.tau > 1 ? 'never skip' : g.tau}</td><td class="n"><b>${g.all[0].toFixed(1)}</b></td><td class="n">${g.held[0].toFixed(1)}</td><td class="n">${g.all[1].toFixed(0)}%</td></tr>`).join('')}</tbody>`;
+} else { document.getElementById('bench').hidden = true; }
+if (D.traj && D.traj.models.length) {
+  const TM = D.traj.models, STY = [['tour', 'Tour (A, both, B)'], ['direct', 'Direct pan A to B'], ['viafull', 'Via the full view'], ['cut', 'Cut (still views)']], DW = ['0', '2', '6'];
+  const cell = (m, arm, k) => (D.traj.cells.find(c => c.model === m && c.arm === arm) || {})[k];
+  document.getElementById('trtab').innerHTML = `<thead><tr><th>Path</th><th>Dwell</th>${TM.map(m => `<th>${esc(short(m))} all</th><th>2-object</th><th>video only, all</th>`).join('')}</tr></thead><tbody>${
+    STY.flatMap(([st, sn]) => (st === 'cut' ? ['0'] : DW).map(dw => `<tr><td>${esc(sn)}</td><td class="n">${st === 'cut' ? '' : dw}</td>${TM.map(m => { const a = cell(m, `img+tvid@${st}:${dw}`, 'all'), t = cell(m, `img+tvid@${st}:${dw}`, 'two'), v = cell(m, `tvid@${st}:${dw}`, 'all'); return `<td class="n"><b>${a != null ? a.toFixed(1) : ''}</b></td><td class="n">${t != null ? t.toFixed(1) : ''}</td><td class="n">${v != null ? v.toFixed(1) : ''}</td>`; }).join('')}</tr>`)).join('')}</tbody>`;
+} else document.getElementById('traj').hidden = true;
 const one = (r) => r ? `<b class="${r.ok ? 'ok' : 'bad'}">${esc(r.p || '?')}</b> ${r.ok ? '✓' : '✗'}` : '';
 const sAns = (e, k) => `<div class="ans">${D.models.map(m => { const r = (e.scan.ans[m]||{})[k]; return r ? `<div><span>${esc(short(m))}</span><b class="${r.ok ? 'ok' : 'bad'}">${esc(r.p || '?')}</b><span>${r.ok ? '✓' : '✗'} ${esc(e.options[r.p] || '')}</span></div>` : ''; }).join('')}</div>`;
 document.getElementById('exlead').textContent = `Picked from ${short(D.main)} by its oracle-box outcome (greedy / zoomed-in image / zoom video), mixing helpful and harmful cases. Top row of each card: the annotated (oracle) box, answers of all three models. Next rows: ${short(D.main)}'s one-shot box, then ${short(D.main)}'s tile search (its steps, crop and trajectory video). Last row: the box-free snake scan (answers of all three models).`;

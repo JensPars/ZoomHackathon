@@ -76,6 +76,16 @@ mkdir -p logs && bsub < zoom_video/jobs/treebench_tiles.sh        # all 405
 
 TreeBench differences to keep in mind: up to 11 options (answers A to F); the 68 Perception/OCR questions have the question and options only in the image (the text says "Recognize the question and options in the image and answer it."), so the allowed letters come from the `multi-choice options` column and the object-naming step has no object names to work with; 78 questions have 3 or more targets while the search keeps at most 2 objects, which caps their mIoU; index 330 has its option columns split wrongly in the TSV and is re-read from the full options text.
 
+## Search methods, HR-Bench, trajectory (work in progress)
+
+Localization on V* (share of annotated targets inside the final zoom view; 4B / 8B): one shot 1 MP 89.8 / 87.8; one shot native 95.1 / 96.3; binary search (yes/no per half) 92.7 / 93.5, at 2 MP 96.3 / 96.7, beam 2 96.7 / 97.1; drawn-line binary search 82.4 / 90.2; coloured-box grid (set-of-mark) 59.6 / 70.2 (86.1 for 8B at 4 MP); attention peaks (WILMA / ViCrop style, `attn_loc.py`) top-3 + 2 full-image candidates 97.6 (4B); tile search 99.6 / 99.2. Small open models read coloured marks poorly, as the set-of-mark paper warns.
+
+HR-Bench 4K (800 questions, 8B): greedy native 76.0; one-shot box + crop 79.8; tile search + crop 78.5. Zooming helps single-object questions (87.2 to 94.0) but not cross-object ones (about 65 for every method). **Zoom-select** (keep the most confident of the native answer, the one-shot crop answer and the one-shot zoom-video answer, with a confidence gate that skips the search when the native answer is confident) reaches **81.8** (held-out half 82.5) while searching 40% of questions; published best with Qwen3-VL-8B: 80.4 (LazyMCoT).
+
+Trajectory (oracle box, 16 frames): pausing on each target matters most (8B two-object questions 88.9 with no pause, 98.1 with a 2-frame pause on a tour); path shape matters less.
+
+`prep_bench.py` extracts benchmark images, `bench.py` loads any benchmark in one format, `jobs/pipe.sh` runs localization then answering.
+
 ## Files
 
 - `render.py`: camera tools. Zoom / tour paths (constant zoom ratio, eased pan, crops always from the original), `final_view` (the crop a zoom ends on), `snake` (native-resolution snake scan).

@@ -128,7 +128,16 @@ for label, i, j in STESTS:
 def slabel(spec, tag=""):
     kind, rest = spec.split("@")
     p = rest.split(":")
-    res_ = {"1m": "1 MP", "4m": "native ≤4 MP"}[p[0]]
+    if kind == "attn":
+        return (f"Attention peaks (top {p[0]})" + (f" + {p[1]} full-image candidates" if p[1] != "0" else "") +
+                f", {p[2]} round{'s' if p[2] != '1' else ''}, yes/no pick")
+    res_ = {"512": "0.26 MP", "1m": "1 MP", "2m": "2 MP", "4m": "native ≤4 MP"}[p[0]]
+    if kind == "bin":
+        return f"Binary search, yes/no on each half at {res_}" + (f", beam {p[3]}" if len(p) > 3 and p[3] != "1" else "")
+    if kind == "binvp":
+        return f"Binary search with a drawn line (left/right?) at {res_}"
+    if kind == "som":
+        return f"Coloured-box grid (which colour?) at {res_}"
     if kind == "one":
         return f"One shot, {res_}"
     if kind == "ref":
@@ -139,22 +148,27 @@ def slabel(spec, tag=""):
             f"{p[2]} rounds, yes/no pick")
 
 
-ORDER = ["one@1m", "one@4m", "ref@1m:0.5:2", "ref@1m:0.5:4", "ref@1m:0.3:4", "ref@1m:0.7:2", "ref@4m:0.5:3", "tree@1m:0.5:3:3",
+ORDER = ["one@1m", "one@4m", "bin@1m:0.25:1", "bin@2m:0.25:1", "bin@1m:0.25:1:2", "binvp@1m:0.25:1", "binvp@2m:0.25:1", "som@1m:0.15:1",
+         "som@2m:0.15:1", "som@4m:0.15:1", "attn@1:0:1", "attn@3:0:1", "attn@3:2:1", "attn@3:2:2", "ref@1m:0.5:2", "ref@1m:0.5:4", "ref@1m:0.3:4", "ref@1m:0.7:2", "ref@4m:0.5:3", "tree@1m:0.5:3:3",
          "tree@4m:0.5:3:3", "tiles@1m:0.5:0:1", "tiles@1m:0.5:1:1", "tiles@1m:0.5:0:2", "tiles@1m:0.5:2:1", "tiles@1m:0.5:2:2"]
 gap = dict(loc=[], acc=[], tests=[])
 TOKRUN = {}   # *_tok.json: the same strategy rerun with token counting; its tokens fill the original row
 for m in models:
     for f in sorted(os.listdir(f"{HERE}/boxes/{m}")) if os.path.isdir(f"{HERE}/boxes/{m}") else []:
-        if f.endswith("_tok.json"):
+        if f.endswith("_tok.json") and os.path.isfile(f"{HERE}/boxes/{m}/{f}"):
             d = json.load(open(f"{HERE}/boxes/{m}/{f}"))
             TOKRUN[(m, d["spec"])] = sum(d["tokens"].values()) / len(qids)
 for m in models:
     for f in sorted(os.listdir(f"{HERE}/boxes/{m}")) if os.path.isdir(f"{HERE}/boxes/{m}") else []:
         if f.endswith("_tok.json"):
             continue
+        if not f.endswith(".json") or os.path.isdir(f"{HERE}/boxes/{m}/{f}"):
+            continue
         d = json.load(open(f"{HERE}/boxes/{m}/{f}"))
         tag = "_coarse" if f.endswith("_coarse.json") else ""
         mt = d["metrics"]
+        if d["spec"] not in ORDER or any(r["model"] == m and r["spec"] == d["spec"] + tag for r in gap["loc"]):
+            continue                              # unknown spec, or a rerun of one already listed (first file wins)
         gap["loc"].append(dict(model=m, spec=d["spec"] + tag, label=slabel(d["spec"], tag), order=ORDER.index(d["spec"]) + (0.5 if tag else 0),
                                view=mt["all"]["view_hit"], dev=mt["dev"]["view_hit"], held=mt["held"]["view_hit"], box=mt["all"]["box_hit"],
                                iou=mt["all"]["iou"], calls=sum(d["calls"].values()) / len(qids),
@@ -389,6 +403,102 @@ for label, u, v in STILLTESTS:
         t["m"][m] = dict(p=p_, win=w, loss=l, d=100 * (np.mean(x) - np.mean(y)), same=100 * same / len(qids))
     still["tests"].append(t)
 
+# ---------------- other benchmarks (results/<model>_<bench>_loc.jsonl) and the confidence gate ----------------
+BNAMES = {"hrbench4k": "HR-Bench 4K", "hrbench8k": "HR-Bench 8K", "mmerw": "MME-RealWorld-Lite", "treebench": "TreeBench", "countbench": "CountBenchQA",
+          "vstar": "V*Bench"}
+BCOLS = [("Greedy, full image 1 MP", "none", "img"), ("Greedy, full image native ≤4 MP", "none", "img4"),
+         ("Greedy, full image ≤16 MP (model default)", "none", "imgfull"),
+         ("One-shot box: full image + crop", "one4m", "img+crop"), ("One-shot box: full image + zoom video", "one4m", "img+vid"),
+         ("Tile search: full image + crop", "tiles", "img+crop"), ("Tile search: full image + zoom video", "tiles", "img+vid"),
+         ("Tile search: full image 4 MP + crop", "tiles", "img4+crop"), ("Tile search: full image 4 MP + zoom video", "tiles", "img4+vid")]
+benches = dict(rows=[], gates=[])
+
+
+def gate(base, alt, qs, taus=(0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95, 0.98, 0.99, 1.01)):
+    """Keep the base answer when its confidence is at least tau, else take the alternative. tau picked on dev (even ids)."""
+    def run(t, sub):
+        acc = np.mean([(base[q]["correct"] if (base[q].get("conf") or 0) >= t else alt[q]["correct"]) for q in sub])
+        skip = np.mean([(base[q].get("conf") or 0) >= t for q in sub])
+        return 100 * acc, 100 * skip
+    dev = [q for q in qs if int(q) % 2 == 0]
+    held = [q for q in qs if int(q) % 2 == 1]
+    best = max(taus, key=lambda t: (run(t, dev)[0], -t))
+    return dict(tau=best, all=run(best, qs), held=run(best, held), dev=run(best, dev),
+                curve=[dict(tau=t, acc=run(t, qs)[0], skip=run(t, qs)[1]) for t in taus])
+
+
+for bname in ["vstar", "hrbench4k", "hrbench8k", "mmerw", "treebench", "countbench"]:
+    for m in models:
+        f = f"{HERE}/results/{m}_{bname}_loc.jsonl" if bname != "vstar" else f"{HERE}/results/{m}_conf.jsonl"
+        if bname == "vstar" and not os.path.exists(f):
+            f = f"{HERE}/results/{m}_loc.jsonl"
+        if not os.path.exists(f):
+            continue
+        Rb = {}
+        for ff in (f, f.replace("_loc.jsonl", "_loc2.jsonl")):     # _loc2: extra arms run later on the same boxes
+            if os.path.exists(ff):
+                for line in open(ff):
+                    r = json.loads(line)
+                    Rb.setdefault((r["src"], r["arm"]), {})[r["qid"]] = r
+        if bname == "vstar":                      # V*: greedy arms come from the main run
+            for line in open(f"{HERE}/results/{m}.jsonl"):
+                r = json.loads(line)
+                if r["src"] == "none":
+                    Rb.setdefault((r["src"], r["arm"]), {})[r["qid"]] = r
+        qs = sorted(Rb.get(("none", "img"), {}), key=lambda q: int(q))
+        if not qs:
+            continue
+        row = dict(bench=bname, name=BNAMES[bname], model=m, n=len(qs), acc={}, tok={})
+        for label, src, arm in BCOLS:
+            d = Rb.get((src, arm))
+            if d and len(d) == len(qs):
+                row["acc"][label] = 100 * np.mean([d[q]["correct"] for q in qs])
+                row["tok"][label] = float(np.mean([d[q]["ptok"] for q in qs]))
+        # zoom-select: the most confident of native / one-shot crop / one-shot zoom video; gated: native kept when conf >= tau (dev)
+        ks = [("none", "img4"), ("one4m", "img+crop"), ("one4m", "img+vid")]
+        if all(Rb.get(k) and len(Rb[k]) == len(qs) and all(Rb[k][q].get("conf") is not None for q in qs) for k in ks):
+            pick = lambda q: Rb[max(ks, key=lambda k: Rb[k][q]["conf"])][q]
+            row["acc"]["Zoom-select: most confident of native, crop, video"] = 100 * np.mean([pick(q)["correct"] for q in qs])
+            dev = [q for q in qs if int(q) % 2 == 0]
+            def gacc(t, sub):
+                return 100 * np.mean([(Rb[ks[0]][q] if Rb[ks[0]][q]["conf"] >= t else pick(q))["correct"] for q in sub])
+            taus = [0.9, 0.95, 0.98, 0.99, 0.995, 1.01]
+            tb = max(taus, key=lambda t: (gacc(t, dev), -t))
+            row["acc"]["Zoom-select + gate (τ from dev)"] = gacc(tb, qs)
+            row["gate"] = dict(tau=tb, searched=100 * np.mean([Rb[ks[0]][q]["conf"] < tb for q in qs]),
+                               held=gacc(tb, [q for q in qs if int(q) % 2 == 1]))
+        benches["rows"].append(row)
+        base, alt = Rb.get(("none", "img4")), Rb.get(("tiles", "img+vid"))
+        if base and alt and len(alt) == len(qs) and all(base[q].get("conf") is not None for q in qs):
+            g = gate(base, alt, qs)
+            benches["gates"].append(dict(bench=bname, name=BNAMES[bname], model=m, **g))
+
+# ---------------- trajectory: path shape and dwell at 16 frames (results/<model>_traj16.jsonl) ----------------
+traj = dict(models=[], cells=[])
+for m in models:
+    f = f"{HERE}/results/{m}_traj16.jsonl"
+    if not os.path.exists(f):
+        continue
+    Tr = {}
+    for line in open(f):
+        r = json.loads(line)
+        Tr.setdefault(r["arm"], {})[r["qid"]] = r
+    two = [d["question_id"] for d in items if len(json.load(open(f"{RAW}/{d['image'].replace('.jpg', '.json')}"))["bbox"]) > 1]
+    one_ = [q for q in qids if q not in set(two)]
+    if not all(len(Tr.get(k, {})) == len(qids) for k in Tr):
+        continue
+    traj["models"].append(m)
+    ref = Tr.get("img+tvid@tour:2")
+    for arm, d in Tr.items():
+        if "@" not in arm:
+            continue
+        c = dict(model=m, arm=arm, all=100 * np.mean([d[q]["correct"] for q in qids]),
+                 two=100 * np.mean([d[q]["correct"] for q in two]), one=100 * np.mean([d[q]["correct"] for q in one_]), ntwo=len(two))
+        if ref and arm != "img+tvid@tour:2" and arm.startswith("img+"):
+            p_, w, l = mcnemar([d[q]["correct"] for q in qids], [ref[q]["correct"] for q in qids])
+            c["vs_ref"] = dict(p=p_, win=w, loss=l)
+        traj["cells"].append(c)
+
 # ---------------- shuffle examples: 8-frame zoom videos in order / shuffled frames / shuffled pairs ----------------
 def ordstrip(fr, ranks, path):
     """Frames boxed in the pairs Qwen3-VL merges into one token group; each labelled with its rank along the zoom (1 = full view)."""
@@ -454,7 +564,9 @@ if SEL in FR and all(len(FR[SEL].get(k, {})) == len(qids) for k in ("img+vid@8",
 allq = [dict(qid=d["question_id"], cat=d["category"], q=d["text"].split("\n")[0], label=d["label"],
              a={m: "".join(res[m][arm][d["question_id"]]["pred"] or "-" for arm in ARMS if arm in res[m]) for m in models})
         for d in items]
-data = dict(models=models, main=a.main, arms=ARMS, names=NAMES, acc=acc, tests=tests, accp=accp, testsp=testsp, boxq=boxq, scan=scan, gap=gap, frames=fdata, shuf=shuf, still=still, ex=ex, allq=allq,
+data = dict(models=models, main=a.main, arms=ARMS, names=NAMES, acc=acc, tests=tests, accp=accp, testsp=testsp, boxq=boxq, scan=scan, gap=gap, frames=fdata, shuf=shuf, still=still, benches=benches, traj=traj,
+            attnhit={m: {k: json.load(open(f"{HERE}/attn/{m}_px1048576_k16.json"))[k] for k in ("hit1", "hit3")} for m in models
+                     if os.path.exists(f"{HERE}/attn/{m}_px1048576_k16.json")}, ex=ex, allq=allq,
             frame_px=a.frame_px, max_frames=a.max_frames)
 json.dump(data, open(f"{OUT}/data.json", "w"))
 tpl = open(f"{HERE}/report_template.html").read()
