@@ -109,9 +109,11 @@ ABS = "qwen2.5" in a.model.lower() or "qwen2_5" in a.model.lower()
 
 
 def pred_boxes(text, W, H, inp=None):
-    """inp: size of the image the model saw. Qwen3-VL grounds in 0-1000; Qwen2.5-VL in absolute pixels of its
+    """inp: size of the image the model saw. Qwen3-VL and Qwen2-VL ground in 0-1000; Qwen2.5-VL in absolute pixels of its
     28-px-aligned resize of that image."""
-    q = [[float(v) for v in m] for m in re.findall(r"(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)", text)]
+    n = r"\s*(-?\d+\.?\d*)\s*"
+    q = re.findall(rf"\({n},{n}\)\s*,?\s*\({n},{n}\)", text) or re.findall(rf"{n},{n},{n},{n}", text)   # Qwen2-VL pairs, else JSON
+    q = [[float(v) for v in m] for m in q]
     sx, sy = (max(28, round(inp[0] / 28) * 28), max(28, round(inp[1] / 28) * 28)) if ABS and inp else (1000, 1000)
     out = []
     for x1, y1, x2, y2 in q:

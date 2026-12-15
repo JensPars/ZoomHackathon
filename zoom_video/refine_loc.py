@@ -45,10 +45,12 @@ ap.add_argument("--batch", type=int, default=2048, help="requests rendered and s
 a = ap.parse_args()
 PX = {"1m": 1024 * 1024, "4m": 4 * 1024 * 1024}
 mname = a.model.split("/")[-1]
-# Qwen2.5-VL: 28 px tokens (patch 14 x merge 2) and grounding in absolute pixels of the resized input image;
-# Qwen3-VL: 32 px tokens and grounding normalised to 0-1000.
-ABS = "qwen2.5" in a.model.lower() or "qwen2_5" in a.model.lower()
-MULT = 28 if ABS else 32
+# Qwen3-VL: 32 px tokens (patch 16 x merge 2), grounding normalised to 0-1000.
+# Qwen2.5-VL: 28 px tokens (patch 14 x merge 2), grounding in absolute pixels of the resized input image.
+# Qwen2-VL: 28 px tokens, grounding normalised to 0-1000, written as <|box_start|>(x1,y1),(x2,y2)<|box_end|>.
+_m = a.model.lower()
+ABS = "qwen2.5" in _m or "qwen2_5" in _m
+MULT = 28 if ABS or "qwen2-vl" in _m or "qwen2_vl" in _m else 32
 os.makedirs(f"{a.out}/boxes/{mname}", exist_ok=True)
 
 
@@ -147,9 +149,13 @@ def smart_resize(w, h, factor=28, min_px=56 * 56, max_px=12845056):
     return wb, hb
 
 
+NUM = r"\s*(-?\d+\.?\d*)\s*"
+
+
 def quads(text):
-    return [[float(v) for v in m] for m in
-            re.findall(r"(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)", text)]
+    """Boxes as [x1, y1, x2, y2] lists (JSON, Qwen2.5/3-VL) or as (x1,y1),(x2,y2) pairs (Qwen2-VL's native format)."""
+    pairs = re.findall(rf"\({NUM},{NUM}\)\s*,?\s*\({NUM},{NUM}\)", text)
+    return [[float(v) for v in m] for m in (pairs or re.findall(rf"{NUM},{NUM},{NUM},{NUM}", text))]
 
 
 def localize(jobs, px):
