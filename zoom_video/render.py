@@ -159,3 +159,63 @@ def tour_script(boxes, style="tour", dwell=2):
     u = [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])]
     mid = {"tour": [{"box": u, "hold": 0}], "direct": [], "viafull": [{"box": None, "hold": 0}]}[style]
     return keys + [{"box": a, "hold": dwell}] + mid + [{"box": b, "hold": dwell}]
+
+
+def count_frames(img, boxes, pixels=512 * 512, max_frames=32, color=(247, 228, 99)):
+    """The plan's count tool: the image, then each box outlined with a running number, one instance at a time (cumulative).
+    Holds 2 frames per instance, fewer (several instances per frame) when that would exceed max_frames; even count."""
+    from PIL import ImageDraw, ImageFont
+    W, H = img.size
+    fw, fh = frame_size(W, H, max(pixels, min(W * H, 1024 * 1024)))   # small images are upsampled so marks stay legible
+    base = img.resize((fw, fh), Image.LANCZOS)
+    sx, sy = fw / W, fh / H
+    font = ImageFont.load_default(size=max(14, fw // 40))
+    lw = max(2, fw // 300)
+    n = len(boxes)
+    per = max(1, -(-n * 2 // (max_frames - 4))) if n else 1   # instances revealed per step
+    hold = 2 if n * 2 <= max_frames - 4 else 1
+    frames, cur = [base, base], base.copy()
+    d = ImageDraw.Draw(cur)
+    for i, b in enumerate(boxes):
+        r = (b[0] * sx, b[1] * sy, b[2] * sx, b[3] * sy)
+        d.rectangle(r, outline=color, width=lw)
+        d.text((r[0] + lw, max(0, r[1] - font.size - 2)), str(i + 1), fill=color, font=font, stroke_width=2, stroke_fill=(0, 0, 0))
+        if (i + 1) % per == 0 or i == n - 1:
+            frames += [cur.copy()] * hold
+    frames += [cur.copy()] * 2
+    frames = frames[:max_frames] if len(frames) > max_frames else frames
+    if len(frames) % 2:
+        frames.append(frames[-1])
+    return frames
+
+
+def loupe_frames(img, boxes, pixels=512 * 512, n=16, hold=3, r_frac=0.16, color=(247, 228, 99)):
+    """The plan's loupe: a round magnifier moves over the downscaled image from its centre to each target and holds there.
+    Inside the lens the original pixels are shown at native resolution (lens radius r_frac of the frame width)."""
+    from PIL import ImageDraw
+    W, H = img.size
+    fw, fh = frame_size(W, H, pixels)
+    s = fw / W
+    base = img.resize((fw, fh), Image.LANCZOS)
+    r = max(24, int(r_frac * fw))
+    half = r                                      # half the lens covers r original pixels: native resolution inside the lens
+    lens = Image.new("L", (2 * r, 2 * r))
+    ImageDraw.Draw(lens).ellipse((0, 0, 2 * r - 1, 2 * r - 1), fill=255)
+    pts = [(W / 2, H / 2)] + [((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) for b in boxes[:2]]
+    move = max(2, (n - hold * len(boxes[:2])) // max(1, len(boxes[:2])))
+    path = []
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        path += [(x0 + (x1 - x0) * ease((i + 1) / move), y0 + (y1 - y0) * ease((i + 1) / move)) for i in range(move)]
+        path += [(x1, y1)] * hold
+    path = path[:n] if len(path) > n else path + [path[-1]] * (n - len(path))
+    frames = []
+    for x, y in path:
+        crop = img.crop((round(x - half), round(y - half), round(x + half), round(y + half))).resize((2 * r, 2 * r), Image.LANCZOS)
+        f = base.copy()
+        cx, cy = int(x * s), int(y * s)
+        f.paste(crop, (cx - r, cy - r), lens)
+        ImageDraw.Draw(f).ellipse((cx - r, cy - r, cx + r, cy + r), outline=color, width=3)
+        frames.append(f)
+    if len(frames) % 2:
+        frames.append(frames[-1])
+    return frames

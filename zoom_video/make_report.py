@@ -411,7 +411,16 @@ BCOLS = [("Greedy, full image 1 MP", "none", "img"), ("Greedy, full image native
          ("One-shot box: full image + crop", "one4m", "img+crop"), ("One-shot box: full image + zoom video", "one4m", "img+vid"),
          ("Tile search: full image + crop", "tiles", "img+crop"), ("Tile search: full image + zoom video", "tiles", "img+vid"),
          ("Tile search: full image 4 MP + crop", "tiles", "img4+crop"), ("Tile search: full image 4 MP + zoom video", "tiles", "img4+vid")]
-benches = dict(rows=[], gates=[])
+benches = dict(rows=[], gates=[], loc=[])
+for m in models:                                  # localization on benchmarks with annotated target boxes (TreeBench)
+    for bname in ("treebench",):
+        dd = f"{HERE}/boxes/{m}/{bname}"
+        for f in sorted(os.listdir(dd)) if os.path.isdir(dd) else []:
+            d = json.load(open(f"{dd}/{f}"))
+            if d["metrics"]["all"]["view_hit"] == d["metrics"]["all"]["view_hit"]:     # not NaN
+                benches["loc"].append(dict(bench=bname, model=m, label=slabel(d["spec"]), view=d["metrics"]["all"]["view_hit"],
+                                           dev=d["metrics"]["dev"]["view_hit"], held=d["metrics"]["held"]["view_hit"],
+                                           iou=d["metrics"]["all"]["iou"], tok=sum(d["tokens"].values()) / max(1, len(d["res"]))))
 
 
 def gate(base, alt, qs, taus=(0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95, 0.98, 0.99, 1.01)):
@@ -472,6 +481,75 @@ for bname in ["vstar", "hrbench4k", "hrbench8k", "mmerw", "treebench", "countben
         if base and alt and len(alt) == len(qs) and all(base[q].get("conf") is not None for q in qs):
             g = gate(base, alt, qs)
             benches["gates"].append(dict(bench=bname, name=BNAMES[bname], model=m, **g))
+
+# ---------------- the plan's tools: count (CountBenchQA), director and loupe (V*) ----------------
+def loadall(f):
+    out = {}
+    if os.path.exists(f):
+        for line in open(f):
+            r = json.loads(line)
+            out.setdefault((r["src"], r["arm"]), {})[r["qid"]] = r
+    return out
+
+
+tools = dict(count=[], director=[], loupe=[])
+CNTARMS = [("Plain image (native, tiny)", "none", "img4"), ("Plain image upsampled to 1 MP", "none", "imgup"),
+           ("Numbered image only", "inst", "crop"), ("Image + numbered image", "inst", "img+crop"),
+           ("Count video only", "inst", "vid"), ("Image + count video", "inst", "img+vid")]
+for m in models:
+    C = loadall(f"{HERE}/results/{m}_countbench_count.jsonl")
+    if C:
+        qs = sorted(C[("none", "img4")], key=str)          # CountBench ids are strings
+        row = dict(model=m, n=len(qs), acc={}, pm1={})
+        for label, src, arm in CNTARMS:
+            d = C.get((src, arm))
+            if d and len(d) == len(qs):
+                row["acc"][label] = 100 * np.mean([d[q]["correct"] for q in qs])
+                row["pm1"][label] = 100 * np.mean([abs(int(d[q]["pred"] or -99) - int(d[q]["label"])) <= 1 for q in qs])
+        d = C[("inst", "vid")]
+        row["acc"]["Detector only: number of boxes the model drew"] = 100 * np.mean([len(d[q]["boxes"]) == int(d[q]["label"]) for q in qs])
+        row["pm1"]["Detector only: number of boxes the model drew"] = 100 * np.mean([abs(len(d[q]["boxes"]) - int(d[q]["label"])) <= 1 for q in qs])
+        tools["count"].append(row)
+    for dsuf, dsrc, dlab in (("_dir", "director", "grid cells or words"), ("_dirw", "directorw", "word targets only")):
+      Dd = loadall(f"{HERE}/results/{m}{dsuf}.jsonl")
+      if Dd and (dsrc, "img+dir") in Dd:
+        qs = sorted(Dd[("none", "img")], key=int)
+        d = Dd[(dsrc, "img+dir")]
+        verbs = {}
+        for q in qs:
+            v = (d[q].get("loc") or "none").split("(")[0].strip()
+            verbs.setdefault(v, []).append(d[q]["correct"])
+        tools["director"].append(dict(model=m, kind=dlab, n=len(qs), img=100 * np.mean([Dd[("none", "img")][q]["correct"] for q in qs]),
+                                      img4=100 * np.mean([Dd[("none", "img4")][q]["correct"] for q in qs]),
+                                      dir=100 * np.mean([d[q]["correct"] for q in qs]),
+                                      dironly=100 * np.mean([Dd[(dsrc, "dir")][q]["correct"] for q in qs]) if (dsrc, "dir") in Dd else None,
+                                      verbs={v: dict(n=len(x), acc=100 * np.mean(x)) for v, x in sorted(verbs.items(), key=lambda kv: -len(kv[1]))},
+                                      calls=[d[q].get("loc") for q in qs[:12]]))
+    L = loadall(f"{HERE}/results/{m}_loupe.jsonl")
+    if L and ("gt", "img+loupe") in L:
+        qs = sorted(L[("none", "img")], key=int)
+        acc_ = lambda k: 100 * np.mean([L[k][q]["correct"] for q in qs])
+        tok_ = lambda k: float(np.mean([L[k][q]["ptok"] for q in qs]))
+        tools["loupe"].append(dict(model=m, rows=[(lab, acc_(k), tok_(k)) for lab, k in (
+            ("Plain image 1 MP", ("none", "img")), ("Full image + zoom video (16 frames)", ("gt", "img+vid")), ("Zoom video only", ("gt", "vid")),
+            ("Full image + loupe video (16 frames)", ("gt", "img+loupe")), ("Loupe video only", ("gt", "loupe"))) if k in L]))
+
+# ---------------- robustness to wrong boxes: oracle box shifted by a share of the image diagonal ----------------
+noise = []
+for m in models:
+    Nz = loadall(f"{HERE}/results/{m}_noise.jsonl")
+    if not Nz:
+        continue
+    qs = sorted(Nz[("none", "img")], key=int)
+    for src, shift in (("gt", 0), ("n05", 5), ("n10", 10), ("n20", 20), ("n40", 40)):
+        row = dict(model=m, shift=shift, acc={})
+        for arm in ("crop", "vid", "img+crop", "img+vid"):
+            d = Nz.get((src, arm))
+            if d and len(d) == len(qs):
+                row["acc"][arm] = 100 * np.mean([d[q]["correct"] for q in qs])
+        d = Nz.get((src, "crop"))
+        row["hit"] = 100.0 if src == "gt" else (100 * np.mean([v for q in qs for v in (d[q].get("hit") or [])]) if d else None)
+        noise.append(row)
 
 # ---------------- trajectory: path shape and dwell at 16 frames (results/<model>_traj16.jsonl) ----------------
 traj = dict(models=[], cells=[])
@@ -564,7 +642,7 @@ if SEL in FR and all(len(FR[SEL].get(k, {})) == len(qids) for k in ("img+vid@8",
 allq = [dict(qid=d["question_id"], cat=d["category"], q=d["text"].split("\n")[0], label=d["label"],
              a={m: "".join(res[m][arm][d["question_id"]]["pred"] or "-" for arm in ARMS if arm in res[m]) for m in models})
         for d in items]
-data = dict(models=models, main=a.main, arms=ARMS, names=NAMES, acc=acc, tests=tests, accp=accp, testsp=testsp, boxq=boxq, scan=scan, gap=gap, frames=fdata, shuf=shuf, still=still, benches=benches, traj=traj,
+data = dict(models=models, main=a.main, arms=ARMS, names=NAMES, acc=acc, tests=tests, accp=accp, testsp=testsp, boxq=boxq, scan=scan, gap=gap, frames=fdata, shuf=shuf, still=still, benches=benches, traj=traj, tools=tools, noise=noise,
             attnhit={m: {k: json.load(open(f"{HERE}/attn/{m}_px1048576_k16.json"))[k] for k in ("hit1", "hit3")} for m in models
                      if os.path.exists(f"{HERE}/attn/{m}_px1048576_k16.json")}, ex=ex, allq=allq,
             frame_px=a.frame_px, max_frames=a.max_frames)

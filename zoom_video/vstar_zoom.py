@@ -33,6 +33,7 @@ RAW = "/work3/monka/TTAugV2/data/vstar_raw"
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", default="Qwen/Qwen3-VL-4B-Instruct")
 ap.add_argument("--bench", default="vstar", help="vstar, or a benchdata/<bench> folder from prep_bench.py")
+ap.add_argument("--data", default="", help="a benchmark folder in V* layout (e.g. prep_treebench.py output); overrides --bench")
 ap.add_argument("--n", type=int, default=0, help="first n questions (0 = all 191)")
 ap.add_argument("--full_px", type=int, default=1024 * 32 * 32)
 ap.add_argument("--native_px", type=int, default=4 * 1024 * 32 * 32)
@@ -71,6 +72,12 @@ DESC = {
                 "photo and zooms in on the part(s) that matter for the question.\n",
 }
 DESC["img+vid8"] = DESC["img+shuf"] = DESC["img+vid"]
+CNT = ("each object that may need counting is outlined one at a time with a running number")
+DESC_CNT = dict(DESC, **{
+    "crop": "The image is the photo with each object that may need counting outlined and numbered.\n",
+    "img+crop": "The first image is the photo. The second image is the same photo with each object that may need counting outlined and numbered.\n",
+    "vid": f"The video was made from one photo: {CNT}.\n",
+    "img+vid": f"The image is the photo. The video was made from the same photo: {CNT}.\n"})
 DESC["img+traj"] = ("The image is the full photo. The video was made from the same photo: the camera searches the photo and zooms in "
                     "on the part(s) that matter for the question.\n")
 SNAKE = ("the camera zooms in and scans the whole photo in a snake pattern: along the top row from left to right, then the next "
@@ -82,12 +89,29 @@ DESC_SCAN = dict(DESC, **{
     "vid": f"The video was made from one still photo: {SNAKE}.\n",
     "img+vid": f"The image is the full photo. The video was made from the same photo: {SNAKE}.\n",
     "img+keys": f"The first image is the full photo. The next images are frames, in order, of a camera that {SNAKE.split('the camera ')[1]}.\n"})
+INST = ("{q}\n\nDo not answer the question. Locate every object instance that has to be counted to answer it. "
+        "Output one bounding box per instance in JSON: [{{\"bbox_2d\": [x1, y1, x2, y2], \"label\": \"...\"}}]")
+MENU = """You can ask for a short video of this image before you answer.
+Write ONE line.
+zoom(X)            look closely at X
+tour(X, Y)         go from X to Y (where things are)
+count(X)           number every X one by one
+focus(X)           look closely at X, keeping the rest in view
+scan(rows)         pass over the whole image (rows, columns or grid)
+none               the image is enough
+X is a cell number 1-9 from the grid (6.2 = cell 2 inside cell 6), or a few words like "red car"."""
+_T = r'([1-9](\.[1-9])?|"[^"\n]{1,40}")'
+DGRAMMAR = rf'none|(zoom|focus|count)\({_T}\)|tour\({_T}, ?{_T}\)|scan\((rows|columns|grid)\)'
+_W = r'("[^"\n]{1,40}")'                   # word targets only: the model names the object, then grounds it itself
+DGRAMMAR_W = rf'none|(zoom|count)\({_W}\)|tour\({_W}, ?{_W}\)|scan\((rows|columns|grid)\)'
+MENU_W = MENU.replace("focus(X)           look closely at X, keeping the rest in view\n", "").replace(
+    'X is a cell number 1-9 from the grid (6.2 = cell 2 inside cell 6), or a few words like "red car".', 'X is a few words naming the object, like "red car".')
 LOC = ("{q}\n\nDo not answer the question. Locate each object named in the question. "
        "Output one bounding box per object in JSON: [{{\"bbox_2d\": [x1, y1, x2, y2], \"label\": \"...\"}}]")
 
 
 def load():
-    return bench.load(a.bench, a.n)
+    return bench.load_dir(a.data, a.n) if a.data else bench.load(a.bench, a.n)
 
 
 def fit(img, px):
@@ -107,6 +131,57 @@ def pred_boxes(text, W, H):
         if b[2] - b[0] >= 2 and b[3] - b[1] >= 2 and b not in out:
             out.append(b)
     return out[:2] or [[W * 0.25, H * 0.25, W * 0.75, H * 0.75]], bool(out)
+
+
+def nms(bs, thr=0.6):
+    keep = []
+    for b in sorted(bs, key=lambda b: (b[2] - b[0]) * (b[3] - b[1])):
+        if all(not ((ix := max(0, min(b[2], k[2]) - max(b[0], k[0]))) * (iy := max(0, min(b[3], k[3]) - max(b[1], k[1]))) >
+                    thr * min((b[2] - b[0]) * (b[3] - b[1]), (k[2] - k[0]) * (k[3] - k[1]))) for k in keep):
+            keep.append(b)
+    return keep
+
+
+def inst_boxes(text, W, H):
+    """Every instance box of a grounding reply (0-1000 coordinates), overlapping duplicates merged, at most 60."""
+    out = []
+    for x1, y1, x2, y2 in [[float(v) for v in m] for m in
+                           re.findall(r"(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)", text)]:
+        b = [max(0, min(x1, x2) / 1000 * W), max(0, min(y1, y2) / 1000 * H), min(W, max(x1, x2) / 1000 * W), min(H, max(y1, y2) / 1000 * H)]
+        if b[2] - b[0] >= 2 and b[3] - b[1] >= 2:
+            out.append(b)
+    return nms(out)[:60]
+
+
+def grid_view(img, g=3):
+    """The director's view: a numbered 3 x 3 grid on top (never shown in the answer video)."""
+    from PIL import ImageDraw, ImageFont
+    f = img.copy()
+    d, (W, H) = ImageDraw.Draw(f), f.size
+    font = ImageFont.load_default(size=max(18, W // 18))
+    for i in range(1, g):
+        d.line((W * i / g, 0, W * i / g, H), fill=(255, 255, 0), width=max(2, W // 300))
+        d.line((0, H * i / g, W, H * i / g), fill=(255, 255, 0), width=max(2, W // 300))
+    for k in range(g * g):
+        d.text((W * (k % g) / g + W // 60, H * (k // g) / g + H // 80), str(k + 1), fill=(255, 255, 0), font=font, stroke_width=3, stroke_fill=(0, 0, 0))
+    return f
+
+
+def cell_box(cell, W, H, g=3):
+    x1, y1, x2, y2 = 0.0, 0.0, float(W), float(H)
+    for c in cell.split("."):
+        k = int(c) - 1
+        w, h = (x2 - x1) / g, (y2 - y1) / g
+        x1, y1 = x1 + w * (k % g), y1 + h * (k // g)
+        x2, y2 = x1 + w, y1 + h
+    return [x1, y1, x2, y2]
+
+
+def parse_call(text):
+    m = re.match(r'\s*(none|zoom|focus|count|tour|scan)\s*(?:\((.*)\))?', text)
+    if not m:
+        return "none", []
+    return m.group(1), [x.strip().strip('"') for x in re.findall(r'"[^"]*"|[^,]+', m.group(2) or "") if x.strip()]
 
 
 def hit(gt, boxes):  # GT centre inside some predicted box, per GT box
@@ -143,7 +218,7 @@ _SP = {}
 def sp_for(it):
     """Answer = one option letter, or a number for counting benchmarks (constrained decoding), so no arm loses points to
     replies that start explaining and get cut off (seen with several images in the prompt, 2B most)."""
-    L = tuple(it.get("choices") or re.findall(r"^\(([A-G])\)", it["text"], re.M))
+    L = tuple(it.get("choices") or re.findall(r"^\(([A-K])\)", it["text"], re.M))
     if L not in _SP:
         _SP[L] = (SamplingParams(temperature=0.0, max_tokens=2, logprobs=1, structured_outputs=StructuredOutputsParams(choice=list(L))) if L else
                   SamplingParams(temperature=0.0, max_tokens=6, logprobs=1, structured_outputs=StructuredOutputsParams(regex=r"[0-9]{1,3}")))
@@ -155,13 +230,32 @@ def prompt(n_img, n_vid, text):
     return proc.apply_chat_template([{"role": "user", "content": content}], tokenize=False, add_generation_prompt=True)
 
 
-STILL = ("still@", "stilln@", "imgx", "imgfull")   # box-free still-image arms: the picture repeated as a video, or as several images
+STILL = ("still@", "stilln@", "imgx", "imgfull", "imgup")   # box-free still-image arms: the picture repeated as a video, or as several images
 
 
 def req(arm, it, full, views, frames, desc=DESC, traj=None, dense=None):
+    if arm in ("img+loupe", "loupe"):                    # the plan's loupe: a magnifier glides to each target (native pixels in the lens)
+        fr = R.loupe_frames(it["_im"], it["_bx"], a.frame_px)
+        vid = (np.stack([np.asarray(f) for f in fr]), vmeta(len(fr)))
+        t = ("The video was made from one still photo: a round magnifier moves over the photo to the part(s) that matter for the "
+             "question and shows them enlarged.\n")
+        if arm == "loupe":
+            return dict(prompt=prompt(0, 1, t + it["text"]), multi_modal_data={"video": [vid]}), len(fr)
+        return dict(prompt=prompt(1, 1, "The image is the full photo. " + t + it["text"]), multi_modal_data={"image": [full], "video": [vid]}), len(fr)
+    if arm in ("img+dir", "dir"):                        # director: the video its call asked for; no video -> the plain native image
+        verb = it.get("_verb", "none")
+        if not frames:
+            return dict(prompt=prompt(1, 0, it["text"]), multi_modal_data={"image": [fit(it["_im"], a.native_px)]}), 0
+        d_ = DESC_CNT if verb == "count" else DESC_SCAN if verb == "scan" else DESC
+        vid = (np.stack([np.asarray(f) for f in frames]), vmeta(len(frames)))
+        if arm == "dir":
+            return dict(prompt=prompt(0, 1, d_["vid"] + it["text"]), multi_modal_data={"video": [vid]}), len(frames)
+        return dict(prompt=prompt(1, 1, d_["img+vid"] + it["text"]), multi_modal_data={"image": [full], "video": [vid]}), len(frames)
     if arm.startswith(("still@", "stilln@")):           # the full image repeated T times as a video (no motion)
         T = int(arm.split("@")[1])
         return dict(prompt=prompt(0, 1, it["text"]), multi_modal_data={"video": [(np.stack([np.asarray(full)] * T), vmeta(T))]}), T
+    if arm == "imgup":                                   # the plain image resized to about 1 MP, upsampled if smaller
+        return dict(prompt=prompt(1, 0, it["text"]), multi_modal_data={"image": [full]}), 0
     if arm == "imgfull":                                 # the plain image at up to 16 MP (the model's own default budget)
         return dict(prompt=prompt(1, 0, it["text"]), multi_modal_data={"image": [full]}), 0
     if arm.startswith("imgx"):                           # the full image given k times as separate images (token control)
@@ -230,6 +324,45 @@ for c0 in range(0, len(items), a.chunk):
     for name, bf in BF.items():
         for it in chunk:
             boxes[(it["qid"], name)] = (bf[it["qid"]]["boxes"][:2], True)
+    for dsrc in [x for x in ("director", "directorw") if x in SRCS]:   # one tool call on a gridded view (directorw: word targets only)
+        menu, gram = (MENU, DGRAMMAR) if dsrc == "director" else (MENU_W, DGRAMMAR_W)
+        dr = [dict(prompt=prompt(1, 0, menu + "\n\nQuestion: " + it["text"].split("\n")[0]),
+                   multi_modal_data={"image": [grid_view(f) if dsrc == "director" else f]}) for it, f in zip(chunk, fulls)]
+        calls = [o.outputs[0].text.strip() for o in llm.generate(
+            dr, SamplingParams(temperature=0.0, max_tokens=40, structured_outputs=StructuredOutputsParams(regex=gram)), use_tqdm=False)]
+        gjobs = []
+        for it, im, c in zip(chunk, imgs, calls):
+            verb, args = parse_call(c)
+            for t in args:
+                if verb != "scan" and not re.fullmatch(r"[1-9](\.[1-9])?", t):
+                    gjobs.append((it, im, t, verb))
+        gl = [dict(prompt=prompt(1, 0, f'Locate {"every" if v == "count" else "the"} {t} in the image. Output {"one bounding box per instance" if v == "count" else "its bounding box"} in JSON: [{{"bbox_2d": [x1, y1, x2, y2], "label": "{t}"}}]'),
+                   multi_modal_data={"image": [fit(im, a.native_px)]}) for it, im, t, v in gjobs]
+        got = {}
+        for (it, im, t, v), o in zip(gjobs, llm.generate(gl, SamplingParams(temperature=0.0, max_tokens=1500), use_tqdm=False)):
+            got[(it["qid"], t)] = inst_boxes(o.outputs[0].text, *im.size)
+        for it, im, c in zip(chunk, imgs, calls):
+            verb, args = parse_call(c)
+            W, H = im.size
+            res_ = []
+            for t in args:
+                if verb == "scan":
+                    continue
+                if re.fullmatch(r"[1-9](\.[1-9])?", t):
+                    res_.append([cell_box(t, W, H)])
+                else:
+                    bs = got.get((it["qid"], t), [])
+                    res_.append(bs if verb == "count" else bs[:1])
+            boxes[(it["qid"], dsrc)] = (dict(call=c, verb=verb, args=args, boxes=res_), True)
+            locs[it["qid"]] = c
+    if "inst" in SRCS:                       # every instance to count, from the native-resolution image
+        lr = [dict(prompt=prompt(1, 0, INST.format(q=it["q"])),          # small images upsampled to about 1 MP, large ones capped at 4 MP
+                   multi_modal_data={"image": [im.resize(R.frame_size(*im.size, min(max(im.size[0] * im.size[1], a.full_px), a.native_px)), Image.LANCZOS)]})
+              for it, im in zip(chunk, imgs)]
+        for it, im, o in zip(chunk, imgs, llm.generate(lr, SamplingParams(temperature=0.0, max_tokens=1500), use_tqdm=False)):
+            bx = inst_boxes(o.outputs[0].text, *im.size)
+            boxes[(it["qid"], "inst")] = (bx, bool(bx))
+            locs[it["qid"]] = o.outputs[0].text
     if "pred" in SRCS:
         lr = [dict(prompt=prompt(1, 0, LOC.format(q=it["q"])), multi_modal_data={"image": [f]}) for it, f in zip(chunk, fulls)]
         for it, im, o in zip(chunk, imgs, llm.generate(lr, SPL, use_tqdm=False)):
@@ -240,7 +373,7 @@ for c0 in range(0, len(items), a.chunk):
         s0 = len(meta)
         for arm in [x for x in ARMS if x in ("img", "img4") or x.startswith(STILL)]:
             if True:
-                src_im = fit(im, a.full16_px) if arm == "imgfull" else fit(im, a.native_px) if arm == "img4" or arm.startswith("stilln@") else full
+                src_im = im.resize(R.frame_size(*im.size, a.full_px), Image.LANCZOS) if arm == "imgup" else fit(im, a.full16_px) if arm == "imgfull" else fit(im, a.native_px) if arm == "img4" or arm.startswith("stilln@") else full
                 r, nf = req(arm, it, src_im, [], [])
                 reqs.append(r)
                 sps.append(sp_for(it))
@@ -251,6 +384,27 @@ for c0 in range(0, len(items), a.chunk):
                 frames, pos, mag = R.snake(im, a.frame_px, a.snake_mag, a.snake_overlap, a.snake_max_pos, hold=int(src[-1]))
                 views = [R.cam_crop(im, c, frames[0].size) for c in pos]
                 bx, ok = [[cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2] for cx, cy, w, h in pos], True
+            elif src in ("director", "directorw"):
+                D_, ok = boxes[(it["qid"], src)]
+                verb, tb = D_["verb"], [b for bs in D_["boxes"] for b in bs]
+                it["_verb"] = verb
+                bx = tb if tb else []
+                if verb == "none" or (verb != "scan" and not tb):
+                    frames, views = [], []
+                elif verb == "count":
+                    frames = R.count_frames(im, tb)
+                    views = [frames[-1]]
+                elif verb == "scan":
+                    frames = R.snake(im, a.frame_px, 1.0, 0.2, 30, hold=2)[0]
+                    views = [frames[-1]]
+                else:
+                    tgt = [bs[0] for bs in D_["boxes"] if bs][:2]
+                    frames = R.render(im, R.zoom_script(tgt), a.frame_px, max_frames=a.max_frames)
+                    views = [R.final_view(im, b, a.frame_px) for b in tgt]
+            elif src == "inst":
+                bx, ok = boxes[(it["qid"], src)]
+                frames = R.count_frames(im, bx)
+                views = [frames[-1]]                  # the numbered image (the video's last frame)
             else:
                 bx, ok = boxes[(it["qid"], src)]
                 views = [R.final_view(im, b, a.frame_px) for b in bx]
@@ -272,13 +426,14 @@ for c0 in range(0, len(items), a.chunk):
                 if arm.startswith("img4+"):            # same arm with the full image at native resolution (<= 4 MP) instead of 1 MP
                     r, nf = req(arm.replace("img4+", "img+"), it, fit(im, a.native_px), views, frames, DESC, traj, dense)
                 else:
-                    r, nf = req(arm, it, full, views, frames, DESC_SCAN if src.startswith("snake") else DESC, traj, dense)
+                    r, nf = req(arm, it, full, views, frames, DESC_SCAN if src.startswith("snake") else DESC_CNT if src == "inst" else DESC, traj, dense)
                 reqs.append(r)
                 sps.append(sp_for(it))
                 meta.append(dict(arm=arm, src=src, nf=nf, box_ok=ok, hit=hit(it["gt"], bx) if src == "pred" or src in BF else None, loc=locs.get(it["qid"]),
                                  mag=None if mag is None else round(mag, 3), nviews=len(bx),
                                  boxes=[[round(v) for v in b] for b in bx]))
         it.pop("_im", None)                     # do not keep this question's image past its requests
+        it.pop("_verb", None)
         it.pop("_bx", None)
         for m in meta[s0:]:
             m.update(qid=it["qid"], cat=it["cat"], label=it["label"])
@@ -309,7 +464,7 @@ by = {}
 for r in rows:
     by.setdefault((r["arm"], r["src"]), {})[r["qid"]] = r
 qids = [it["qid"] for it in items]
-base = by[("img", "none")]
+base = by.get(("img", "none"))
 lines = [f"# {a.model}  V*Bench n={len(items)}  frame_px={a.frame_px} full_px={a.full_px} max_frames={a.max_frames}",
          f"{'arm':10s} {'box':5s} {'all':>6s} {'attr':>6s} {'pos':>6s} {'tokens':>7s} {'frames':>6s} {'d_img':>6s} {'p_img':>6s} {'d_crop':>6s} {'p_crop':>6s}"]
 for (arm, src), d in sorted(by.items(), key=lambda kv: (kv[0][1] != "none", kv[0][1], ARMS.index(kv[0][0]))):
@@ -317,7 +472,7 @@ for (arm, src), d in sorted(by.items(), key=lambda kv: (kv[0][1] != "none", kv[0
     acc = 100 * np.mean(x)
     att = 100 * np.mean([d[q]["correct"] for q in qids if d[q]["cat"] == "direct_attributes"])
     pos = 100 * np.mean([d[q]["correct"] for q in qids if d[q]["cat"] == "relative_position"])
-    xb = [base[q]["correct"] for q in qids]
+    xb = [base[q]["correct"] for q in qids] if base else x
     cr = by.get(("img+crop", src))
     dc = pc = float("nan")
     if cr and arm != "img+crop":

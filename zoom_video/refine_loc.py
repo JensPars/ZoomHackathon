@@ -31,6 +31,8 @@ HERE = "/work3/monka/Hackt"
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", default="Qwen/Qwen3-VL-8B-Instruct")
 ap.add_argument("--bench", default="vstar", help="vstar, or a benchdata/<bench> folder from prep_bench.py")
+ap.add_argument("--data", default="", help="a benchmark folder in V* layout (e.g. prep_treebench.py output); overrides --bench")
+ap.add_argument("--out", default=HERE, help="boxes are saved to <out>/boxes/<model>/ (plus /<bench> for --bench other than vstar)")
 ap.add_argument("--chunk_q", type=int, default=64, help="questions whose images are open at once")
 ap.add_argument("--strategies", default="one@1m")
 ap.add_argument("--n", type=int, default=0)
@@ -48,11 +50,11 @@ ap.add_argument("--max_model_len", type=int, default=16384)
 a = ap.parse_args()
 PX = {"512": 512 * 512, "1m": 1024 * 1024, "2m": 2 * 1024 * 1024, "4m": 4 * 1024 * 1024}
 mname = a.model.split("/")[-1]
-bdir = f"{HERE}/boxes/{mname}" + (f"/{a.bench}" if a.bench != "vstar" else "")
+bdir = f"{a.out}/boxes/{mname}" + (f"/{a.bench}" if a.bench != "vstar" and not a.data else "")
 os.makedirs(bdir, exist_ok=True)
 
 
-ALL = bench.load(a.bench, a.n)        # every question; searches run on chunks of them (items, imgs, OBJS = the current chunk)
+ALL = bench.load_dir(a.data, a.n) if a.data else bench.load(a.bench, a.n)        # every question; searches run on chunks of them (items, imgs, OBJS = the current chunk)
 items, imgs = ALL, []
 
 from transformers import AutoProcessor  # noqa: E402
