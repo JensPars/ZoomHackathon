@@ -357,6 +357,38 @@ for d, key in chosen:
     ex.append(e)
     print("example", q, LABEL[key], len(frames), "frames")
 
+# ---------------- still video vs image: the same picture through the video path (results/<model>_still.jsonl) ----------------
+STILLROWS = [("Full image 1 MP, as an image", "img"), ("Full image 1 MP, as a 2-frame still video", "still@2"),
+             ("Full image 1 MP, given 2 times as images", "imgx2"), ("Full image 1 MP, as a 4-frame still video", "still@4"),
+             ("Full image 1 MP, given 8 times as images", "imgx8"), ("Full image 1 MP, as a 16-frame still video", "still@16"),
+             ("Full image native ≤4 MP, as an image", "img4"), ("Full image native ≤4 MP, as a 2-frame still video", "stilln@2"),
+             ("Oracle crop, as an image", "crop"), ("Oracle crop, as a 2-frame still video", "cstill@2"), ("Oracle crop, as an 8-frame still video", "cstill@8")]
+STILLTESTS = [("2-frame still video vs image (1 MP)", "still@2", "img"), ("4-frame still video vs image given 2 times", "still@4", "imgx2"),
+              ("16-frame still video vs image given 8 times", "still@16", "imgx8"), ("2-frame still video vs image (native)", "stilln@2", "img4"),
+              ("crop: 2-frame still video vs image", "cstill@2", "crop"), ("crop: 8-frame still video vs image", "cstill@8", "crop")]
+still = dict(rows=[], tests=[], models=[])
+SR = {}
+for m in models:
+    f = f"{HERE}/results/{m}_still.jsonl"
+    if os.path.exists(f):
+        for line in open(f):
+            r = json.loads(line)
+            SR.setdefault(m, {}).setdefault(r["arm"], {})[r["qid"]] = r
+        if all(len(SR[m].get(k, {})) == len(qids) for _, k in STILLROWS):
+            still["models"].append(m)
+for label, k in STILLROWS:
+    still["rows"].append(dict(label=label, arm=k, acc={m: dict(all=100 * np.mean([SR[m][k][q]["correct"] for q in qids]),
+                                                                tok=float(np.mean([SR[m][k][q]["ptok"] for q in qids])))
+                                                         for m in still["models"]}))
+for label, u, v in STILLTESTS:
+    t = dict(label=label, m={})
+    for m in still["models"]:
+        x, y = [SR[m][u][q]["correct"] for q in qids], [SR[m][v][q]["correct"] for q in qids]
+        p_, w, l = mcnemar(x, y)
+        same = sum(SR[m][u][q]["pred"] == SR[m][v][q]["pred"] for q in qids)
+        t["m"][m] = dict(p=p_, win=w, loss=l, d=100 * (np.mean(x) - np.mean(y)), same=100 * same / len(qids))
+    still["tests"].append(t)
+
 # ---------------- shuffle examples: 8-frame zoom videos in order / shuffled frames / shuffled pairs ----------------
 def ordstrip(fr, ranks, path):
     """Frames boxed in the pairs Qwen3-VL merges into one token group; each labelled with its rank along the zoom (1 = full view)."""
@@ -422,7 +454,7 @@ if SEL in FR and all(len(FR[SEL].get(k, {})) == len(qids) for k in ("img+vid@8",
 allq = [dict(qid=d["question_id"], cat=d["category"], q=d["text"].split("\n")[0], label=d["label"],
              a={m: "".join(res[m][arm][d["question_id"]]["pred"] or "-" for arm in ARMS if arm in res[m]) for m in models})
         for d in items]
-data = dict(models=models, main=a.main, arms=ARMS, names=NAMES, acc=acc, tests=tests, accp=accp, testsp=testsp, boxq=boxq, scan=scan, gap=gap, frames=fdata, shuf=shuf, ex=ex, allq=allq,
+data = dict(models=models, main=a.main, arms=ARMS, names=NAMES, acc=acc, tests=tests, accp=accp, testsp=testsp, boxq=boxq, scan=scan, gap=gap, frames=fdata, shuf=shuf, still=still, ex=ex, allq=allq,
             frame_px=a.frame_px, max_frames=a.max_frames)
 json.dump(data, open(f"{OUT}/data.json", "w"))
 tpl = open(f"{HERE}/report_template.html").read()

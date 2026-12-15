@@ -159,7 +159,21 @@ def prompt(n_img, n_vid, text):
     return proc.apply_chat_template([{"role": "user", "content": content}], tokenize=False, add_generation_prompt=True)
 
 
+STILL = ("still@", "stilln@", "imgx")   # box-free still-image arms: the picture repeated as a video, or as several images
+
+
 def req(arm, it, full, views, frames, desc=DESC, traj=None, dense=None):
+    if arm.startswith(("still@", "stilln@")):           # the full image repeated T times as a video (no motion)
+        T = int(arm.split("@")[1])
+        return dict(prompt=prompt(0, 1, it["text"]), multi_modal_data={"video": [(np.stack([np.asarray(full)] * T), vmeta(T))]}), T
+    if arm.startswith("imgx"):                           # the full image given k times as separate images (token control)
+        k = int(arm[4:])
+        return dict(prompt=prompt(k, 0, it["text"]), multi_modal_data={"image": [full] * k}), 0
+    if arm.startswith("cstill@"):                        # each oracle crop repeated T times as a video
+        T = int(arm.split("@")[1])
+        fr = [v for v in views for _ in range(T)]
+        return dict(prompt=prompt(0, 1, "The video shows enlarged views of the part(s) of a photo that matter for the question.\n" + it["text"]),
+                    multi_modal_data={"video": [(np.stack([np.asarray(f) for f in fr]), vmeta(len(fr)))]}), len(fr)
     if "@" in arm:
         base, spec = arm.split("@")
         fr = R.nframes_video(dense, spec, it["qid"])
@@ -213,9 +227,9 @@ for c0 in range(0, len(items), a.chunk):
     reqs, meta, sps = [], [], []
     for it, im, full in zip(chunk, imgs, fulls):
         s0 = len(meta)
-        for arm in ("img", "img4"):
-            if arm in ARMS:
-                r, nf = req(arm, it, full if arm == "img" else fit(im, a.native_px), [], [])
+        for arm in [x for x in ARMS if x in ("img", "img4") or x.startswith(STILL)]:
+            if True:
+                r, nf = req(arm, it, fit(im, a.native_px) if arm == "img4" or arm.startswith("stilln@") else full, [], [])
                 reqs.append(r)
                 sps.append(sp_for(it["text"]))
                 meta.append(dict(arm=arm, src="none", nf=nf))
@@ -240,7 +254,7 @@ for c0 in range(0, len(items), a.chunk):
                 tr = BF[src][it["qid"]]["trace"][:2]
                 traj = R.render(im, R.traj_script(tr, bx[:len(tr)], *im.size), a.frame_px, max_frames=a.max_frames, margin=1.0) if tr else frames
             for arm in ARMS:
-                if arm in ("img", "img4") or (src == "snake2" and arm in ("img+crop", "crop")) or (arm == "img+traj" and traj is None):
+                if arm in ("img", "img4") or arm.startswith(STILL) or (src == "snake2" and arm in ("img+crop", "crop")) or (arm == "img+traj" and traj is None):
                     continue
                 r, nf = req(arm, it, full, views, frames, DESC_SCAN if src.startswith("snake") else DESC, traj, dense)
                 reqs.append(r)

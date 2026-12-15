@@ -86,7 +86,7 @@ footer{padding:24px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1p
 </div>
 <div class="chart" id="chart"></div>
 </div></header>
-<nav class="scroll" aria-label="Sections"><a href="#setup">Setup</a><a href="#results">All results</a><a href="#tests">Paired tests</a><a href="#frames">Frames and order</a><a href="#pred">Model's own box</a><a href="#scan">Snake scan</a><a href="#gap">Closing the gap</a><a href="#examples">Examples</a><a href="#allq">Every question</a></nav>
+<nav class="scroll" aria-label="Sections"><a href="#setup">Setup</a><a href="#results">All results</a><a href="#tests">Paired tests</a><a href="#frames">Frames and order</a><a href="#still">Still video</a><a href="#pred">Model's own box</a><a href="#scan">Snake scan</a><a href="#gap">Closing the gap</a><a href="#examples">Examples</a><a href="#allq">Every question</a></nav>
 
 <section class="band alt" id="setup"><div class="wrap">
 <h2>Same target, three ways to show it</h2>
@@ -123,6 +123,14 @@ footer{padding:24px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1p
 <h3 style="margin-top:34px">Examples: the same 8 frames in three orders</h3>
 <p class="cap" id="shuflead">Full image + 8-frame zoom video, oracle box. Numbers are each frame's place along the zoom (1 = full view, 8 = final close-up, in yellow); each teal box is one token group, the two frames Qwen3-VL merges. Picked from 4B, where shuffling single frames costs the most at 8 frames; answers of all three models are listed beside each order.</p>
 <div id="shuf"></div>
+</div></section>
+
+<section class="band" id="still" style="border-top:1px solid var(--line)"><div class="wrap">
+<h2 id="stitle">For a single picture, the video path flips a few answers but not accuracy</h2>
+<p>Same pixels through both paths: the 2-frame still video and the image give the same answer on 91 to 97% of questions. That is below the noise floor of rerunning the identical image prompt (99 to 100% identical across four runs, from vLLM batching), so the video path does change 3 to 9% of answers, but the changes go both ways: the accuracy differences are small with no consistent sign (full image 1 MP −0.5 / −4.2 / +2.6 for 2B / 4B / 8B, native −2.1 / 0.0 / −1.0, oracle crop −0.5 / +1.6 / 0.0). Only 2 of 18 tests reach p &lt; 0.05 (4B full image at 1 MP, worse as video; 8B 16-frame still video vs the image given 8 times, better), about what chance gives with 18 tests. So the gains from the zoom and snake videos come from what the frames show and how they are packed, not from the video path itself. The one hint that the format can matter is with many views: the paired snake video beat the same views given as separate images (+7.9 / +4.7 / +3.1), and 8B prefers 16 repeated frames as one video over 8 separate copies.</p>
+<p id="slead">Qwen3-VL has one vision encoder. Its first layer reads two frames at once, and a still image is copied into both, so a 2-frame video of the same picture gives the encoder exactly the same pixels; what changes is the prompt (a video placeholder with timestamps and time positions instead of an image placeholder). Longer still videos repeat the picture; the image given several times is their token-matched control. Frames are pre-sized to multiples of 32 px and kept under the video processor's 25 MP total, so no input is resized (prompt tokens below confirm it).</p>
+<div class="scroll"><table class="stack" id="stab2"></table></div>
+<div class="scroll" style="margin-top:22px"><table class="stack" id="sttest2"></table></div>
 </div></section>
 
 <section class="band" id="pred"><div class="wrap">
@@ -252,6 +260,13 @@ if (D.frames && D.frames.models.length) {
     F.tests.map(r => { const S = F.series[r.model][r.base], g = o => (S[o].find(p => p.n === r.n) || {}).acc; const tk = (S['in order'].find(p => p.n === r.n) || {}).tok;
       return `<tr><td>${esc(short(r.model))}</td><td>${r.base === 'vid' ? 'video only' : 'full image + video'}</td><td class="n">${r.n}</td><td class="n">${tk ? Math.round(tk) : ''}</td><td class="n">${g('in order')?.toFixed(1) ?? ''}</td><td class="n">${g('shuffled frames')?.toFixed(1) ?? ''}</td><td class="n">${r.n === 2 ? '' : (g('shuffled pairs')?.toFixed(1) ?? '')}</td><td>${pv(r.s)}</td><td>${pv(r.p)}</td></tr>`; }).join('')}</tbody>`;
 } else document.getElementById('frames').hidden = true;
+if (D.still && D.still.models.length) {
+  const SM = D.still.models;
+  document.getElementById('stab2').innerHTML = `<thead><tr><th>Input</th>${SM.map(m => `<th>${esc(short(m))}</th>`).join('')}<th>Prompt tokens (${esc(short(SM[SM.length - 1]))})</th></tr></thead><tbody>${
+    D.still.rows.map(r => `<tr><td>${esc(r.label)}</td>${SM.map(m => `<td class="n"><b>${r.acc[m].all.toFixed(1)}</b></td>`).join('')}<td class="n">${Math.round(r.acc[SM[SM.length - 1]].tok)}</td></tr>`).join('')}</tbody>`;
+  document.getElementById('sttest2').innerHTML = `<thead><tr><th>Paired test (all 191)</th>${SM.map(m => `<th>${esc(short(m))}: difference, wins/losses, p, identical answers</th>`).join('')}</tr></thead><tbody>${
+    D.still.tests.map(t => `<tr><td>${esc(t.label)}</td>${SM.map(m => { const x = t.m[m]; return `<td class="n"><b class="${x.p < 0.05 ? (x.d > 0 ? 'ok' : 'bad') : ''}">${x.d >= 0 ? '+' : ''}${x.d.toFixed(1)}</b> &nbsp;${x.win}/${x.loss}, p=${x.p < 0.001 ? '<0.001' : x.p.toFixed(3)}, ${x.same.toFixed(0)}%</td>`; }).join('')}</tr>`).join('')}</tbody>`;
+} else document.getElementById('still').hidden = true;
 if (D.shuf && D.shuf.length) {
   document.getElementById('shuf').innerHTML = D.shuf.map(e => `<article class="sx">
 <span class="tag p">${esc(e.kind)}</span><span class="tag">q${esc(e.qid)}</span><span class="tag">${esc(e.cat.replace('_', ' '))}</span>

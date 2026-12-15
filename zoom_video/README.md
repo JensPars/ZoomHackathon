@@ -52,6 +52,19 @@ Every video starts on the full view and ends on the same zoomed-in view; N frame
 
 Reproduce: `vstar_zoom.py --src gt --suffix _frames --arms "img,img+vid@2,vid@2,img+vid@4s,..."` (arm `<base>@<N>[s|p]`), then `make_report.py` and `plot_frames.py`.
 
+## Still video vs image (same pixels, two paths)
+
+Qwen3-VL has one vision encoder (2B 407M, 4B 415M, 8B 576M parameters; no video-specific weights). Its first layer reads two frames at once and a still image is copied into both, so a 2-frame video of the same picture gives the encoder identical pixels; only the prompt differs (video placeholder, timestamps, time positions).
+
+| Still video vs image, same pixels (2B / 4B / 8B) | Accuracy difference | Identical answers |
+|---|---|---|
+| Full image 1 MP, 2 frames | -0.5 / -4.2 (p = 0.04) / +2.6 | 96 / 93 / 94% |
+| Full image native, 2 frames | -2.1 / 0.0 / -1.0 | 95 / 91 / 97% |
+| Oracle crop, 2 frames | -0.5 / +1.6 / 0.0 | 91 / 96 / 96% |
+| 16-frame still video vs the image given 8 times | +3.1 / -1.6 / +5.2 (p = 0.013) | 87 / 92 / 92% |
+
+The identical image prompt agrees with itself on 99 to 100% of questions across runs, so the video path does flip 3 to 9% of answers, but the flips go both ways: no consistent accuracy change for a single picture (2 of 18 tests at p < 0.05, about chance). The video gains come from what the frames show and how they are packed.
+
 ## Files
 
 - `render.py`: camera tools. Zoom / tour paths (constant zoom ratio, eased pan, crops always from the original), `final_view` (the crop a zoom ends on), `snake` (native-resolution snake scan).
