@@ -1,0 +1,16 @@
+# Qwen/Qwen3-VL-8B-Instruct  V*Bench n=191  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+img        none    71.2   71.3   71.1    1064    0.0   +0.0  1.000   +nan    nan
+img4       none    84.3   86.1   81.6    3378    0.0  +13.1  0.000   +nan    nan
+crop       gt      87.4   99.1   69.7     399    0.0  +16.2  0.000   -4.7  0.035
+img+crop   gt      92.1   99.1   81.6    1428    0.0  +20.9  0.000   +nan    nan
+vid        gt      96.9   99.1   93.4    2088   15.1  +25.7  0.000   +4.7  0.012
+img+vid    gt      97.4   98.3   96.1    3115   15.1  +26.2  0.000   +5.2  0.013
+img+keys   gt      97.9   98.3   97.4    3070    7.6  +26.7  0.000   +5.8  0.007
+crop       pred    82.7   84.3   80.3     408    0.0  +11.5  0.001   -1.6  0.549
+img+crop   pred    84.3   87.8   78.9    1437    0.0  +13.1  0.000   +nan    nan
+vid        pred    84.8   84.3   85.5    1986   14.3  +13.6  0.000   +0.5  1.000
+img+vid    pred    83.8   85.2   81.6    3013   14.3  +12.6  0.000   -0.5  1.000
+img+keys   pred    83.8   86.1   80.3    2971    7.2  +12.6  0.000   -0.5  1.000
+pred boxes: parsed 92.67%, GT centre inside a predicted box 77.96%
+wall time 483s

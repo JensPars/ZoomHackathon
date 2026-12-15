@@ -1,0 +1,12 @@
+# Qwen/Qwen3-VL-8B-Instruct  V*Bench n=191  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+img        none    71.2   71.3   71.1    1064    0.0   +0.0  1.000   +nan    nan
+img4       none    84.3   86.1   81.6    3378    0.0  +13.1  0.000   +nan    nan
+img+crop   snake1   88.0   93.0   80.3    7463    0.0  +16.8  0.000   +nan    nan
+vid        snake1   73.3   73.9   72.4    3998   29.3   +2.1  0.627  -14.7  0.000
+img+vid    snake1   79.1   80.0   77.6    5025   29.3   +7.9  0.001   -8.9  0.002
+img+keys   snake1   80.6   85.2   73.7    4933   14.7   +9.4  0.006   -7.3  0.001
+vid        snake2   90.1   93.9   84.2    7679   56.9  +18.8  0.000   +nan    nan
+img+vid    snake2   88.5   93.9   80.3    8706   56.9  +17.3  0.000   +nan    nan
+img+keys   snake2   85.3   90.4   77.6    8518   28.4  +14.1  0.000   +nan    nan
+wall time 995s

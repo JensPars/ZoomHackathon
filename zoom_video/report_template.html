@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V* zoom video test</title>
+<meta name="claude:search" content="Results of a first experiment on V*Bench: Qwen3-VL models answer high-resolution image questions from the plain image (greedy), from the image plus a zoomed-in crop, or from the image plus a code-rendered zoom-in video. Shows accuracy bars per model and method, paired significance tests, and worked examples with the input image, oracle box, camera path, crop, playable zoom video and each model's answer. Navy research-report look with teal and yellow.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@800&family=Red+Hat+Mono:wght@400&family=Red+Hat+Text:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--alt:#0e1a42;--panel:#141e48;--line:#2c3874;--ink:#eef1ff;--mute:#aab4e2;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c;--ok:#7fd88f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0 0 .5em}
+h1{font-size:clamp(30px,4.6vw,50px)}h2{font-size:clamp(24px,3.2vw,34px)}h3{font-size:19px;line-height:1.3}
+p{margin:0 0 1em;max-width:75ch}a{color:var(--teal)}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}.alt{background:var(--alt)}.wrap{max-width:1240px;margin:0 auto}
+.scroll{overflow-x:auto}img,video{max-width:100%;display:block;border-radius:6px}
+code,pre,.mono{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:13.5px}
+pre{background:#070d24;border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre-wrap;margin:6px 0 0}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;font-size:15px}
+th{color:var(--mute);font-weight:600}td.n{text-align:right;font-variant-numeric:tabular-nums}
+.lead{font-size:clamp(17px,1.6vw,19px);max-width:85ch}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(20px,4vw,56px);align-items:center}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+.chart{display:grid;gap:18px}
+.chart h3{margin:0 0 6px;font-size:16px;color:var(--mute)}
+.bar{display:grid;grid-template-columns:13em minmax(0,1fr) 3.4em;gap:10px;align-items:center;margin:4px 0;font-size:15px}
+.bar .t{background:#070d24;border-radius:4px;height:22px;position:relative}
+.bar .f{height:100%;border-radius:4px}
+.bar b{font-variant-numeric:tabular-nums;text-align:right}
+.bar small{color:var(--mute)}
+.c0{background:#8a95c9}.c1{background:var(--teal)}.c2{background:var(--yel)}
+.keyrow{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--mute);font-size:14.5px;margin-top:4px}
+.keyrow i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:0 28px}
+.steps div{padding:12px 0;border-bottom:1px solid var(--line)}.steps b{color:var(--teal);display:block}
+.ex{border-top:2px solid var(--line);padding:28px 0 8px}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:13.5px;color:var(--mute);margin:0 6px 8px 0}
+.tag.p{border-color:var(--yel);color:var(--yel)}
+.opts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 14px;padding:0;list-style:none}
+.opts li.gt{color:var(--ok);font-weight:600}
+.two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:start}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:20px}
+@media(max-width:900px){.two,.three{grid-template-columns:minmax(0,1fr)}}
+.col{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.col h3{margin-bottom:10px}.col.m0 h3{color:#b9c2ee}.col.m1 h3{color:var(--teal)}.col.m2 h3{color:var(--yel)}
+.cap{color:var(--mute);font-size:14px;margin:6px 0 0}
+.how ol{margin:0;padding-left:1.2em}.how li{margin:0 0 8px;font-size:15px}
+.ans{margin-top:10px;display:grid;gap:4px}
+.ans div{display:grid;grid-template-columns:3.2em 2.2em minmax(0,1fr);gap:6px;font-size:15px}
+.ok{color:var(--ok)}.bad{color:var(--red)}
+.crops{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+details summary{cursor:pointer;color:var(--teal);min-height:32px;display:flex;align-items:center;font-size:14.5px}
+.strip{overflow-x:auto;margin-top:8px}.strip img{max-width:none;height:70px;border-radius:3px}
+.more{color:var(--mute);font-size:14.5px;margin-top:12px}
+nav.scroll{display:flex;gap:18px;white-space:nowrap;padding:12px max(5vw,16px);border-block:1px solid var(--line);font-size:15px}
+nav a{text-decoration:none;color:var(--mute)}
+footer{padding:24px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap hero">
+<div>
+<h1 id="finding">A snake-scan video beats the same frames shown as images</h1>
+<p class="lead" id="lead">V*Bench, 191 questions, Qwen3-VL 2B / 4B / 8B, one greedy pass, no box given. A snake scan of native-resolution views, each held for one frame pair, is the best input without an oracle: 78.0 / 85.9 / 88.5 (8B video alone: 90.1), against greedy at 1 MP 69.1 / 70.7 / 71.2 and a zoom on the model's own box 75.9 / 84.3 / 84.3. The same frames as separate images, at the same token count, score 7.9 / 4.7 / 3.1 points lower (p = 0.02, 0.02, 0.07), so here the video input itself helps. Scanning with one frame per view, which makes Qwen3-VL fuse neighbouring views into one token group, is 9 to 12 points worse. The paired scan costs about 8,700 tokens, 2.6× a native-resolution image. With oracle boxes a zoom video beats the zoomed-in image by 2 to 8 points, but there the same frames as images do as well.</p>
+<div class="keyrow"><span><i class="c0"></i>Greedy, full image 1 MP</span><span><i class="c1"></i>Image input</span><span><i class="c2"></i>Video input</span></div>
+</div>
+<div class="chart" id="chart"></div>
+</div></header>
+<nav class="scroll" aria-label="Sections"><a href="#setup">Setup</a><a href="#results">All results</a><a href="#tests">Paired tests</a><a href="#pred">Model's own box</a><a href="#scan">Snake scan</a><a href="#examples">Examples</a><a href="#allq">Every question</a></nav>
+
+<section class="band alt" id="setup"><div class="wrap">
+<h2>Same target, three ways to show it</h2>
+<p>V*Bench, all 191 questions (115 attribute, 76 relative position), images 2.5 to 8.3 MP with targets about 3% of the image side. Qwen3-VL Instruct 2B, 4B and 8B in vLLM, greedy decoding, one pass, the answer constrained to the option letters. A first run without the constraint let multi-image prompts start an explanation that the 8-token limit cut off (2B scored 2.6% on relative position with image + crop), so it cost the image arms points that had nothing to do with seeing. The zoom region is the oracle box from the V* annotation, which is also the region that the zoom methods (SEAL, ZoomEye, DeepScan) search for, so the two zoom arms are upper bounds for a one-shot crop and for a one-shot video.</p>
+<div class="steps">
+<div><b>1. Box</b>The V* annotation file gives the target object(s) and box(es). Two objects (54 relative-position questions) give two boxes.</div>
+<div><b>2. Final view</b>Box × 1.6 for context, widened to the frame aspect, at least half the frame width in source pixels, so a crop is never upsampled more than 2×.</div>
+<div><b>3. Camera path</b>From the full view to the final view, ×1.25 zoom per frame with eased pan. Two objects: tour A, both, B. At most 16 frames, an even count, 2 fps, every frame cropped from the original.</div>
+<div><b>4. Inputs</b>Greedy: the full image at 1 MP (1024 visual tokens). Zoomed-in image: the full image plus the final view(s). Zoom video: the full image plus the frames as one video.</div>
+</div>
+</div></section>
+
+<section class="band" id="results"><div class="wrap">
+<h2>All arms, all models</h2>
+<p>Controls: the crop or the video without the full image; the video's frames given as separate images at the same token count (pathway control); greedy at native resolution, which spends about as many tokens as the video arm on pixels instead.</p>
+<div class="scroll"><table class="stack" id="tab"></table></div>
+</div></section>
+
+<section class="band alt" id="tests"><div class="wrap">
+<h2>Paired tests</h2>
+<p>Exact McNemar test on the same 191 questions. Wins and losses count questions that only one of the two arms gets right. One V* question is 0.52 points.</p>
+<div class="scroll"><table class="stack" id="ttab"></table></div>
+</div></section>
+
+<section class="band" id="pred"><div class="wrap">
+<h2>With the model's own box</h2>
+<p id="predlead">Realistic variant of the same test: before answering, the model is asked to output a box for each object named in the question (Qwen3-VL grounding, 0 to 1000 coordinates, on the 1 MP image). Its first two boxes replace the oracle boxes; everything else is unchanged.</p>
+<div class="scroll"><table class="stack" id="ptab"></table></div>
+<div class="scroll" style="margin-top:22px"><table class="stack" id="pttab"></table></div>
+</div></section>
+
+<section class="band alt" id="scan"><div class="wrap">
+<h2>Snake scan, no box at all</h2>
+<p>Instead of trusting a box, the camera covers the whole image. It starts on the full view, zooms in over 3 frames to the top-left corner, then scans in a snake pattern: along the top row left to right, the next row right to left, and so on. Every frame is a 640×416 view cut 1:1 from the original pixels (native resolution; the 8 largest images get slightly wider views, down to 0.75×, to stay within 30 views). Neighbouring views overlap by 20%, so nothing is missed at a seam; images need 16 to 30 views.</p>
+<p>Qwen3-VL fuses every two consecutive video frames into one set of tokens, so two versions: <b>continuous</b>, one frame per view (neighbouring views share tokens; about the token cost of the native image), and <b>paired</b>, each view held for two frames (nothing is blended; twice the tokens). Image counterparts: all scan views as separate images (tiling), and each video's frames as separate images at the same token count.</p>
+<div class="scroll"><table class="stack" id="stab"></table></div>
+<div class="scroll" style="margin-top:22px"><table class="stack" id="sttab"></table></div>
+</div></section>
+
+<section class="band" id="examples"><div class="wrap">
+<h2>Examples</h2>
+<p id="exlead"></p>
+<div id="exs"></div>
+</div></section>
+
+<section class="band alt" id="allq"><div class="wrap">
+<h2>Every question</h2>
+<details><summary>Show the answer letter of every arm for all 191 questions</summary>
+<p class="cap" id="allkey"></p>
+<div class="scroll"><table id="qtab"></table></div></details>
+</div></section>
+<footer><div class="wrap">Code: /work3/monka/Hackt (render.py, vstar_zoom.py, make_report.py). Per-question outputs: results/&lt;model&gt;.jsonl.</div></footer>
+
+<script>
+{
+const D = /*DATA*/null;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const short = m => m.replace('Qwen3-VL-','').replace('-Instruct','');
+const A = D.acc;
+const srow = l => (D.scan.rows.find(r => r.label === l) || {acc: {}}).acc;
+const BARS = [['Greedy', 'c0', m => A[m].img], ['Oracle box: zoomed-in image', 'c1', m => A[m]['img+crop']], ['Oracle box: zoom video', 'c2', m => A[m]['img+vid']],
+  ['Snake: frames as images', 'c1', m => srow('Snake, paired: full image + its frames as images (same tokens)')[m]], ['Snake: video', 'c2', m => srow('Snake, paired: full image + video')[m]]];
+document.getElementById('chart').innerHTML = D.models.map(m => `<div><h3>Qwen3-VL ${esc(short(m))}</h3>${
+  BARS.map(([n, c, f]) => { const v = f(m); return v ? `<div class="bar"><span>${n}</span><div class="t"><div class="f ${c}" style="width:${v.all}%"></div></div><b>${v.all.toFixed(1)}</b></div>` : ''; }).join('')}</div>`).join('');
+
+const accTable = (A, id) => { document.getElementById(id).innerHTML = `<thead><tr><th>Arm</th>${D.models.map(m => `<th>${esc(short(m))} all</th><th>attr</th><th>pos</th>`).join('')}<th>Prompt tokens (${esc(short(D.main))})</th></tr></thead><tbody>${
+  D.arms.map(k => `<tr><td>${esc(D.names[k])}</td>${D.models.map(m => (A[m]||{})[k] ? `<td class="n"><b>${A[m][k].all.toFixed(1)}</b></td><td class="n">${A[m][k].attr.toFixed(1)}</td><td class="n">${A[m][k].pos.toFixed(1)}</td>` : '<td></td><td></td><td></td>').join('')}<td class="n">${(A[D.main]||{})[k] ? Math.round(A[D.main][k].tok) : ''}</td></tr>`).join('')}</tbody>`; };
+const testTable = (T, id) => { const TK = [...new Set(Object.values(T).flatMap(o => Object.keys(o)))];
+  document.getElementById(id).innerHTML = `<thead><tr><th>Comparison</th>${D.models.map(m => `<th>${esc(short(m))}</th>`).join('')}</tr></thead><tbody>${
+  TK.map(k => `<tr><td>${esc(k)}</td>${D.models.map(m => { const t = (T[m]||{})[k]; return t ? `<td class="n"><b class="${t.p < 0.05 ? (t.d > 0 ? 'ok' : 'bad') : ''}">${t.d >= 0 ? '+' : ''}${t.d.toFixed(1)}</b> &nbsp;${t.win}/${t.loss}, p=${t.p < 0.001 ? '<0.001' : t.p.toFixed(3)}</td>` : '<td></td>'; }).join('')}</tr>`).join('')}</tbody>`; };
+accTable(A, 'tab'); testTable(D.tests, 'ttab');
+if (Object.keys(D.accp).some(m => Object.keys(D.accp[m]).length)) {
+  accTable(D.accp, 'ptab'); testTable(D.testsp, 'pttab');
+  const bq = Object.entries(D.boxq).map(([m, v]) => `${short(m)} ${v.toFixed(0)}%`).join(', ');
+  if (bq) document.getElementById('predlead').textContent += ` Share of annotated targets whose centre falls inside a predicted box: ${bq}.`;
+} else document.getElementById('pred').hidden = true;
+
+if (D.scan && D.scan.rows.some(r => Object.keys(r.acc).length)) {
+  document.getElementById('stab').innerHTML = `<thead><tr><th>Arm (no oracle)</th>${D.models.map(m => `<th>${esc(short(m))} all</th><th>attr</th><th>pos</th>`).join('')}<th>Prompt tokens (${esc(short(D.main))})</th></tr></thead><tbody>${
+    D.scan.rows.map(r => `<tr><td>${esc(r.label)}</td>${D.models.map(m => r.acc[m] ? `<td class="n"><b>${r.acc[m].all.toFixed(1)}</b></td><td class="n">${r.acc[m].attr.toFixed(1)}</td><td class="n">${r.acc[m].pos.toFixed(1)}</td>` : '<td></td><td></td><td></td>').join('')}<td class="n">${r.acc[D.main] ? Math.round(r.acc[D.main].tok) : ''}</td></tr>`).join('')}</tbody>`;
+  document.getElementById('sttab').innerHTML = `<thead><tr><th>Paired test</th>${D.models.map(m => `<th>${esc(short(m))}</th>`).join('')}</tr></thead><tbody>${
+    D.scan.tests.map(t => `<tr><td>${esc(t.label)}</td>${D.models.map(m => { const x = t.m[m]; return x ? `<td class="n"><b class="${x.p < 0.05 ? (x.d > 0 ? 'ok' : 'bad') : ''}">${x.d >= 0 ? '+' : ''}${x.d.toFixed(1)}</b> &nbsp;${x.win}/${x.loss}, p=${x.p < 0.001 ? '<0.001' : x.p.toFixed(3)}</td>` : '<td></td>'; }).join('')}</tr>`).join('')}</tbody>`;
+} else document.getElementById('scan').hidden = true;
+const sAns = (e, k) => `<div class="ans">${D.models.map(m => { const r = (e.scan.ans[m]||{})[k]; return r ? `<div><span>${esc(short(m))}</span><b class="${r.ok ? 'ok' : 'bad'}">${esc(r.p || '?')}</b><span>${r.ok ? '✓' : '✗'} ${esc(e.options[r.p] || '')}</span></div>` : ''; }).join('')}</div>`;
+document.getElementById('exlead').textContent = `Picked from ${short(D.main)} by its oracle-box outcome (greedy / zoomed-in image / zoom video), mixing helpful and harmful cases. Top row of each card: the annotated (oracle) box, answers of all three models. Next row: ${short(D.main)}'s own predicted box and its answers. Last row: the box-free snake scan (answers of all three models).`;
+const ansRows = (e, k) => `<div class="ans">${D.models.map(m => { const r = e.ans[m][k]; return r ? `<div><span>${esc(short(m))}</span><b class="${r.ok ? 'ok' : 'bad'}">${esc(r.p || '?')}</b><span>${r.ok ? '✓' : '✗'} ${esc(e.options[r.p] || ('reply: ' + r.out))}</span></div>` : ''; }).join('')}</div>`;
+const prm = (e, k) => `<details><summary>Prompt</summary><pre>${esc(e.prompts[k])}</pre></details>`;
+document.getElementById('exs').innerHTML = D.ex.map(e => {
+  const m = e.ans[D.main];
+  const box = e.bbox_xywh.map((b, i) => `${esc(e.targets[i] || 'target')}: [${b.join(', ')}] (x, y, w, h)`).join('; ');
+  const fin = e.cams[e.cams.length - 1];
+  return `<article class="ex">
+<span class="tag p">${esc(e.pattern)}</span><span class="tag">q${esc(e.qid)}</span><span class="tag">${esc(e.cat.replace('_',' '))}</span><span class="tag">${e.size[0]}×${e.size[1]} px</span>
+<h3>${esc(e.question)}</h3>
+<ul class="opts">${Object.entries(e.options).map(([k,v]) => `<li class="${k === e.label ? 'gt' : ''}">(${esc(k)}) ${esc(v)}${k === e.label ? ' ✓' : ''}</li>`).join('')}</ul>
+<div class="two"><figure style="margin:0"><img loading="lazy" src="${esc(e.input)}" alt="Input image with the annotated target box and camera views"><figcaption class="cap">Input. Yellow: annotated target box (oracle). Teal: the camera view of each video frame. Red: the box the model predicted itself, when shown.</figcaption></figure>
+<div class="how"><h3>How the zoom region was found</h3><ol>
+<li>Oracle box from the V* annotation: ${box}.</li>
+<li>Final view (= the zoomed-in image): [${fin.join(', ')}] in source pixels (x1, y1, x2, y2), resized to ${e.frame[0]}×${e.frame[1]}.</li>
+<li>Camera: ${e.bbox_xywh.length > 1 ? 'tour, full view → object A → both → object B' : 'push-in, full view → target'}, ${e.nframes} frames at 2 fps, ${e.frame[0]}×${e.frame[1]} px each.</li>
+<li>The full image is shown to every method at ${e.full_seen[0]}×${e.full_seen[1]} (1 MP).</li></ol>
+${e.pred ? `<p class="cap" style="margin-top:10px">Realistic variant (red box): ${esc(short(D.main))} was asked for the box itself and replied</p><pre>${esc(e.pred.loc || '')}</pre><p class="cap">Parsed box ${esc(JSON.stringify(e.pred.boxes))}; annotated centre inside: ${e.pred.hit.map(h => h ? 'yes' : 'no').join(', ')}. Its crop and video are in the row below.</p>` : ''}
+<details><summary>Camera view per frame</summary><pre>${e.cams.map((c, i) => `frame ${String(i).padStart(2)}: [${c.join(', ')}]`).join('\n')}</pre></details></div></div>
+<div class="three">
+<div class="col m0"><h3>Greedy</h3><img loading="lazy" src="${esc(e.input)}" alt="Full image"><p class="cap">Full image only, ${m.img.tok} prompt tokens.</p>${prm(e,'img')}${ansRows(e,'img')}</div>
+<div class="col m1"><h3>Zoomed-in image (oracle box)</h3><div class="crops">${e.crops.map(c => `<img loading="lazy" src="${esc(c)}" alt="Zoomed-in crop">`).join('')}</div><p class="cap">Full image + ${e.crops.length > 1 ? e.crops.length + ' crops' : 'crop'}, ${m['img+crop'].tok} prompt tokens.</p>${prm(e,'img+crop')}${ansRows(e,'img+crop')}</div>
+<div class="col m2"><h3>Zoom video (oracle box)</h3><video src="${esc(e.video)}" autoplay loop muted playsinline controls preload="metadata"></video><div class="strip"><img loading="lazy" src="${esc(e.strip)}" alt="All video frames"></div><p class="cap">Full image + ${e.nframes}-frame video, ${m['img+vid'].tok} prompt tokens.</p>${prm(e,'img+vid')}${ansRows(e,'img+vid')}</div>
+</div>
+${e.pred ? `<div class="three" style="margin-top:20px"><div class="col"><h3>${esc(short(D.main))}'s own box (red)</h3><p class="cap">${e.pred.fallback ? 'No box could be parsed, so the centre half of the image was used.' : `Annotated centre inside the predicted box: ${e.pred.hit.map(h => h ? 'yes' : 'no').join(', ')}.`}</p><p class="cap" style="margin-top:10px">Greedy (no box): <b class="${e.pred.ans.img?.ok ? 'ok' : 'bad'}">${esc(e.pred.ans.img?.p || '?')}</b></p></div>
+<div class="col m1"><h3>Zoomed-in image (own box)</h3><div class="crops">${e.pred.crops.map(c => `<img loading="lazy" src="${esc(c)}" alt="Crop from the model's own box">`).join('')}</div><p class="cap">${esc(short(D.main))}: <b class="${e.pred.ans['img+crop']?.ok ? 'ok' : 'bad'}">${esc(e.pred.ans['img+crop']?.p || '?')}</b> ${e.pred.ans['img+crop']?.ok ? '✓' : '✗'} ${esc(e.options[e.pred.ans['img+crop']?.p] || '')}</p></div>
+<div class="col m2"><h3>Zoom video (own box)</h3><video src="${esc(e.pred.video)}" autoplay loop muted playsinline controls preload="metadata"></video><p class="cap">${e.pred.nframes} frames. ${esc(short(D.main))}: <b class="${e.pred.ans['img+vid']?.ok ? 'ok' : 'bad'}">${esc(e.pred.ans['img+vid']?.p || '?')}</b> ${e.pred.ans['img+vid']?.ok ? '✓' : '✗'} ${esc(e.options[e.pred.ans['img+vid']?.p] || '')}</p></div></div>` : ''}
+${e.scan ? `<div class="three" style="margin-top:20px"><div class="col m2"><h3>Snake scan video, no box</h3><video src="${esc(e.scan.video)}" autoplay loop muted playsinline controls preload="metadata"></video><div class="strip"><img loading="lazy" src="${esc(e.scan.strip)}" alt="All snake-scan frames"></div><p class="cap">${e.scan.nviews} views at ${e.scan.mag}× native, ${e.scan.nframes} frames (continuous version shown; the paired version holds each frame twice).</p></div>
+<div class="col"><h3>Continuous: full image + video</h3>${sAns(e,'c')}<p class="cap" style="margin-top:10px">Same frames as images</p>${sAns(e,'ck')}<p class="cap" style="margin-top:10px">All scan views as images (tiling)</p>${sAns(e,'tiles')}</div>
+<div class="col"><h3>Paired: full image + video</h3>${sAns(e,'p')}<p class="cap" style="margin-top:10px">Same frames as images</p>${sAns(e,'pk')}</div></div>` : ''}
+<p class="more">${esc(short(D.main))}, other arms (oracle box): ${['crop','vid','img+keys','img4'].filter(k => m[k]).map(k => `${esc(D.names[k])} <b class="${m[k].ok ? 'ok' : 'bad'}">${esc(m[k].p || '?')}</b>`).join(' · ')}</p>
+</article>`; }).join('');
+
+document.getElementById('allkey').textContent = `Letters per model in arm order: ${D.arms.map(k => D.names[k]).join(', ')}.`;
+document.getElementById('qtab').innerHTML = `<thead><tr><th>q</th><th>Question</th><th>Answer</th>${D.models.map(m => `<th>${esc(short(m))}</th>`).join('')}</tr></thead><tbody>${
+  D.allq.map(r => `<tr><td>${esc(r.qid)}</td><td>${esc(r.q)}</td><td>${esc(r.label)}</td>${D.models.map(m => `<td class="mono">${[...(r.a[m]||'')].map(c => `<span class="${c === r.label ? 'ok' : 'bad'}">${esc(c)}</span>`).join('')}</td>`).join('')}</tr>`).join('')}</tbody>`;
+}
+</script>
+</body>
+</html>
