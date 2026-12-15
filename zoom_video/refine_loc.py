@@ -41,9 +41,14 @@ ap.add_argument("--tile_mag", type=float, default=1.0, help="tiles = snake views
 ap.add_argument("--tile_px", type=int, default=512 * 512, help="pixels a tile is rendered at for the yes/no check")
 ap.add_argument("--tag", default="", help="appended to the saved file names")
 ap.add_argument("--gpu_util", type=float, default=0.8)
+ap.add_argument("--batch", type=int, default=2048, help="requests rendered and sent to vLLM at a time (keeps RAM bounded on 8K images)")
 a = ap.parse_args()
 PX = {"1m": 1024 * 1024, "4m": 4 * 1024 * 1024}
 mname = a.model.split("/")[-1]
+# Qwen2.5-VL: 28 px tokens (patch 14 x merge 2) and grounding in absolute pixels of the resized input image;
+# Qwen3-VL: 32 px tokens and grounding normalised to 0-1000.
+ABS = "qwen2.5" in a.model.lower() or "qwen2_5" in a.model.lower()
+MULT = 28 if ABS else 32
 os.makedirs(f"{a.out}/boxes/{mname}", exist_ok=True)
 
 
@@ -57,8 +62,40 @@ def load():
     return out[:a.n] if a.n else out
 
 
-items = load()
-imgs = [Image.open(it["path"]).convert("RGB") for it in items]
+ALL = load()
+# HR-Bench asks every question 4 times with rotated options: search each distinct (image, question) once.
+items, SAME = [], {}
+for it in ALL:
+    k = (it["path"], it["q"])
+    if k not in SAME:
+        SAME[k] = it["qid"]
+        items.append(it)
+if len(items) < len(ALL):
+    print(f"{len(ALL)} questions, {len(items)} distinct (image, question) pairs searched", flush=True)
+
+
+class Lazy:
+    """Images opened on demand (8K benchmarks do not fit in RAM all at once); sizes known up front."""
+    def __init__(self, paths):
+        self.paths, self.cache = paths, {}
+        self.sizes = []
+        for p in paths:
+            with Image.open(p) as im:
+                self.sizes.append(im.size)
+
+    def __len__(self):
+        return len(self.paths)
+
+    def __getitem__(self, i):
+        if i not in self.cache:
+            if len(self.cache) >= 32:
+                self.cache.pop(next(iter(self.cache)))
+            self.cache[i] = Image.open(self.paths[i]).convert("RGB")
+        return self.cache[i]
+
+
+imgs = Lazy([it["path"] for it in items])
+SIZES = imgs.sizes
 
 from transformers import AutoProcessor  # noqa: E402
 from vllm import LLM, SamplingParams  # noqa: E402
@@ -82,15 +119,32 @@ def render_view(img, v, px):
     x1, y1, x2, y2 = v
     w, h = max(1.0, x2 - x1), max(1.0, y2 - y1)
     s = min(math.sqrt(px / (w * h)), a.max_up)
-    W2, H2 = max(256, round(w * s / 32) * 32), max(256, round(h * s / 32) * 32)
+    W2, H2 = max(256, round(w * s / MULT) * MULT), max(256, round(h * s / MULT) * MULT)
     return img.crop((round(x1), round(y1), round(x2), round(y2))).resize((W2, H2), Image.LANCZOS)
 
 
-def gen(reqs, sp, tag):
-    CALLS[tag] = CALLS.get(tag, 0) + len(reqs)
-    outs = llm.generate(reqs, sp, use_tqdm=False) if reqs else []
-    TOK[tag] = TOK.get(tag, 0) + sum(len(o.prompt_token_ids) for o in outs)
+def gen(jobs, make, sp, tag):
+    """jobs -> requests via make(job) -> outputs (with the input image size), in chunks of --batch requests."""
+    outs = []
+    for c in range(0, len(jobs), a.batch):
+        reqs = [make(j) for j in jobs[c:c + a.batch]]
+        CALLS[tag] = CALLS.get(tag, 0) + len(reqs)
+        o = llm.generate(reqs, sp, use_tqdm=False)
+        TOK[tag] = TOK.get(tag, 0) + sum(len(x.prompt_token_ids) for x in o)
+        outs += [(x, r["multi_modal_data"]["image"][0].size if "multi_modal_data" in r else None) for x, r in zip(o, reqs)]
     return outs
+
+
+def smart_resize(w, h, factor=28, min_px=56 * 56, max_px=12845056):
+    """Size the Qwen2.5-VL processor resizes an image to (its default min / max pixels)."""
+    hb, wb = max(factor, round(h / factor) * factor), max(factor, round(w / factor) * factor)
+    if hb * wb > max_px:
+        b = math.sqrt(h * w / max_px)
+        hb, wb = math.floor(h / b / factor) * factor, math.floor(w / b / factor) * factor
+    elif hb * wb < min_px:
+        b = math.sqrt(min_px / (h * w))
+        hb, wb = math.ceil(h * b / factor) * factor, math.ceil(w * b / factor) * factor
+    return wb, hb
 
 
 def quads(text):
@@ -100,15 +154,16 @@ def quads(text):
 
 def localize(jobs, px):
     """jobs: [(item index, view, object)] -> list of box lists (original-image pixels), in the model's order."""
-    reqs = [dict(prompt=chat(f'Locate the {o} in the image. Output its bounding box in JSON format: '
-                             f'[{{"bbox_2d": [x1, y1, x2, y2], "label": "{o}"}}]. If there are several, output all of them.'),
-                 multi_modal_data={"image": [render_view(imgs[i], v, px)]}) for i, v, o in jobs]
+    make = lambda j: dict(prompt=chat(f'Locate the {j[2]} in the image. Output its bounding box in JSON format: '
+                                      f'[{{"bbox_2d": [x1, y1, x2, y2], "label": "{j[2]}"}}]. If there are several, output all of them.'),
+                          multi_modal_data={"image": [render_view(imgs[j[0]], j[1], px)]})
     out = []
-    for (i, v, o), r in zip(jobs, gen(reqs, SP_LOC, "loc")):
+    for (i, v, o), (r, size) in zip(jobs, gen(jobs, make, SP_LOC, "loc")):
         vw, vh = v[2] - v[0], v[3] - v[1]
+        sx, sy = smart_resize(*size) if ABS else (1000, 1000)   # coordinate range of the model's boxes
         bs = []
         for x1, y1, x2, y2 in quads(r.outputs[0].text):
-            b = [v[0] + min(x1, x2) / 1000 * vw, v[1] + min(y1, y2) / 1000 * vh, v[0] + max(x1, x2) / 1000 * vw, v[1] + max(y1, y2) / 1000 * vh]
+            b = [v[0] + min(x1, x2) / sx * vw, v[1] + min(y1, y2) / sy * vh, v[0] + max(x1, x2) / sx * vw, v[1] + max(y1, y2) / sy * vh]
             b = [max(v[0], b[0]), max(v[1], b[1]), min(v[2], b[2]), min(v[3], b[3])]
             if b[2] - b[0] >= 2 and b[3] - b[1] >= 2:
                 bs.append(b)
@@ -118,10 +173,10 @@ def localize(jobs, px):
 
 def p_yes(jobs, px):
     """jobs: [(item index, view, object)] -> P(yes) of 'Is there a <object> in this image?' (yes / (yes + no))."""
-    reqs = [dict(prompt=chat(f"Is there a {o} in this image? Answer yes or no."),
-                 multi_modal_data={"image": [render_view(imgs[i], v, px)]}) for i, v, o in jobs]
+    make = lambda j: dict(prompt=chat(f"Is there a {j[2]} in this image? Answer yes or no."),
+                          multi_modal_data={"image": [render_view(imgs[j[0]], j[1], px)]})
     out = []
-    for r in gen(reqs, SP_YN, "yn"):
+    for r, _ in gen(jobs, make, SP_YN, "yn"):
         y = n = 0.0
         for lp in (r.outputs[0].logprobs or [{}])[0].values():
             t = (lp.decoded_token or "").strip().lower()
@@ -132,11 +187,11 @@ def p_yes(jobs, px):
 
 
 def objects():
-    reqs = [dict(prompt=chat(f"Question about an image: {it['q']}\nWhich objects must be found in the image to answer this "
-                             'question? Reply only with a JSON list of short object names, e.g. ["red car"] or ["cup", "table"].',
-                             image=False)) for it in items]
+    make = lambda it: dict(prompt=chat(f"Question about an image: {it['q']}\nWhich objects must be found in the image to answer this "
+                                       'question? Reply only with a JSON list of short object names, e.g. ["red car"] or ["cup", "table"].',
+                                       image=False))
     out = []
-    for it, r in zip(items, gen(reqs, SP_OBJ, "obj")):
+    for it, (r, _) in zip(items, gen(items, make, SP_OBJ, "obj")):
         t = r.outputs[0].text
         try:
             o = [str(x).strip() for x in json.loads(t[t.index("["):t.rindex("]") + 1]) if str(x).strip()]
@@ -147,12 +202,12 @@ def objects():
 
 
 def full_view(i):
-    W, H = imgs[i].size
+    W, H = SIZES[i]
     return [0.0, 0.0, float(W), float(H)]
 
 
 def expand(i, b):
-    W, H = imgs[i].size
+    W, H = SIZES[i]
     cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
     w, h = min(W, max((b[2] - b[0]) * a.margin, a.min_side)), min(H, max((b[3] - b[1]) * a.margin, a.min_side))
     x1, y1 = min(max(0, cx - w / 2), W - w), min(max(0, cy - h / 2), H - h)
@@ -181,7 +236,7 @@ def search(kind, P, lam=0.5, K=0, B=1, T=0):
     if kind == "tiles" and T:
         tj = []
         for i, os_ in enumerate(OBJS):
-            W, H = imgs[i].size
+            W, H = SIZES[i]
             fw, fh = R.frame_size(W, H, 512 * 512)
             tiles = [[cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2] for cx, cy, w, h in R.snake_views(W, H, fw / fh, fw / a.tile_mag)]
             tj += [(i, j, t) for j in range(len(os_)) for t in tiles]
@@ -220,7 +275,7 @@ def search(kind, P, lam=0.5, K=0, B=1, T=0):
                 boxes.append(n["box"])
                 trace.append(dict(obj=OBJS[i][j], steps=n["trace"], score=n.get("score"), ncand=len(cand)))
         if not boxes:   # nothing found for any object: centre half (same fallback as the one-shot run)
-            W, H = imgs[i].size
+            W, H = SIZES[i]
             boxes = [[W * 0.25, H * 0.25, W * 0.75, H * 0.75]]
         out[it["qid"]] = dict(objs=OBJS[i], boxes=boxes, trace=trace)
     return out
@@ -230,10 +285,12 @@ def metrics(res, part=None):
     """GT centre inside a final box / inside the final zoom view (the crop the answer arms show); per GT box.
     part: None = all, 0 = dev (even question ids), 1 = held-out (odd)."""
     hb, hv, iou = [], [], []
+    if not any(it["gt"] for it in items):   # no box annotations (HR-Bench)
+        return dict(box_hit=float("nan"), view_hit=float("nan"), iou=float("nan"))
     for i, it in enumerate(items):
         if part is not None and int(it["qid"]) % 2 != part:
             continue
-        W, H = imgs[i].size
+        W, H = SIZES[i]
         fw, fh = R.frame_size(W, H, 512 * 512)
         bx = res[it["qid"]]["boxes"]
         views = [R.to_cam(b, W, H, fw / fh, 1.6, fw / 2.0) for b in bx]
@@ -267,6 +324,7 @@ for spec in a.strategies.split(","):
         kw["B"], kw["T"] = 2, int(parts[3])
     t1 = time.time()
     res = search(kind, P, **kw)
+    res.update({it["qid"]: res[SAME[(it["path"], it["q"])]] for it in ALL})
     m = dict(all=metrics(res), dev=metrics(res, 0), held=metrics(res, 1))
     name = spec.replace("@", "_").replace(":", "_") + a.tag
     json.dump(dict(spec=spec, metrics=m, calls=dict(CALLS), tokens=dict(TOK), sec=time.time() - t1, res=res), open(f"{a.out}/boxes/{mname}/{name}.json", "w"))

@@ -105,11 +105,17 @@ def letter(t):
     return m.group(1) if m else ""
 
 
-def pred_boxes(text, W, H):
+ABS = "qwen2.5" in a.model.lower() or "qwen2_5" in a.model.lower()
+
+
+def pred_boxes(text, W, H, inp=None):
+    """inp: size of the image the model saw. Qwen3-VL grounds in 0-1000; Qwen2.5-VL in absolute pixels of its
+    28-px-aligned resize of that image."""
     q = [[float(v) for v in m] for m in re.findall(r"(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)", text)]
+    sx, sy = (max(28, round(inp[0] / 28) * 28), max(28, round(inp[1] / 28) * 28)) if ABS and inp else (1000, 1000)
     out = []
-    for x1, y1, x2, y2 in q:  # Qwen3-VL grounding: 0-1000 normalised
-        b = [max(0, min(x1, x2) / 1000 * W), max(0, min(y1, y2) / 1000 * H), min(W, max(x1, x2) / 1000 * W), min(H, max(y1, y2) / 1000 * H)]
+    for x1, y1, x2, y2 in q:
+        b = [max(0, min(x1, x2) / sx * W), max(0, min(y1, y2) / sy * H), min(W, max(x1, x2) / sx * W), min(H, max(y1, y2) / sy * H)]
         if b[2] - b[0] >= 2 and b[3] - b[1] >= 2 and b not in out:
             out.append(b)
     return out[:2] or [[W * 0.25, H * 0.25, W * 0.75, H * 0.75]], bool(out)
@@ -224,8 +230,8 @@ for c0 in range(0, len(items), a.chunk):
             boxes[(it["qid"], name)] = (bf[it["qid"]]["boxes"][:2], True)
     if "pred" in SRCS:
         lr = [dict(prompt=prompt(1, 0, LOC.format(q=it["q"])), multi_modal_data={"image": [f]}) for it, f in zip(chunk, fulls)]
-        for it, im, o in zip(chunk, imgs, llm.generate(lr, SPL, use_tqdm=False)):
-            boxes[(it["qid"], "pred")] = pred_boxes(o.outputs[0].text, *im.size)
+        for it, im, f, o in zip(chunk, imgs, fulls, llm.generate(lr, SPL, use_tqdm=False)):
+            boxes[(it["qid"], "pred")] = pred_boxes(o.outputs[0].text, *im.size, inp=f.size)
             locs[it["qid"]] = o.outputs[0].text
     reqs, meta, sps = [], [], []
     for it, im, full in zip(chunk, imgs, fulls):
@@ -290,20 +296,20 @@ for r in rows:
     by.setdefault((r["arm"], r["src"]), {})[r["qid"]] = r
 qids = [it["qid"] for it in items]
 base = by[("img", "none")]
+CATS = sorted({it["cat"] for it in items})   # V*: direct_attributes, relative_position; HR-Bench: cross, single
 lines = [f"# {a.model}  {os.path.basename(a.data.rstrip('/'))} n={len(items)}  frame_px={a.frame_px} full_px={a.full_px} max_frames={a.max_frames}",
-         f"{'arm':10s} {'box':5s} {'all':>6s} {'attr':>6s} {'pos':>6s} {'tokens':>7s} {'frames':>6s} {'d_img':>6s} {'p_img':>6s} {'d_crop':>6s} {'p_crop':>6s}"]
+         f"{'arm':10s} {'box':5s} {'all':>6s} " + " ".join(f"{c[:6]:>6s}" for c in CATS) + f" {'tokens':>7s} {'frames':>6s} {'d_img':>6s} {'p_img':>6s} {'d_crop':>6s} {'p_crop':>6s}"]
 for (arm, src), d in sorted(by.items(), key=lambda kv: (kv[0][1] != "none", kv[0][1], ARMS.index(kv[0][0]))):
     x = [d[q]["correct"] for q in qids]
     acc = 100 * np.mean(x)
-    att = 100 * np.mean([d[q]["correct"] for q in qids if d[q]["cat"] == "direct_attributes"])
-    pos = 100 * np.mean([d[q]["correct"] for q in qids if d[q]["cat"] == "relative_position"])
+    per = [100 * np.mean([d[q]["correct"] for q in qids if d[q]["cat"] == c]) for c in CATS]
     xb = [base[q]["correct"] for q in qids]
     cr = by.get(("img+crop", src))
     dc = pc = float("nan")
     if cr and arm != "img+crop":
         xc = [cr[q]["correct"] for q in qids]
         dc, pc = acc - 100 * np.mean(xc), mcnemar(x, xc)
-    lines.append(f"{arm:10s} {src:5s} {acc:6.1f} {att:6.1f} {pos:6.1f} {np.mean([d[q]['ptok'] for q in qids]):7.0f} "
+    lines.append(f"{arm:10s} {src:5s} {acc:6.1f} " + " ".join(f"{v:6.1f}" for v in per) + f" {np.mean([d[q]['ptok'] for q in qids]):7.0f} "
                  f"{np.mean([d[q]['nf'] for q in qids]):6.1f} {acc - 100 * np.mean(xb):+6.1f} {mcnemar(x, xb):6.3f} {dc:+6.1f} {pc:6.3f}")
 pr = by.get(("img+crop", "pred"))
 if pr:
