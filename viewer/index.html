@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Benchmark Viewer</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #fff; --text: #1f1f1f; --muted: #6b6b6b;
+    --line: #e3e3e0; --accent: #2f6fde; --good: #1f8a4c; --good-bg: #e7f5ec;
+    --box: #ff3b30;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+         background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; }
+
+  header { display: flex; gap: 12px; align-items: center; padding: 10px 16px;
+           background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; font-weight: 600; }
+  select, input, button { font: inherit; padding: 5px 9px; border: 1px solid var(--line);
+                          border-radius: 6px; background: #fff; color: var(--text); }
+  button { cursor: pointer; }
+  button:hover { border-color: #bbb; }
+  button:disabled { opacity: .4; cursor: default; }
+  .nav { display: flex; gap: 6px; align-items: center; }
+  .nav input { width: 64px; text-align: right; }
+  .muted { color: var(--muted); }
+  .spacer { flex: 1; }
+  label.toggle { display: flex; gap: 5px; align-items: center; cursor: pointer; user-select: none; }
+
+  main { flex: 1; display: grid; grid-template-columns: 1fr 420px; min-height: 0; }
+  .imgpane { position: relative; display: flex; align-items: center; justify-content: center;
+             padding: 16px; min-height: 0; background: #ecebe8; }
+  .imgwrap { position: relative; max-width: 100%; max-height: 100%; display: inline-block; }
+  .imgwrap img { display: block; max-width: 100%; max-height: calc(100vh - 90px); object-fit: contain; }
+  .imgwrap svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .imgwrap rect { fill: none; stroke: var(--box); stroke-width: 4; vector-effect: non-scaling-stroke; }
+  .loading { position: absolute; color: var(--muted); }
+
+  aside { background: var(--panel); border-left: 1px solid var(--line); padding: 20px; overflow-y: auto; }
+  .meta { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tag { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #f0f0ee; color: var(--muted); }
+  .question { font-size: 17px; font-weight: 500; margin: 0 0 16px; white-space: pre-wrap; }
+  ol.options { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+  ol.options li { display: flex; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+  ol.options li b { width: 18px; flex: none; }
+  ol.options li.correct { border-color: var(--good); background: var(--good-bg); }
+  ol.options li.correct::after { content: "✓"; margin-left: auto; color: var(--good); font-weight: 700; }
+  details { margin-top: 18px; font-size: 13px; }
+  details summary { cursor: pointer; color: var(--muted); }
+  table.orders { border-collapse: collapse; margin-top: 8px; width: 100%; }
+  table.orders td, table.orders th { border: 1px solid var(--line); padding: 3px 6px; text-align: left; }
+  table.orders td.correct { background: var(--good-bg); font-weight: 600; }
+  .info { font-size: 13px; color: var(--muted); margin-top: 18px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 24px; border-top: 1px solid var(--line); padding-top: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Benchmark Viewer</h1>
+  <select id="dataset"></select>
+  <select id="category"></select>
+  <div class="nav">
+    <button id="prev" title="Previous (←)">←</button>
+    <input id="pos" type="number" min="1">
+    <span class="muted" id="total"></span>
+    <button id="next" title="Next (→)">→</button>
+  </div>
+  <div class="spacer"></div>
+  <label class="toggle"><input type="checkbox" id="showAnswer" checked> Show answer</label>
+  <label class="toggle" id="boxesToggle"><input type="checkbox" id="showBoxes" checked> Show target boxes</label>
+</header>
+
+<main>
+  <div class="imgpane">
+    <span class="loading" id="loading">Loading…</span>
+    <a class="imgwrap" id="imglink" target="_blank" title="Open full-size image">
+      <img id="img" alt="">
+      <svg id="overlay"></svg>
+    </a>
+  </div>
+  <aside>
+    <div class="meta" id="meta"></div>
+    <p class="question" id="question"></p>
+    <ol class="options" id="options"></ol>
+    <div id="extra"></div>
+    <div class="info" id="info"></div>
+    <div class="hint">← / → to step through questions · click the image to open it full size</div>
+  </aside>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let datasets = [], all = [], items = [], pos = 0, current = null;
+
+async function init() {
+  datasets = await (await fetch("index/datasets.json")).json();
+  $("dataset").innerHTML = datasets.map(d => `<option value="${d.key}">${d.label} (${d.count})</option>`).join("");
+  await route();
+}
+
+// URL hash is #<dataset>/<id>, so a question can be linked or bookmarked.
+async function route() {
+  const [key, id] = decodeURIComponent(location.hash.slice(1)).split("/");
+  await loadDataset(datasets.some(d => d.key === key) ? key : datasets[0].key, id);
+}
+window.addEventListener("hashchange", route);
+
+async function loadDataset(key, id) {
+  $("dataset").value = key;
+  all = await (await fetch(`index/${key}.json`)).json();
+  const cats = [...new Set(all.map(r => r.category))].sort();
+  $("category").innerHTML = `<option value="">All categories</option>` +
+    cats.map(c => `<option>${esc(c)}</option>`).join("");
+  $("boxesToggle").style.display = all.some(r => r.boxes) ? "" : "none";
+  applyFilter(id);
+}
+
+function applyFilter(id) {
+  const cat = $("category").value;
+  items = cat ? all.filter(r => r.category === cat) : all;
+  const i = id != null ? items.findIndex(r => r.id === id) : -1;
+  show(i >= 0 ? i : 0);
+}
+
+function show(i) {
+  pos = Math.max(0, Math.min(items.length - 1, i));
+  const r = current = items[pos];
+  $("pos").value = pos + 1;
+  $("pos").max = items.length;
+  $("total").textContent = `/ ${items.length}`;
+  $("prev").disabled = pos === 0;
+  $("next").disabled = pos === items.length - 1;
+  history.replaceState(null, "", `#${$("dataset").value}/${r.id}`);
+
+  $("meta").innerHTML = `<span class="tag">${esc(r.category)}</span><span class="tag">id ${esc(r.id)}</span>`;
+  $("question").textContent = r.question;
+  renderOptions();
+
+  $("extra").innerHTML = r.orders ? `
+    <details><summary>Asked in ${r.orders.length} option orders (all must be right to score)</summary>
+      <table class="orders"><tr><th>#</th>${"ABCD".split("").map(l => `<th>${l}</th>`).join("")}</tr>
+      ${r.orders.map((o, k) => `<tr><td>${k + 1}</td>${"ABCD".split("").map(l =>
+        `<td class="${$("showAnswer").checked && o.answer === l ? "correct" : ""}">${esc(o.options[l])}</td>`).join("")}</tr>`).join("")}
+      </table></details>` : "";
+
+  $("info").textContent = "";
+  $("loading").style.display = "";
+  $("overlay").innerHTML = "";
+  $("imglink").href = r.image;
+  $("img").src = r.image;
+}
+
+function renderOptions() {
+  const r = current;
+  $("options").innerHTML = Object.entries(r.options).map(([k, v]) =>
+    `<li class="${$("showAnswer").checked && k === r.answer ? "correct" : ""}"><b>${k}</b><span>${esc(v)}</span></li>`).join("");
+}
+
+$("img").onload = () => {
+  const img = $("img"), w = img.naturalWidth, h = img.naturalHeight;
+  $("loading").style.display = "none";
+  $("info").textContent = `Image: ${w} × ${h} px`;
+  const svg = $("overlay");
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.innerHTML = (current.boxes && $("showBoxes").checked)
+    ? current.boxes.map(([x1, y1, x2, y2]) => `<rect x="${x1}" y="${y1}" width="${x2 - x1}" height="${y2 - y1}"/>`).join("")
+    : "";
+};
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+$("dataset").onchange = e => loadDataset(e.target.value);
+$("category").onchange = () => applyFilter();
+$("prev").onclick = () => show(pos - 1);
+$("next").onclick = () => show(pos + 1);
+$("pos").onchange = e => show(+e.target.value - 1);
+$("showAnswer").onchange = () => show(pos);
+$("showBoxes").onchange = () => $("img").onload();
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" && e.target.type !== "checkbox") return;
+  if (e.key === "ArrowLeft") show(pos - 1);
+  if (e.key === "ArrowRight") show(pos + 1);
+});
+init();
+</script>
+</body>
+</html>

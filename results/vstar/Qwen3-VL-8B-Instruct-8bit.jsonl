@@ -1,0 +1,54 @@
+{"question_id": "0", "category": "direct_attributes", "label": "A", "response": "A", "prompt_tokens": 2962, "seconds": 8.6}
+{"question_id": "1", "category": "direct_attributes", "label": "C", "response": "C", "prompt_tokens": 3337, "seconds": 12.36}
+{"question_id": "2", "category": "direct_attributes", "label": "A", "response": "A", "prompt_tokens": 3337, "seconds": 9.54}
+{"question_id": "3", "category": "direct_attributes", "label": "B", "response": "B", "prompt_tokens": 3338, "seconds": 9.64}
+{"question_id": "4", "category": "direct_attributes", "label": "C", "response": "(A) walking", "prompt_tokens": 3340, "seconds": 9.82}
+{"question_id": "5", "category": "direct_attributes", "label": "D", "response": "(D) green", "prompt_tokens": 3336, "seconds": 6.02}
+{"question_id": "6", "category": "direct_attributes", "label": "B", "response": "(B) yellow", "prompt_tokens": 2960, "seconds": 9.27}
+{"question_id": "7", "category": "direct_attributes", "label": "A", "response": "A", "prompt_tokens": 3339, "seconds": 9.2}
+{"question_id": "8", "category": "direct_attributes", "label": "B", "response": "B", "prompt_tokens": 3713, "seconds": 10.79}
+{"question_id": "9", "category": "direct_attributes", "label": "D", "response": "(D) blue", "prompt_tokens": 3337, "seconds": 10.78}
+{"question_id": "11", "category": "direct_attributes", "label": "B", "response": "(B) purple", "prompt_tokens": 3009, "seconds": 8.61}
+{"question_id": "10", "category": "direct_attributes", "label": "C", "response": "C", "prompt_tokens": 3009, "seconds": 8.61}
+{"question_id": "13", "category": "direct_attributes", "label": "A", "response": "A", "prompt_tokens": 3336, "seconds": 10.12}
+{"question_id": "12", "category": "direct_attributes", "label": "C", "response": "(C) blue", "prompt_tokens": 3337, "seconds": 10.26}
+{"question_id": "14", "category": "direct_attributes", "label": "B", "response": "B", "prompt_tokens": 3388, "seconds": 10.29}
+{"question_id": "15", "category": "direct_attributes", "label": "D", "response": "C", "prompt_tokens": 3336, "seconds": 10.22}
+{"question_id": "16", "category": "direct_attributes", "label": "B", "response": "B", "prompt_tokens": 2869, "seconds": 9.37}
+{"question_id": "17", "category": "direct_attributes", "label": "D", "response": "(D) red", "prompt_tokens": 3336, "seconds": 9.44}
+{"question_id": "18", "category": "direct_attributes", "label": "C", "response": "C", "prompt_tokens": 3242, "seconds": 9.86}
+{"question_id": "19", "category": "direct_attributes", "label": "A", "response": "A", "prompt_tokens": 3336, "seconds": 9.79}
+{"question_id": "20", "category": "direct_attributes", "label": "C", "response": "C", "prompt_tokens": 3336, "seconds": 12.04}
+{"question_id": "21", "category": "direct_attributes", "label": "A", "response": "A", "prompt_tokens": 4052, "seconds": 11.98}
+{"question_id": "22", "category": "direct_attributes", "label": "C", "response": "(C) silver", "prompt_tokens": 3337, "seconds": 9.95}
+{"question_id": "23", "category": "direct_attributes", "label": "B", "response": "(D) pink", "prompt_tokens": 2965, "seconds": 10.01}
+{"question_id": "24", "category": "direct_attributes", "label": "B", "response": "B", "prompt_tokens": 3336, "seconds": 9.87}
+{"question_id": "25", "category": "direct_attributes", "label": "D", "response": "C", "prompt_tokens": 3336, "seconds": 9.87}
+{"question_id": "26", "category": "direct_attributes", "label": "B", "response": "B", "prompt_tokens": 3336, "seconds": 9.11}
+{"question_id": "27", "category": "direct_attributes", "label": "B", "response": "B", "prompt_tokens": 2960, "seconds": 9.11}
+{"question_id": "28", "category": "direct_attributes", "label": "C", "response": "(C) blue", "prompt_tokens": 3009, "seconds": 8.5}
+{"question_id": "29", "category": "direct_attributes", "label": "B", "response": "(B) red", "prompt_tokens": 2962, "seconds": 8.51}
+{"question_id": "30", "category": "direct_attributes", "label": "A", "response": "A", "prompt_tokens": 3337, "seconds": 9.82}
+{"question_id": "31", "category": "direct_attributes", "label": "C", "response": "B", "prompt_tokens": 3336, "seconds": 9.82}
+{"question_id": "32", "category": "direct_attributes", "label": "B", "response": "B", "prompt_tokens": 3337, "seconds": 8.29}
+{"question_id": "33", "category": "direct_attributes", "label": "C", "response": "(C) gray", "prompt_tokens": 2539, "seconds": 8.32}
+{"question_id": "34", "category": "direct_attributes", "label": "A", "response": "C", "prompt_tokens": 3336, "seconds": 9.95}
+{"question_id": "35", "category": "direct_attributes", "label": "C", "response": "C", "prompt_tokens": 3385, "seconds": 9.92}
+{"question_id": "36", "category": "direct_attributes", "label": "D", "response": "(D) white", "prompt_tokens": 3336, "seconds": 10.88}
+{"question_id": "37", "category": "direct_attributes", "label": "C", "response": "C", "prompt_tokens": 3336, "seconds": 10.81}
+{"question_id": "39", "category": "direct_attributes", "label": "C", "response": "C", "prompt_tokens": 3336, "seconds": 10.36}
+{"question_id": "38", "category": "direct_attributes", "label": "B", "response": "B", "prompt_tokens": 3330, "seconds": 10.43}
+{"question_id": "40", "category": "direct_attributes", "label": "B", "response": "B", "prompt_tokens": 3330, "seconds": 10.61}
+{"question_id": "41", "category": "direct_attributes", "label": "C", "response": "(C) black", "prompt_tokens": 3338, "seconds": 10.68}
+{"question_id": "42", "category": "direct_attributes", "label": "A", "response": "A", "prompt_tokens": 3336, "seconds": 15.59}
+{"question_id": "43", "category": "direct_attributes", "label": "B", "response": "B", "prompt_tokens": 5750, "seconds": 24.29}
+{"question_id": "44", "category": "direct_attributes", "label": "D", "response": "C", "prompt_tokens": 4465, "seconds": 14.29}
+{"question_id": "45", "category": "direct_attributes", "label": "D", "response": "B", "prompt_tokens": 3337, "seconds": 5.52}
+{"question_id": "46", "category": "direct_attributes", "label": "A", "response": "A", "prompt_tokens": 3385, "seconds": 10.15}
+{"question_id": "47", "category": "direct_attributes", "label": "A", "response": "A", "prompt_tokens": 3338, "seconds": 10.16}
+{"question_id": "48", "category": "direct_attributes", "label": "B", "response": "B", "prompt_tokens": 3337, "seconds": 10.84}
+{"question_id": "49", "category": "direct_attributes", "label": "C", "response": "C", "prompt_tokens": 3337, "seconds": 10.84}
+{"question_id": "50", "category": "direct_attributes", "label": "A", "response": "(A) white", "prompt_tokens": 3337, "seconds": 10.79}
+{"question_id": "51", "category": "direct_attributes", "label": "A", "response": "A", "prompt_tokens": 3336, "seconds": 10.73}
+{"question_id": "52", "category": "direct_attributes", "label": "A", "response": "A", "prompt_tokens": 3336, "seconds": 10.73}
+{"question_id": "53", "category": "direct_attributes", "label": "C", "response": "(C) green", "prompt_tokens": 3337, "seconds": 10.88}
