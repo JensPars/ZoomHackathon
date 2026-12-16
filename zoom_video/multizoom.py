@@ -1,16 +1,17 @@
-"""Answer, point at many regions, zoom on each, average the answers (V* layout benchmarks).
+"""Answer, point at several regions, show many different zoom tours, combine the answers (V* layout benchmarks).
 
 Call 1 (photo at --photo_px): the model gives a first answer and up to --k regions worth a closer look, as JSON
 {"answer": "<letter>", "regions": [[x1, y1, x2, y2], ...]} (the prompt of apz.py, asking for more regions).
-Then one call per region: photo + a zoom video onto that region alone -> probability of each option letter.
-Final answer = the option with the highest probability averaged over the regions.
-
-Also run on the same questions, for paired comparison:
-  base   the photo alone (plain answer readout)
-  tour   answer-point-zoom as in apz.py: one video touring the first two regions
-Saved per question: every region, its letter probabilities and whether its zoom view covers an annotated target, so
-other ways of combining the regions (first n only, most confident region, product, with the base answer) are scored
-from the same run.
+Then several tours of the same photo, one call each (photo + tour video -> probability of each option letter):
+  base    the first two regions, as in apz.py (whole photo -> A -> both -> B)
+  rev     the same two regions in the other order
+  tight / wide   the base tour with less / more context around each region (margin 1.2 / 2.4 instead of 1.6)
+  all     one longer tour through the first four regions (3 or more regions)
+  pairXY  tours of region X then region Y among the first three regions
+Questions with one region get base, tight and wide. Final answer = the option with the highest probability averaged
+over the tours. Also answered: the photo alone (base). Every tour's probabilities are saved, so subsets of the tours
+and other ways of combining them are scored from the same run. --regions_alone 1 adds the earlier variant (one zoom
+per region, averaged).
 usage: CUDA_VISIBLE_DEVICES=0 python multizoom.py --model Qwen/Qwen3-VL-8B-Instruct --data <bench> --out <dir>
 """
 import argparse
@@ -33,7 +34,9 @@ ap.add_argument("--model", default="Qwen/Qwen3-VL-8B-Instruct")
 ap.add_argument("--data", required=True, help="benchmark folder in V* layout (V* itself, or prep_treebench.py output)")
 ap.add_argument("--out", required=True)
 ap.add_argument("--n", type=int, default=0, help="first n questions (0 = all)")
-ap.add_argument("--k", type=int, default=6, help="regions asked for and zoomed on, at most")
+ap.add_argument("--k", type=int, default=6, help="regions asked for, at most")
+ap.add_argument("--tours", type=int, default=8, help="tours per question, at most")
+ap.add_argument("--regions_alone", type=int, default=0, help="1: also zoom on every region by itself and average those answers")
 ap.add_argument("--photo_px", type=int, default=4 * 1024 * 1024, help="the photo is resized (also enlarged) to this many pixels, for every call")
 ap.add_argument("--frame_px", type=int, default=1024 * 1024)
 ap.add_argument("--max_frames", type=int, default=8)
@@ -139,8 +142,21 @@ def regions(text, im, photo):
     return out[:a.k]
 
 
-def zoom_req(it, im, photo, boxes):
-    fr = R.render(im, R.zoom_script(boxes), a.frame_px, max_frames=a.max_frames, max_up=a.max_up)
+def tours(r):
+    """[(name, boxes, margin, max_frames)]: the tours for a question whose regions are r (most important first)."""
+    out = [("base", r[:2], 1.6, a.max_frames)]
+    if len(r) >= 2:
+        out.append(("rev", [r[1], r[0]], 1.6, a.max_frames))
+    out += [("tight", r[:2], 1.2, a.max_frames), ("wide", r[:2], 2.4, a.max_frames)]
+    if len(r) >= 3:
+        out.append(("all", r[:4], 1.6, 2 * a.max_frames))
+        out += [(f"pair{i + 1}{j + 1}", [r[i], r[j]], 1.6, a.max_frames) for i, j in ((0, 2), (1, 2), (2, 0), (2, 1))]
+    return out[:a.tours]
+
+
+def zoom_req(it, im, photo, boxes, margin=1.6, max_frames=0):
+    script = R.zoom_script(boxes) if len(boxes) <= 2 else [{"box": None, "hold": 1}] + [{"box": b, "hold": 2} for b in boxes]
+    fr = R.render(im, script, a.frame_px, max_frames=max_frames or a.max_frames, max_up=a.max_up, margin=margin)
     vm = {"fps": 2.0, "duration": len(fr) / 2.0, "total_num_frames": len(fr), "frames_indices": list(range(len(fr))),
           "video_backend": "opencv", "do_sample_frames": False}
     return dict(prompt=prompt(["image", "video"], DESC + it["text"]),
@@ -170,16 +186,20 @@ for c0 in range(0, len(items), a.chunk):
     regs = [regions(o.outputs[0].text, ims[i], ph[i]) for i, o in zip(idx, o1)]
     found = [bool(r) for r in regs]
     regs = [r or [[im.size[0] * .25, im.size[1] * .25, im.size[0] * .75, im.size[1] * .75]] for r, im in zip(regs, ims)]   # nothing parsed: centre half
-    tour = [letter_probs((o.outputs[0].logprobs or [{}])[0], chunk[i]["letters"]) for i, o in
-            zip(idx, gen(idx, lambda i: zoom_req(chunk[i], ims[i], ph[i], regs[i][:2]), SP_READ, "tour"))]
-    jobs = [(i, j) for i in idx for j in range(len(regs[i]))]
+    tr = [tours(regs[i]) for i in idx]
+    tjobs = [(i, j) for i in idx for j in range(len(tr[i]))]
+    tp = {}
+    for (i, j), o in zip(tjobs, gen(tjobs, lambda i, j: zoom_req(chunk[i], ims[i], ph[i], *tr[i][j][1:]), SP_READ, "tour")):
+        tp[(i, j)] = letter_probs((o.outputs[0].logprobs or [{}])[0], chunk[i]["letters"])
+    jobs = [(i, j) for i in idx for j in range(len(regs[i]))] if a.regions_alone else []
     per = {}
     for (i, j), o in zip(jobs, gen(jobs, lambda i, j: zoom_req(chunk[i], ims[i], ph[i], [regs[i][j]]), SP_READ, "zoom")):
         per[(i, j)] = letter_probs((o.outputs[0].logprobs or [{}])[0], chunk[i]["letters"])
     for i, it in enumerate(chunk):
-        rp = [per[(i, j)] for j in range(len(regs[i]))]
+        rp = [per.get((i, j), ({}, 0.0)) for j in range(len(regs[i]))]
         rows.append(dict(qid=it["qid"], cat=it["cat"], label=it["label"], letters=it["letters"], found=found[i], out1=o1[i].outputs[0].text,
-                         base=rd(base[i][0]), first=rd(first[i][0]), first_mass=round(first[i][1], 3), tour=rd(tour[i][0]),
+                         base=rd(base[i][0]), first=rd(first[i][0]), first_mass=round(first[i][1], 3),
+                         tours=[dict(name=t[0], margin=t[2], nboxes=len(t[1]), probs=rd(tp[(i, j)][0]), mass=round(tp[(i, j)][1], 3)) for j, t in enumerate(tr[i])],
                          regions=[dict(box=[round(v) for v in b], probs=rd(p), mass=round(m, 3), hit=[covers(ims[i], b, g) for g in it["gt"]])
                                   for b, (p, m) in zip(regs[i], rp)]))
     print(f"[{time.time() - t0:.0f}s] {c0 + len(chunk)}/{len(items)} questions  calls {dict(CALLS)}", flush=True)
@@ -194,21 +214,28 @@ def avg(ps, geo=False):
 
 
 top = lambda p: max(p, key=p.get)  # noqa: E731
+T = lambda r, names=None: [t["probs"] for t in r["tours"] if names is None or t["name"] in names] or [r["tours"][0]["probs"]]  # noqa: E731
 COMB = {
     "base": lambda r: r["base"],
     "first": lambda r: r["first"],
-    "tour": lambda r: r["tour"],
-    "mean": lambda r: avg([x["probs"] for x in r["regions"]]),
-    "mean+base": lambda r: avg([x["probs"] for x in r["regions"]] + [r["base"]]),
-    "mean+tour": lambda r: avg([x["probs"] for x in r["regions"]] + [r["tour"]]),
-    "product": lambda r: avg([x["probs"] for x in r["regions"]], geo=True),
-    "maxconf": lambda r: max((x["probs"] for x in r["regions"]), key=lambda p: max(p.values())),
-    "vote": lambda r: avg([{k: float(k == top(x["probs"])) for k in x["probs"]} for x in r["regions"]] + [{k: 1e-3 * v for k, v in avg([x["probs"] for x in r["regions"]]).items()}]),
+    "tour": lambda r: r["tours"][0]["probs"],
+    "tours": lambda r: avg(T(r)),
+    "tours+base": lambda r: avg(T(r) + [r["base"]]),
+    "base+rev": lambda r: avg(T(r, ("base", "rev"))),
+    "margins": lambda r: avg(T(r, ("base", "tight", "wide"))),
+    "2regions": lambda r: avg(T(r, ("base", "rev", "tight", "wide"))),
+    "product": lambda r: avg(T(r), geo=True),
+    "maxconf": lambda r: max(T(r), key=lambda p: max(p.values())),
+    "vote": lambda r: avg([{k: float(k == top(p)) for k in p} for p in T(r)] + [{k: 1e-3 * v for k, v in avg(T(r)).items()}]),
 }
-NOTE = {"base": "photo alone", "first": "answer given in the pointing call", "tour": "answer-point-zoom: one video touring the first 2 regions",
-        "mean": "THIS METHOD: average of the per-region answers", "mean+base": "average incl. the photo-alone answer",
-        "mean+tour": "average incl. the tour answer", "product": "geometric mean of the per-region answers",
-        "maxconf": "answer of the most confident region", "vote": "majority vote of the regions (ties: mean)"}
+NOTE = {"base": "photo alone", "first": "answer given in the pointing call", "tour": "answer-point-zoom: the base tour alone",
+        "tours": "THIS METHOD: average over all tours", "tours+base": "average over all tours and the photo-alone answer",
+        "base+rev": "average of the base tour and its reverse", "margins": "average of the base tour at three margins",
+        "2regions": "average of the tours that use only the first two regions", "product": "geometric mean over all tours",
+        "maxconf": "answer of the most confident tour", "vote": "majority vote of the tours (ties: mean)"}
+if a.regions_alone:
+    COMB["regions"] = lambda r: avg([x["probs"] for x in r["regions"]])
+    NOTE["regions"] = "average of one zoom per region (the earlier variant)"
 for r in rows:
     r["pred"] = {k: top(f(r)) for k, f in COMB.items()}
     r["correct"] = {k: int(v == r["label"]) for k, v in r["pred"].items()}
@@ -217,12 +244,12 @@ with open(f"{a.out}/{tag}_multizoom.jsonl", "w") as f:
     for r in rows:
         f.write(json.dumps(r) + "\n")
 nq = len(rows)
-PT = {"base": TOK.get("base", 0), "first": TOK.get("ask", 0), "tour": TOK.get("ask", 0) + TOK.get("tour", 0)}
+PT = {"base": TOK.get("base", 0), "first": TOK.get("ask", 0), "regions": TOK.get("ask", 0) + TOK.get("zoom", 0)}
 with open(f"{a.out}/{tag}_multizoom_rows.jsonl", "w") as f:   # vstar_zoom.py row format, for score_treebench.py
     for k in COMB:
         for r in rows:
             f.write(json.dumps(dict(arm=k, src="none", qid=r["qid"], cat=r["cat"], label=r["label"], pred=r["pred"][k], correct=r["correct"][k],
-                                    ptok=PT.get(k, TOK.get("ask", 0) + TOK.get("zoom", 0)) / nq)) + "\n")
+                                    ptok=PT.get(k, TOK.get("ask", 0) + TOK.get("tour", 0)) / nq)) + "\n")
 
 
 def mcnemar(x, y):  # exact two-sided p on discordant pairs
@@ -243,19 +270,22 @@ for k in COMB:
                  f"{np.mean([r['conf'][k] for r in rows]):5.2f}  {NOTE[k]}")
 lines.append(f"regions per question: mean {np.mean(nreg):.2f}, " + " ".join(f"{k}:{nreg.count(k)}" for k in sorted(set(nreg)))
              + f"; none parsed (centre box used) on {nq - sum(r['found'] for r in rows)} questions")
-lines.append("mean over the first n regions only: " + "  ".join(
-    f"n={n} {100 * np.mean([top(avg([x['probs'] for x in r['regions'][:n]])) == r['label'] for r in rows]):.1f}" for n in range(1, a.k + 1)))
-cov = [np.mean([any(x["hit"][g] for x in r["regions"][:n]) for r in rows for g in range(len(r["regions"][0]["hit"]))] or [float("nan")])
-       for n in range(1, a.k + 1)]
-lines.append("annotated targets inside a zoom view of the first n regions: " + "  ".join(f"n={n} {100 * c:.1f}%" for n, c in enumerate(cov, 1)))
-allseen = [r for r in rows if r["regions"][0]["hit"] and all(any(x["hit"][g] for x in r["regions"]) for g in range(len(r["regions"][0]["hit"])))]
-rest = [r for r in rows if r not in allseen]
-for name, rs in (("all targets in some zoom view", allseen), ("a target in no zoom view", rest)):
+nt = [len(r["tours"]) for r in rows]
+lines.append(f"tours per question: mean {np.mean(nt):.2f}, " + " ".join(f"{k}:{nt.count(k)}" for k in sorted(set(nt))))
+names = []
+for r in rows:
+    names += [t["name"] for t in r["tours"] if t["name"] not in names]
+lines.append("each tour alone (on the questions that have it): " + "  ".join(
+    f"{n} {100 * np.mean([top(t['probs']) == r['label'] for r in rows for t in r['tours'] if t['name'] == n]):.1f} (n={sum(t['name'] == n for r in rows for t in r['tours'])})" for n in names))
+lines.append("average over the first n tours: " + "  ".join(
+    f"n={n} {100 * np.mean([top(avg([t['probs'] for t in r['tours'][:n]])) == r['label'] for r in rows]):.1f}" for n in range(1, a.tours + 1)))
+for lab, rs in (("1 region", [r for r in rows if len(r["regions"]) == 1]), ("2 regions", [r for r in rows if len(r["regions"]) == 2]),
+                ("3+ regions", [r for r in rows if len(r["regions"]) >= 3])):
     if rs:
-        lines.append(f"{name:30s} n={len(rs):3d}: mean {acc('mean', rs):5.1f}  tour {acc('tour', rs):5.1f}  base {acc('base', rs):5.1f}")
+        lines.append(f"questions with {lab:10s} n={len(rs):3d}: tours {acc('tours', rs):5.1f}  tour {acc('tour', rs):5.1f}  base {acc('base', rs):5.1f}")
 for cat in sorted({r["cat"] for r in rows}):
     rs = [r for r in rows if r["cat"] == cat]
-    lines.append(f"  {cat:34s} n={len(rs):3d}  mean {acc('mean', rs):5.1f}  tour {acc('tour', rs):5.1f}  base {acc('base', rs):5.1f}")
+    lines.append(f"  {cat:34s} n={len(rs):3d}  tours {acc('tours', rs):5.1f}  tour {acc('tour', rs):5.1f}  base {acc('base', rs):5.1f}")
 lines.append("calls per question: " + "  ".join(f"{k} {v / nq:.1f}" for k, v in CALLS.items()) + "; prompt tokens per question: "
              + "  ".join(f"{k} {v / nq:.0f}" for k, v in TOK.items()))
 lines.append(f"wall time {time.time() - t0:.0f}s")
