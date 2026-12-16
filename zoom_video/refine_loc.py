@@ -65,6 +65,13 @@ from transformers import AutoProcessor  # noqa: E402
 from vllm import LLM, SamplingParams  # noqa: E402
 
 proc = AutoProcessor.from_pretrained(a.model)
+ABS_COORDS = any(k in a.model for k in ("Qwen2.5-VL", "Qwen2-VL"))   # these ground in resized-image pixels, not 0-1000
+if ABS_COORDS:
+    from transformers.models.qwen2_vl.image_processing_qwen2_vl import smart_resize  # noqa: E402
+    IP = proc.image_processor
+    IP_MIN = getattr(IP, "min_pixels", None) or IP.size["shortest_edge"]
+    IP_MAX = getattr(IP, "max_pixels", None) or IP.size["longest_edge"]
+    print(f"absolute box coordinates: factor {IP.patch_size * IP.merge_size}, pixels {IP_MIN}..{IP_MAX}", flush=True)
 llm = LLM(model=a.model, max_model_len=16384, limit_mm_per_prompt={"image": 1, "video": 0},
           gpu_memory_utilization=a.gpu_util, seed=0)
 SP_LOC = SamplingParams(temperature=0.0, max_tokens=200)
@@ -78,13 +85,26 @@ def chat(text, image=True):
     return proc.apply_chat_template([{"role": "user", "content": content}], tokenize=False, add_generation_prompt=True)
 
 
-def render_view(img, v, px):
-    """Crop view v = [x1, y1, x2, y2] of the original and resize to about px pixels (sides multiple of 32, upsampling <= max_up)."""
-    x1, y1, x2, y2 = v
-    w, h = max(1.0, x2 - x1), max(1.0, y2 - y1)
+def view_size(v, px):
+    """Size (W, H) a view is rendered at: about px pixels, sides multiple of 32, upsampling <= max_up."""
+    w, h = max(1.0, v[2] - v[0]), max(1.0, v[3] - v[1])
     s = min(math.sqrt(px / (w * h)), a.max_up)
-    W2, H2 = max(256, round(w * s / 32) * 32), max(256, round(h * s / 32) * 32)
-    return img.crop((round(x1), round(y1), round(x2), round(y2))).resize((W2, H2), Image.LANCZOS)
+    return max(256, round(w * s / 32) * 32), max(256, round(h * s / 32) * 32)
+
+
+def render_view(img, v, px):
+    """Crop view v = [x1, y1, x2, y2] of the original and resize it to view_size(v, px)."""
+    return img.crop((round(v[0]), round(v[1]), round(v[2]), round(v[3]))).resize(view_size(v, px), Image.LANCZOS)
+
+
+def box_scale(v, px):
+    """What the model's box coordinates are relative to. Qwen3-VL: 0-1000 on each axis. Qwen2-VL / Qwen2.5-VL: absolute
+    pixels of the image after the processor's smart_resize (sides snapped to patch x merge = 28 px)."""
+    if not ABS_COORDS:
+        return 1000.0, 1000.0
+    W, H = view_size(v, px)
+    Hr, Wr = smart_resize(H, W, factor=IP.patch_size * IP.merge_size, min_pixels=IP_MIN, max_pixels=IP_MAX)
+    return float(Wr), float(Hr)
 
 
 def gen(reqs, sp, tag):
@@ -114,9 +134,10 @@ def localize(jobs, px):
     out = []
     for (i, v, o), r in zip(jobs, gen_chunked(jobs, make, SP_LOC, "loc")):
         vw, vh = v[2] - v[0], v[3] - v[1]
+        sx, sy = box_scale(v, px)
         bs = []
         for x1, y1, x2, y2 in quads(r.outputs[0].text):
-            b = [v[0] + min(x1, x2) / 1000 * vw, v[1] + min(y1, y2) / 1000 * vh, v[0] + max(x1, x2) / 1000 * vw, v[1] + max(y1, y2) / 1000 * vh]
+            b = [v[0] + min(x1, x2) / sx * vw, v[1] + min(y1, y2) / sy * vh, v[0] + max(x1, x2) / sx * vw, v[1] + max(y1, y2) / sy * vh]
             b = [max(v[0], b[0]), max(v[1], b[1]), min(v[2], b[2]), min(v[3], b[3])]
             if b[2] - b[0] >= 2 and b[3] - b[1] >= 2:
                 bs.append(b)

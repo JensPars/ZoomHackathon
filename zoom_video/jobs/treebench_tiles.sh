@@ -53,6 +53,6 @@ python vstar_zoom.py --model "$MODEL" --data "$DATA" --out "$WORK/results" --n "
     --arms img,img4,img+crop,img+vid,img+traj
 
 # 4. TreeBench breakdown (Perception / Reasoning / 10 categories) + box mIoU
-TAG=$NAME$([ "$N" != 0 ] && echo "_n$N")_treebench
+if [ "$N" != 0 ]; then TAG=${NAME}_n${N}_treebench; else TAG=${NAME}_treebench; fi   # not $(... && ...): exits 1 under set -e when N=0
 python score_treebench.py --data "$DATA" --results "$WORK/results/$TAG.jsonl" \
     --boxes "one4m=$BOXES/one_4m.json,tiles=$BOXES/tiles_1m_0.5_2_2.json"
