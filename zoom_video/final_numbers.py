@@ -40,6 +40,23 @@ def load(n):
         ok = [U[("none", a)] for a in arms if len(U.get(("none", a), {})) == len(film)]
         if ok and (k.endswith("size") or len(ok) > 1):    # the best plain version on this benchmark
             D[k] = max(ok, key=lambda d: sum(r["correct"] for r in d.values()))
+    D["version 1"] = D["ours"]
+    pf = f"{Q}_pf_{n}_think.jsonl"
+    if os.path.exists(pf):                                # version 2: think when there are several places (rule of PREREG_think.md)
+        import route
+        W, box, _, _ = route.load(n)
+        ks = ["A", "think:photo#0", "think:A#0"]
+        D["film, no thinking"] = W["A"]
+        D["ours"] = {}
+        for q, r in W["A"].items():
+            if len(box[q]) >= 2:
+                L = list(r["dist"])
+                v = np.array([[max(W[k][q]["dist"][c], 1e-5) for c in L] for k in ks])
+                v = np.exp(np.log(v / v.sum(1, keepdims=True)).mean(0))
+                d = dict(zip(L, (v / v.sum()).round(5).tolist()))
+                r = dict(r, dist=d, pred=max(d, key=d.get), correct=int(max(d, key=d.get) == r["label"]))
+            D["ours"][q] = r
+        D["several"] = {q: dict(r, correct=int(len(box[q]) >= 2)) for q, r in W["A"].items()}
     if n == "mmerw":
         by = collections.defaultdict(list)
         for x in map(json.loads, open("benchdata/mmerw/items.jsonl")):
@@ -75,9 +92,9 @@ def table():
         T[n] = dict(n=len(gs) if hr else sum(map(len, gs)), gave_up=100 * np.mean([not f for f in found.values()]), acc={k: 100 * per_group(v, gs, hr)[0].sum() / per_group(v, gs, hr)[1].sum() for k, v in D.items()}, d={})
         for k in D:
             if k != "ours":
-                x, m, ci = diff(D["no simpler question" if k == "close-ups" else "ours"], D[k], gs, hr)
+                x, m, ci = diff(D[{"close-ups": "no simpler question", "no simpler question": "version 1"}.get(k, "ours")], D[k], gs, hr)
                 T[n]["d"][k] = ci
-                if n != "mmerw":                          # pooled numbers use the stricter version
+                if n != "mmerw" and (k in ("close-ups", "no simpler question") or "several" in D):      # stricter version; the full method only where it was run
                     P[k].append((n, x, m))
     rng, pool = np.random.default_rng(0), {}
     for k, v in P.items():
