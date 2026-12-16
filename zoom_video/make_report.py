@@ -405,16 +405,24 @@ for label, u, v in STILLTESTS:
 
 # ---------------- other benchmarks (results/<model>_<bench>_loc.jsonl) and the confidence gate ----------------
 BNAMES = {"hrbench4k": "HR-Bench 4K", "hrbench8k": "HR-Bench 8K", "mmerw": "MME-RealWorld-Lite", "treebench": "TreeBench", "countbench": "CountBenchQA",
-          "vstar": "V*Bench"}
+          "vstar": "V*Bench", "treebenchhf": "TreeBench (official form)"}
+BASEL = {"zoomrefine": "Zoom-Refine (re-impl., stage 1 at 1 MP as in the paper)", "zoomrefine4": "Zoom-Refine (re-impl., stage 1 native)",
+         "zoomeye": "ZoomEye (re-impl., τ 0.6 as in the paper)", "zoomeye_d1": "ZoomEye (re-impl., at least one zoom, τ 0.8)"}
 BCOLS = [("Greedy, full image 1 MP", "none", "img"), ("Greedy, full image native ≤4 MP", "none", "img4"),
          ("Greedy, full image ≤16 MP (model default)", "none", "imgfull"),
          ("One-shot box: full image + crop", "one4m", "img+crop"), ("One-shot box: full image + zoom video", "one4m", "img+vid"),
          ("Tile search: full image + crop", "tiles", "img+crop"), ("Tile search: full image + zoom video", "tiles", "img+vid"),
-         ("Tile search: full image 4 MP + crop", "tiles", "img4+crop"), ("Tile search: full image 4 MP + zoom video", "tiles", "img4+vid")]
+         ("Tile search: full image 4 MP + crop", "tiles", "img4+crop"), ("Tile search: full image 4 MP + zoom video", "tiles", "img4+vid"),
+         ("One-shot box: full image 4 MP + crop", "one4m", "img4+crop"), ("One-shot box: full image 4 MP + zoom video", "one4m", "img4+vid"),
+         ("One-shot box at 16 MP: full image + crop", "one16m", "img+crop"), ("One-shot box at 16 MP: full image + zoom video", "one16m", "img+vid"),
+         ("One-shot box at 16 MP: full image 4 MP + crop", "one16m", "img4+crop"), ("One-shot box at 16 MP: full image 4 MP + zoom video", "one16m", "img4+vid")]
+ZSEL = [("Zoom-select: most confident of native, crop, video", [("none", "img4"), ("one4m", "img+crop"), ("one4m", "img+vid")]),
+        ("Zoom-select with 16 MP boxes", [("none", "img4"), ("one16m", "img+crop"), ("one16m", "img+vid")]),
+        ("Zoom-select with 4 and 16 MP boxes", [("none", "img4"), ("one4m", "img+crop"), ("one4m", "img+vid"), ("one16m", "img+crop"), ("one16m", "img+vid")])]
 benches = dict(rows=[], gates=[], loc=[])
 for m in models:                                  # localization on benchmarks with annotated target boxes (TreeBench)
-    for bname in ("treebench",):
-        dd = f"{HERE}/boxes/{m}/{bname}"
+    for bname in ("treebenchhf",):
+        dd = f"{HERE}/tbhf/boxes/{m}"
         for f in sorted(os.listdir(dd)) if os.path.isdir(dd) else []:
             d = json.load(open(f"{dd}/{f}"))
             if d["metrics"]["all"]["view_hit"] == d["metrics"]["all"]["view_hit"]:     # not NaN
@@ -436,23 +444,25 @@ def gate(base, alt, qs, taus=(0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95, 0.98, 0.99, 1
                 curve=[dict(tau=t, acc=run(t, qs)[0], skip=run(t, qs)[1]) for t in taus])
 
 
-for bname in ["vstar", "hrbench4k", "hrbench8k", "mmerw", "treebench", "countbench"]:
+for bname in ["vstar", "hrbench4k", "hrbench8k", "mmerw", "treebenchhf"]:     # TreeBench: official form only (prep_treebench.py)
     for m in models:
-        f = f"{HERE}/results/{m}_{bname}_loc.jsonl" if bname != "vstar" else f"{HERE}/results/{m}_conf.jsonl"
+        f = (f"{HERE}/results/{m}_conf.jsonl" if bname == "vstar" else f"{HERE}/results/{m}_treebenchhf.jsonl" if bname == "treebenchhf"
+             else f"{HERE}/results/{m}_{bname}_loc.jsonl")
         if bname == "vstar" and not os.path.exists(f):
             f = f"{HERE}/results/{m}_loc.jsonl"
         if not os.path.exists(f):
             continue
         Rb = {}
-        for ff in (f, f.replace("_loc.jsonl", "_loc2.jsonl")):     # _loc2: extra arms run later on the same boxes
+        for ff in (f, f.replace("_loc.jsonl", "_loc2.jsonl"), f.replace("_loc.jsonl", "_loc16.jsonl")):   # extra arms / 16 MP boxes
             if os.path.exists(ff):
                 for line in open(ff):
                     r = json.loads(line)
                     Rb.setdefault((r["src"], r["arm"]), {})[r["qid"]] = r
-        if bname == "vstar":                      # V*: greedy arms come from the main run
+        if bname == "vstar":                      # V*: greedy arms missing from this run come from the main run (never overwrite)
+            have = set(Rb)
             for line in open(f"{HERE}/results/{m}.jsonl"):
                 r = json.loads(line)
-                if r["src"] == "none":
+                if r["src"] == "none" and (r["src"], r["arm"]) not in have:
                     Rb.setdefault((r["src"], r["arm"]), {})[r["qid"]] = r
         qs = sorted(Rb.get(("none", "img"), {}), key=lambda q: int(q))
         if not qs:
@@ -463,19 +473,31 @@ for bname in ["vstar", "hrbench4k", "hrbench8k", "mmerw", "treebench", "countben
             if d and len(d) == len(qs):
                 row["acc"][label] = 100 * np.mean([d[q]["correct"] for q in qs])
                 row["tok"][label] = float(np.mean([d[q]["ptok"] for q in qs]))
-        # zoom-select: the most confident of native / one-shot crop / one-shot zoom video; gated: native kept when conf >= tau (dev)
-        ks = [("none", "img4"), ("one4m", "img+crop"), ("one4m", "img+vid")]
-        if all(Rb.get(k) and len(Rb[k]) == len(qs) and all(Rb[k][q].get("conf") is not None for q in qs) for k in ks):
-            pick = lambda q: Rb[max(ks, key=lambda k: Rb[k][q]["conf"])][q]
-            row["acc"]["Zoom-select: most confident of native, crop, video"] = 100 * np.mean([pick(q)["correct"] for q in qs])
-            dev = [q for q in qs if int(q) % 2 == 0]
-            def gacc(t, sub):
+        # zoom-select: the most confident answer among native and the zoom arms; gated: native kept when conf >= tau (chosen on dev)
+        dev = [q for q in qs if int(q) % 2 == 0]
+        held = [q for q in qs if int(q) % 2 == 1]
+        for zlab, ks in ZSEL:
+            if not all(Rb.get(k) and len(Rb[k]) == len(qs) and all(Rb[k][q].get("conf") is not None for q in qs) for k in ks):
+                continue
+            pick = lambda q, ks=ks: Rb[max(ks, key=lambda k: Rb[k][q]["conf"])][q]
+            row["acc"][zlab] = 100 * np.mean([pick(q)["correct"] for q in qs])
+            def gacc(t, sub, ks=ks, pick=pick):
                 return 100 * np.mean([(Rb[ks[0]][q] if Rb[ks[0]][q]["conf"] >= t else pick(q))["correct"] for q in sub])
-            taus = [0.9, 0.95, 0.98, 0.99, 0.995, 1.01]
+            taus = [0.7, 0.9, 0.95, 0.98, 0.99, 0.995, 1.01]
             tb = max(taus, key=lambda t: (gacc(t, dev), -t))
-            row["acc"]["Zoom-select + gate (τ from dev)"] = gacc(tb, qs)
-            row["gate"] = dict(tau=tb, searched=100 * np.mean([Rb[ks[0]][q]["conf"] < tb for q in qs]),
-                               held=gacc(tb, [q for q in qs if int(q) % 2 == 1]))
+            row["acc"][zlab + " + gate (τ from dev)"] = gacc(tb, qs)
+            row.setdefault("gate", {})[zlab + " + gate (τ from dev)"] = dict(tau=tb, searched=100 * np.mean([Rb[ks[0]][q]["conf"] < tb for q in qs]),
+                                                                           held=gacc(tb, held))
+        bf = f"{HERE}/results/{m}_baselines.jsonl" if bname == "vstar" else f"{HERE}/results/{m}_{bname}_baselines.jsonl"
+        for ff in (bf, bf.replace("_baselines", "_baselines2")):
+            if os.path.exists(ff):
+                Bl = {}
+                for line in open(ff):
+                    r = json.loads(line)
+                    Bl.setdefault(r["method"], {})[r["qid"]] = r
+                for meth, d in Bl.items():
+                    if len(d) == len(qs):
+                        row["acc"][BASEL.get(meth, meth)] = 100 * np.mean([d[q]["correct"] for q in qs])
         benches["rows"].append(row)
         base, alt = Rb.get(("none", "img4")), Rb.get(("tiles", "img+vid"))
         if base and alt and len(alt) == len(qs) and all(base[q].get("conf") is not None for q in qs):
@@ -647,6 +669,11 @@ data = dict(models=models, main=a.main, arms=ARMS, names=NAMES, acc=acc, tests=t
                      if os.path.exists(f"{HERE}/attn/{m}_px1048576_k16.json")}, ex=ex, allq=allq,
             frame_px=a.frame_px, max_frames=a.max_frames)
 json.dump(data, open(f"{OUT}/data.json", "w"))
-tpl = open(f"{HERE}/report_template.html").read()
+import report_controls  # noqa: E402
+import report_examples  # noqa: E402
+import report_new  # noqa: E402
+ctl, data["hero"] = report_controls.build()
+tpl = open(f"{HERE}/report_template.html").read().replace("<!--CONTROLS-->", ctl).replace("<!--NEWEX-->", report_examples.build()).replace("<!--NEWEXB-->", report_new.new("examples")).replace(
+    "<!--NEWNOTE-->", f'<span class="new" style="margin-left:0">New</span> marks results added since {report_new.SINCE[8:10]} December, {report_new.SINCE[11:]}.')
 open(f"{OUT}/index.html", "w").write(tpl.replace("/*DATA*/null", json.dumps(data).replace("</", "<\\/")))
 print("wrote", OUT, "examples", len(ex), "size MB", sum(os.path.getsize(f"{OUT}/media/{f}") for f in os.listdir(f"{OUT}/media")) / 1e6)

@@ -6,6 +6,24 @@ Plan for the whole idea (tool catalog, director interface, experiment matrix, re
 
 Report with all numbers, paired tests and worked examples (input, box, camera path, crop, playable videos, every model's answer): open `report/index.html` in a browser (also published as a claude.ai artifact, visible inside the DTU organization: https://claude.ai/artifact/ATZTFguS3wJPc6zpegcHWt).
 
+## Current state (16 December 2026)
+
+**Read this first: the tables further down use the plain photo at 1 to 4 MP as baseline. Enlarging the photo to 16 MP lifts plain 8B on V\* to 92.7, so most V\* gains listed there do not hold against the fair baseline.** The report (`report/index.html`) has intervals, controls, speed and examples; new results carry a "New" badge.
+
+| Qwen3-VL 8B | ZoomBench | V\* | Time per question | Calls |
+|---|---|---|---|---|
+| Plain photo, 16 MP | 55.8 | 92.7 | 3.3 s | 1 |
+| Zoom-Refine (our re-implementation) | 63.9 | 86.9 | 0.9 s | 2 |
+| **Answer, point, zoom** (`jobs/ask.sh`) | **66.5** to 66.8 | 95.3 | 1.8 s | 2 |
+| Tile search + tour | 62.6 | **98.4** | 5.1 s | 69 |
+
+- **Answer, point, zoom**: one call gives a first answer and the regions to look at (chosen from the whole question), code renders a zoom tour, the model answers again. Its lead over Zoom-Refine on ZoomBench (+2.9) is not significant. A leaner version is `apz.py`.
+- **Count video** (`render.count_frames`): PixMo-Count 79.2 against 66.8 for the best plain setting; fails above about 20 objects.
+- **Is it the video?** On models with one shared encoder for images and video (Qwen3-VL, Qwen2.5-VL, InternVL3.5) the same views as images with timestamps do as well (`many_views.py`, `feat_check.py`). Through the codec video path of LLaVA-OneVision-2, sending only the changed patches beats the same part as an image on two-picture questions (`blink.py`, run still in progress). Models with a space-time or separate video encoder: `spacetime.py`, in progress.
+- **Fixed in advance**: `PREREG_zoombench.md` and `analyze_zoombench.py`. ZoomBench has since been used for development.
+- **Speed**: `latency.py` times the real scripts one question at a time on an idle H100.
+- **Running things**: `jobs/worker.sh <gpu> [slot]` works through `jobs/queue.txt`; every script resumes from its checkpoint after a kill.
+
 ## Results so far
 
 | | 2B | 4B | 8B |

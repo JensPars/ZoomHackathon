@@ -1,0 +1,6 @@
+# Qwen/Qwen3-VL-4B-Instruct  V*Bench n=1069  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+vid        inst    72.9    nan    nan    6892   15.0   +0.0  1.000   +nan    nan
+hold       inst    68.4    nan    nan    6884   15.0   +0.0  1.000   +nan    nan
+img+list   inst    70.3    nan    nan    1073    0.0   +0.0  1.000   +nan    nan
+wall time 2249s

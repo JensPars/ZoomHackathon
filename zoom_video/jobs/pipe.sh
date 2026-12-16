@@ -7,6 +7,7 @@ cd /work3/monka/Hackt
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 nvidia-smi --query-gpu=name,memory.total,memory.used --format=csv
 EXTRA=""; [ "$BENCH" = "hrbench8k" ] && EXTRA="--tile_max 60"     # 8K images would need about 195 native tiles per object
+echo "$STRATS" | grep -q "16m" && EXTRA="$EXTRA --max_model_len 20480"   # a 16 MP image is about 16k tokens
 python refine_loc.py --model Qwen/Qwen3-VL-$M-Instruct --bench $BENCH --strategies "$STRATS" --chunk_q 32 --gpu_util $U $EXTRA || exit 1
 BD=boxes/Qwen3-VL-$M-Instruct; [ "$BENCH" != "vstar" ] && BD=$BD/$BENCH
 BF=""; SL=""

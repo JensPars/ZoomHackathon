@@ -24,6 +24,7 @@ import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
 import bench  # noqa: E402
+import ckpt  # noqa: E402
 import render as R  # noqa: E402
 
 RAW = "/work3/monka/TTAugV2/data/vstar_raw"
@@ -46,10 +47,11 @@ ap.add_argument("--tile_max", type=int, default=0, help="cap on tiles per object
 ap.add_argument("--tag", default="", help="appended to the saved file names")
 ap.add_argument("--attn", default="", help="attention seeds from attn_loc.py, used by the attn strategy")
 ap.add_argument("--gpu_util", type=float, default=0.8)
+ap.add_argument("--coords", default="1000", choices=["1000", "abs"], help="box coordinates: 0-1000 (Qwen3-VL, InternVL) or pixels of the image sent (Qwen2.5-VL)")
 ap.add_argument("--max_model_len", type=int, default=16384)
 ap.add_argument("--req_chunk", type=int, default=512, help="requests built and sent per vLLM call (bounds CPU memory; from JensPars, treebench-mem-fix)")
 a = ap.parse_args()
-PX = {"512": 512 * 512, "1m": 1024 * 1024, "2m": 2 * 1024 * 1024, "4m": 4 * 1024 * 1024}
+PX = {"512": 512 * 512, "1m": 1024 * 1024, "2m": 2 * 1024 * 1024, "4m": 4 * 1024 * 1024, "16m": 16 * 1024 * 1024}
 mname = a.model.split("/")[-1]
 bdir = f"{a.out}/boxes/{mname}" + (f"/{a.bench}" if a.bench != "vstar" and not a.data else "")
 os.makedirs(bdir, exist_ok=True)
@@ -58,14 +60,14 @@ os.makedirs(bdir, exist_ok=True)
 ALL = bench.load_dir(a.data, a.n) if a.data else bench.load(a.bench, a.n)        # every question; searches run on chunks of them (items, imgs, OBJS = the current chunk)
 items, imgs = ALL, []
 
-from transformers import AutoProcessor  # noqa: E402
+import fam  # noqa: E402
 from vllm import LLM, SamplingParams  # noqa: E402
 from vllm.sampling_params import StructuredOutputsParams  # noqa: E402
 from PIL import ImageDraw, ImageFont  # noqa: E402
 
-proc = AutoProcessor.from_pretrained(a.model)
-llm = LLM(model=a.model, max_model_len=a.max_model_len, limit_mm_per_prompt={"image": 1, "video": 0},
-          gpu_memory_utilization=a.gpu_util, seed=0)
+proc, LLM_KW, _, _ = fam.load(a.model)
+llm = LLM(model=a.model, max_model_len=a.max_model_len, limit_mm_per_prompt={"image": 1, "video": 1},
+          gpu_memory_utilization=a.gpu_util, seed=0, **LLM_KW)
 SP_LOC = SamplingParams(temperature=0.0, max_tokens=200)
 SP_YN = SamplingParams(temperature=0.0, max_tokens=1, logprobs=20)
 SP_OBJ = SamplingParams(temperature=0.0, max_tokens=60)
@@ -113,9 +115,10 @@ def localize(jobs, px):
     out = []
     for (i, v, o), r in zip(jobs, gen_chunked(jobs, make, SP_LOC, "loc")):
         vw, vh = v[2] - v[0], v[3] - v[1]
+        sx, sy = (1000, 1000) if a.coords == "1000" else render_view(imgs[i], v, px).size
         bs = []
         for x1, y1, x2, y2 in quads(r.outputs[0].text):
-            b = [v[0] + min(x1, x2) / 1000 * vw, v[1] + min(y1, y2) / 1000 * vh, v[0] + max(x1, x2) / 1000 * vw, v[1] + max(y1, y2) / 1000 * vh]
+            b = [v[0] + min(x1, x2) / sx * vw, v[1] + min(y1, y2) / sy * vh, v[0] + max(x1, x2) / sx * vw, v[1] + max(y1, y2) / sy * vh]
             b = [max(v[0], b[0]), max(v[1], b[1]), min(v[2], b[2]), min(v[3], b[3])]
             if b[2] - b[0] >= 2 and b[3] - b[1] >= 2:
                 bs.append(b)
@@ -206,6 +209,72 @@ def search(kind, P, lam=0.5, K=0, B=1, T=0):
             if bs:
                 nodes.append(dict(i=i, j=j, view=t, box=bs[0], trace=[dict(view=full_view(i), box=None, px=P), dict(view=t, box=bs[0], px=a.view_px)]))
     return finish(nodes, lam, K)
+
+
+def ask(P, n=1):
+    """One call: a first answer plus the regions needed to answer, chosen from the whole question (not from object names).
+    n > 1: n sampled proposals from the same call (the photo is read once); proposal k is kept under alts[k]."""
+    reqs = [dict(prompt=chat(it["text"].rsplit("\n", 1)[0] + '\nAnswer the question, and give the bounding box of every image region you need to look at to be sure '
+                             '(one per object, at most 3), in JSON: {"answer": "<option letter or number>", "regions": [{"bbox_2d": [x1, y1, x2, y2], "label": "..."}]}'),
+                 multi_modal_data={"image": [render_view(imgs[i], full_view(i), P)]}) for i, it in enumerate(items)]
+    out = {}
+    sp = SamplingParams(temperature=0.0, max_tokens=220) if n == 1 else SamplingParams(n=n, temperature=0.8, top_p=0.95, max_tokens=220, seed=0)
+    for i, it, k, t in [(i, it, k, o.text) for i, (it, r) in enumerate(zip(items, gen(reqs, sp, "ask"))) for k, o in enumerate(r.outputs)]:
+        W, H = imgs[i].size
+        sx, sy = (1000, 1000) if a.coords == "1000" else render_view(imgs[i], full_view(i), P).size
+        bs = []
+        for x1, y1, x2, y2 in quads(t):
+            b = [max(0, min(x1, x2) / sx * W), max(0, min(y1, y2) / sy * H), min(W, max(x1, x2) / sx * W), min(H, max(y1, y2) / sy * H)]
+            if b[2] - b[0] >= 2 and b[3] - b[1] >= 2 and b not in bs:
+                bs.append(b)
+        m = re.search(r'"answer"\s*:\s*"?\(?([A-Za-z0-9]+)', t)
+        e = dict(objs=OBJS[i], boxes=bs[:3] or [[W * 0.25, H * 0.25, W * 0.75, H * 0.75]], found=bool(bs), first=m.group(1) if m else "", trace=[])
+        out.setdefault(it["qid"], dict(e, alts=[]))["alts"].append(e)
+    return out
+
+
+def seek(P, K, T, B=1):
+    """Search by time: one scan video per question (every native-resolution tile held for two frames); for each object the model answers at which
+    second it is visible, from the T most likely times; those tiles and the B best whole-photo boxes become stack entries, as in the tile search."""
+    nodes, jobs = [], []
+    seeds = localize([(i, full_view(i), o) for i, os_ in enumerate(OBJS) for o in os_], P)
+    k = 0
+    for i, os_ in enumerate(OBJS):
+        W, H = imgs[i].size
+        fw, fh = R.frame_size(W, H, a.tile_px)
+        vw_ = fw / a.tile_mag
+        sv = R.snake_views(W, H, fw / fh, vw_)
+        while len(sv) > (a.tile_max or 40):
+            vw_ *= 1.05
+            sv = R.snake_views(W, H, fw / fh, vw_)
+        fr = np.stack([np.asarray(R.cam_crop(imgs[i], c, (fw, fh))) for c in sv for _ in range(2)])
+        n = len(fr)
+        vm = {"fps": 2.0, "duration": n / 2.0, "total_num_frames": n, "frames_indices": list(range(n)), "video_backend": "opencv", "do_sample_frames": False}
+        times = [f"{(4 * t + 1) / 4:.1f}" for t in range(len(sv))]             # the timestamp text the model sees before each tile
+        tiles = [[cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2] for cx, cy, w, h in sv]
+        for j, o in enumerate(os_):
+            for b in seeds[k][:B]:
+                nodes.append(dict(i=i, j=j, view=full_view(i), box=b, trace=[dict(view=full_view(i), box=b, px=P)]))
+            k += 1
+            pr = proc.apply_chat_template([{"role": "user", "content": [{"type": "video"}, {"type": "text", "text":
+                 f"The video scans one photo part by part. At which second is the {o} visible most clearly? Answer with the time in seconds only."}]}],
+                 tokenize=False, add_generation_prompt=True)
+            jobs.append(dict(i=i, j=j, tiles=tiles, left=list(times), times=times, req=dict(prompt=pr, multi_modal_data={"video": [(fr, vm)]})))
+    for _ in range(T):                                    # next-best time = the same question with the earlier answers removed (prompt is cached)
+        sps = [SamplingParams(temperature=0.0, max_tokens=8, structured_outputs=StructuredOutputsParams(choice=q["left"])) for q in jobs]
+        CALLS["seek"] = CALLS.get("seek", 0) + len(jobs)
+        outs = llm.generate([q["req"] for q in jobs], sps, use_tqdm=False)
+        TOK["seek"] = TOK.get("seek", 0) + (sum(len(o.prompt_token_ids) for o in outs) if _ == 0 else 0)
+        top = []
+        for q, o in zip(jobs, outs):
+            t = o.outputs[0].text.strip()
+            if t in q["left"]:
+                q["left"].remove(t)
+                top.append((q["i"], q["j"], q["tiles"][q["times"].index(t)]))
+        for (i, j, t), bs in zip(top, localize([(i, t, OBJS[i][j]) for i, j, t in top], a.view_px)):
+            if bs:
+                nodes.append(dict(i=i, j=j, view=t, box=bs[0], trace=[dict(view=full_view(i), box=None, px=P), dict(view=t, box=bs[0], px=a.view_px)]))
+    return finish(nodes, 0.5, K)
 
 
 def finish(nodes, lam, K):
@@ -446,6 +515,10 @@ print("objects, first 5:", OBJS[:5], flush=True)
 def run(kind, parts, P):
     if kind == "attn":   # attn@<T top peaks>:<B full-image seeds at 4 MP>:<refine rounds>   (needs --attn)
         return attn_search(T=int(parts[0]), B=int(parts[1]), K=int(parts[2]))
+    if kind == "ask":    # ask@<px>[:<proposals>]: first answer + regions in one call
+        return ask(P, int(parts[1]) if len(parts) > 1 else 1)
+    if kind == "seek":   # seek@<px of the whole-photo boxes>:<refine rounds>:<times asked>[:<whole-photo boxes>]
+        return seek(P, K=int(parts[1]), T=int(parts[2]), B=int(parts[3]) if len(parts) > 3 else 1)
     if kind in ("bin", "binvp", "som"):   # <kind>@<px>:<overlap>:<refine rounds>[:<beam>]   (refinement uses lam 0.5)
         return hier(kind, P, o=float(parts[1]), K=int(parts[2]), beam=int(parts[3]) if len(parts) > 3 else 1)
     kw = dict(lam=float(parts[1]) if len(parts) > 1 else 0.5, K=int(parts[2]) if len(parts) > 2 else 0)
@@ -463,17 +536,25 @@ for spec in a.strategies.split(","):
     parts = rest.split(":")
     P = PX.get(parts[0], 0)
     t1 = time.time()
-    res = {}
+    name = spec.replace("@", "_").replace(":", "_") + a.tag
+    CK = ckpt.Ckpt(f"{bdir}/{name}", dict(spec=spec, **{k: v for k, v in vars(a).items() if k not in ("gpu_util", "strategies", "req_chunk", "max_model_len") and (k, v) != ("coords", "1000")}))
+    res = {k: v for r in CK.rows for k, v in r.items()}
+    CALLS.update(CK.extra.get("calls", {}))
+    TOK.update(CK.extra.get("tok", {}))
     for c0 in range(0, len(ALL), a.chunk_q):           # only this chunk's images are open
+        if c0 in CK.done:
+            continue
         items, OBJS = ALL[c0:c0 + a.chunk_q], OBJ_ALL[c0:c0 + a.chunk_q]
         imgs = [Image.open(it["path"]).convert("RGB") for it in items]
-        res.update(run(kind, parts, P))
+        part = run(kind, parts, P)
+        res.update(part)
+        CK.add([part], [c0], dict(calls=dict(CALLS), tok=dict(TOK)))
         if len(ALL) > a.chunk_q:
             print(f"  [{time.time() - t1:.0f}s] {spec}: {min(len(ALL), c0 + a.chunk_q)}/{len(ALL)} questions", flush=True)
     items, OBJS, imgs = ALL, OBJ_ALL, []
     m = dict(all=metrics(res), dev=metrics(res, 0), held=metrics(res, 1))
-    name = spec.replace("@", "_").replace(":", "_") + a.tag
     json.dump(dict(spec=spec, metrics=m, calls=dict(CALLS), tokens=dict(TOK), sec=time.time() - t1, res=res), open(f"{bdir}/{name}.json", "w"))
+    CK.finish()
     print(f"{mname} {a.bench} {spec:22s} view_hit dev {m['dev']['view_hit']:5.1f} held {m['held']['view_hit']:5.1f} | all: box_hit "
           f"{m['all']['box_hit']:5.1f} view_hit {m['all']['view_hit']:5.1f} iou {m['all']['iou']:.3f}  "
           f"calls/q {sum(CALLS.values()) / len(ALL):5.1f}  prompt tok/q {sum(TOK.values()) / len(ALL):6.0f}  {time.time() - t1:5.0f}s", flush=True)

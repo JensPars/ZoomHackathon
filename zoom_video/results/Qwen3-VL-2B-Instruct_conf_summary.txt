@@ -1,0 +1,14 @@
+# Qwen/Qwen3-VL-2B-Instruct  V*Bench n=191  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+img        none    69.6   67.8   72.4    1064    0.0   +0.0  1.000   +nan    nan
+img4       none    76.4   74.8   78.9    3378    0.0   +6.8  0.019   +nan    nan
+imgfull    none    76.4   74.8   78.9    3452    0.0   +6.8  0.019   +nan    nan
+img+crop   one4m   79.1   90.4   61.8    1481    0.0   +9.4  0.038   +nan    nan
+img+vid    one4m   89.0   93.0   82.9    3130   15.2  +19.4  0.000   +9.9  0.001
+img4+crop  one4m   82.2   93.0   65.8    3794    0.0  +12.6  0.004   +3.1  0.070
+img4+vid   one4m   90.1   93.9   84.2    5444   15.2  +20.4  0.000  +11.0  0.001
+img+crop   tiles   81.7   95.7   60.5    1484    0.0  +12.0  0.010   +nan    nan
+img+vid    tiles   90.1   94.8   82.9    3151   15.4  +20.4  0.000   +8.4  0.007
+img4+crop  tiles   82.7   96.5   61.8    3797    0.0  +13.1  0.004   +1.0  0.688
+img4+vid   tiles   91.6   96.5   84.2    5465   15.4  +22.0  0.000   +9.9  0.002
+wall time 235s

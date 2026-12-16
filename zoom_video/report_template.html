@@ -74,21 +74,38 @@ nav a{text-decoration:none;color:var(--mute)}
 footer{padding:24px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+nav.scroll a{flex:none}
+.new{display:inline-block;background:var(--yel);color:#0b1433;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:700;letter-spacing:.02em;vertical-align:middle;margin-left:4px;white-space:nowrap}
+#controls h3{margin-top:38px}#controls h3:first-of-type{margin-top:14px}
+@media(min-width:601px){#controls th:not(:first-child){text-align:right}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <header class="band"><div class="wrap hero">
 <div>
-<h1 id="finding">Searching for the box closes the gap to the oracle</h1>
-<p class="lead" id="lead">V*Bench, 191 questions, Qwen3-VL 2B / 4B / 8B. The model's own one-shot box at 1 MP left a gap of 6 to 14 points to the annotated box. A tile search closes it: the model checks every native-resolution tile for the object (yes/no), localizes it in the best tiles, refines by zooming in step by step, and keeps the candidate it is most sure of. With that box, full image + zoom video scores 90.1 / 94.8 / 98.4 against 90.6 / 95.3 / 97.4 with the oracle box, and full image + crop 81.7 / 93.2 / 91.1 against 82.2 / 93.2 / 92.1; no difference is significant. The target lands in the zoom view 96.7 / 99.6 / 99.2% of the time. The price is about 54 calls per question, mostly one-token yes/no checks: 25k prompt tokens, about 7.5× one native-resolution image. Localizing at native resolution instead of 1 MP is the cheap half of the fix, the zoom-in refinement adds a little, the tile check closes the rest.</p>
-<div class="keyrow"><span><i class="c0"></i>Greedy, full image 1 MP</span><span><i class="c3"></i>One-shot box</span><span><i class="c2"></i>Searched box</span><span><i class="c4"></i>Oracle box</span><span>(boxes: full image + zoom video)</span></div>
+<h1 id="finding">Rendered zoom videos: point at what matters, zoom there, number what counts</h1>
+<p class="lead" id="lead">We turn a photo into a short video with code (zoom, tour, numbered count) and give it to a frozen vision-language model. Against the plain photo at its strongest size, two gains hold at 8B: letting the model point at what it needs and zooming there (ZoomBench 66.8 against 55.8, and 63.9 for Zoom-Refine), and the count video (PixMo-Count 79.2 against 66.8). On models that use one shared encoder for images and video, the video format itself adds nothing: the same views as images with timestamps do as well. Models with a real video encoder are being tested now.</p>
+<p class="lead"><b>Corrected on 16 December 2026.</b> Earlier versions compared against the plain photo at 1 to 4 MP. Enlarging the photo to 16 MP alone lifts plain 8B on V*Bench to 92.7, so most V* gains reported before do not hold against it.</p>
+<div class="keyrow"><span><i class="c0"></i>Plain photo, 1 MP</span><span><i class="c3"></i>Zoom-Refine (our re-implementation)</span><span><i class="c4"></i>Plain photo, strongest size tested</span><span><i class="c2"></i>Ours</span></div>
 </div>
 <div class="chart" id="chart"></div>
 </div></header>
-<nav class="scroll" aria-label="Sections"><a href="#setup">Setup</a><a href="#results">All results</a><a href="#tests">Paired tests</a><a href="#frames">Frames and order</a><a href="#still">Still video</a><a href="#pred">Model's own box</a><a href="#scan">Snake scan</a><a href="#gap">Closing the gap</a><a href="#bench">More benchmarks</a><a href="#traj">Trajectory</a><a href="#tools">Plan tools</a><a href="#lit">Literature</a><a href="#examples">Examples</a><a href="#allq">Every question</a></nav>
+<nav class="scroll" aria-label="Sections"><a href="#controls">What holds up</a><a href="#newex">New examples</a><a href="#setup">Setup</a><a href="#results">All results</a><a href="#tests">Paired tests</a><a href="#frames">Frames and order</a><a href="#still">Still video</a><a href="#pred">Model's own box</a><a href="#scan">Snake scan</a><a href="#gap">Closing the gap</a><a href="#bench">More benchmarks</a><a href="#traj">Trajectory</a><a href="#tools">Plan tools</a><a href="#lit">Literature</a><a href="#examples">Examples</a><a href="#allq">Every question</a></nav>
 
-<section class="band alt" id="setup"><div class="wrap">
+<section class="band" id="controls"><div class="wrap">
+<h2>What holds up after stronger controls</h2>
+<p class="cap"><!--NEWNOTE--></p>
+<!--CONTROLS-->
+</div></section>
+
+<section class="band alt" id="newex"><div class="wrap">
+<h2>See it: examples for each idea<!--NEWEXB--></h2>
+<p>Qwen3-VL 8B unless noted. These were picked by hand to be easy to read, with failures included, so they illustrate the ideas and do not measure them; each card says how often its case happens. Pictures and videos are re-rendered with the same code and the model's saved regions.</p>
+<!--NEWEX-->
+</div></section>
+
+<section class="band" id="setup"><div class="wrap">
 <h2>Same target, three ways to show it</h2>
 <p>V*Bench, all 191 questions (115 attribute, 76 relative position), images 2.5 to 8.3 MP with targets about 3% of the image side. Qwen3-VL Instruct 2B, 4B and 8B in vLLM, greedy decoding, one pass, the answer constrained to the option letters. A first run without the constraint let multi-image prompts start an explanation that the 8-token limit cut off (2B scored 2.6% on relative position with image + crop), so it cost the image arms points that had nothing to do with seeing. The zoom region is the oracle box from the V* annotation, which is also the region that the zoom methods (SEAL, ZoomEye, DeepScan) search for, so the two zoom arms are upper bounds for a one-shot crop and for a one-shot video.</p>
 <div class="steps">
@@ -101,6 +118,7 @@ footer{padding:24px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1p
 
 <section class="band" id="results"><div class="wrap">
 <h2>All arms, all models</h2>
+<p class="cap"><b>Baseline note:</b> the plain rows here use the photo at 1 to 4 MP. The enlarged photo is a stronger baseline; see <a href="#controls">What holds up</a>.</p>
 <p>Controls: the crop or the video without the full image; the video's frames given as separate images at the same token count (pathway control); greedy at native resolution, which spends about as many tokens as the video arm on pixels instead.</p>
 <div class="scroll"><table class="stack" id="tab"></table></div>
 </div></section>
@@ -150,6 +168,7 @@ footer{padding:24px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1p
 
 <section class="band" id="gap"><div class="wrap">
 <h2>Closing the gap: search for the box</h2>
+<p class="cap"><b>Baseline note:</b> the plain rows here use the photo at 1 to 4 MP. The enlarged photo is a stronger baseline; see <a href="#controls">What holds up</a>.</p>
 <p>The model's one-shot box at 1 MP misses too often, so the box is searched for. Every method starts the same way: the model lists the objects named in the question (one text-only call; the annotation's object names are never used), then asks "Locate the &lt;object&gt;" and reads the JSON box. <b>Refine</b> (the iterative loop): the next view is λ × (box × 3, at least 160 px) + (1 − λ) × the current view, rendered at up to 1 MP and at most 3× upsampled; the model locates the object again inside it and the box nearest the previous one is kept. <b>Stack</b>: every first-round box is a stack entry, each is refined, and the leaf with the highest P(yes) for "Is there a &lt;object&gt; in this image?" wins. <b>Tile search</b>: the yes/no check runs on every native-resolution snake view (16 to 30 per image); the best tiles and the two first full-image boxes become stack entries, are refined, and the yes/no check picks the winner. Methods are compared on dev (even question ids) and reported on held-out (odd ids) too.</p>
 <p id="moresearch"><b>More search methods.</b> <b>Binary search</b>: split the current view into halves (25% overlap), alternating left/right and top/bottom, keep the half with the higher P(yes) until the view is one native-resolution tile, then localize and refine (beam 2 keeps the two best halves). <b>Drawn line</b>: one call per level; a yellow line splits the view and the model answers left/right or top/bottom. <b>Coloured-box grid</b> (set-of-mark style): a 3×3 grid of coloured, labelled boxes; the model names the colour that holds the object, the view zooms into it, repeat. <b>Attention peaks</b> (WILMA / ViCrop style, Hugging Face pass with eager attention): attention of the last prompt token to the image tokens for "Locate the &lt;object&gt;" against three generic prompts ("a nondescript area", "the space between objects", "everything except the subject"); the 16 heads with the highest attention mass × difference from the generic map are averaged as log ratios; the top peaks seed native-resolution views, which are localized, refined and checked with yes/no. Their calls and tokens below exclude the attention passes (one per object plus three per image, at 1 MP).</p>
 <h3>How often the zoom view contains the target</h3>
@@ -163,7 +182,7 @@ footer{padding:24px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1p
 
 <section class="band alt" id="bench"><div class="wrap">
 <h2 id="btitle">Beyond V*: HR-Bench and more</h2>
-<p>Same pipeline on other high-resolution benchmarks (no annotated boxes, so the boxes are the model's own): the model lists the objects, localizes them (one shot at native resolution, or the tile search), and answers from the full image plus the crop or the zoom video. Greedy rows are the plain model at 1 MP and at native resolution (≤4 MP).</p>
+<p>Same pipeline on other high-resolution benchmarks (no annotated boxes, so the boxes are the model's own): the model lists the objects, localizes them (one shot at native resolution, or the tile search), and answers from the full image plus the crop or the zoom video. Greedy rows are the plain model at 1 MP, at native resolution (≤4 MP) and at up to 16 MP (the model's default budget). The Zoom-Refine and ZoomEye columns are our re-implementations on the same model, benchmarks, answer constraint and scoring (the paper settings, plus a variant fairer to each: Zoom-Refine's first stage on the native image, ZoomEye forced to zoom at least once with a 0.8 stop); DeepScan (BLIP-ITM + LangSAM) and SEAL (a trained search model) need external models and are compared through their published numbers in the literature section. TreeBench uses the official Hugging Face file through JensPars's converter (prep_treebench.py): the 68 OCR questions have their options only in the image, and the mis-split row is re-read.</p>
 <div class="scroll"><table class="stack" id="btab"></table></div>
 <div id="bloc"></div>
 <h3 style="margin-top:26px">Confidence gate</h3>
@@ -224,10 +243,8 @@ const short = m => m.replace('Qwen3-VL-','').replace('-Instruct','');
 const A = D.acc;
 const srow = l => (D.scan.rows.find(r => r.label === l) || {acc: {}}).acc;
 const grow = l => ((D.gap && D.gap.acc.find(r => r.label === l)) || {acc: {}}).acc;
-const BARS = [['Greedy', 'c0', m => A[m].img], ['One-shot box', 'c3', m => (D.accp[m] || {})['img+vid']],
-  ['Searched box', 'c2', m => (grow('Tile search, top 2 tiles, 2 rounds, yes/no pick')[m] || {})['img+vid']], ['Oracle box', 'c4', m => A[m]['img+vid']]];
-document.getElementById('chart').innerHTML = D.models.map(m => `<div><h3>Qwen3-VL ${esc(short(m))}</h3>${
-  BARS.map(([n, c, f]) => { const v = f(m); return v ? `<div class="bar"><span>${n}</span><div class="t"><div class="f ${c}" style="width:${v.all}%"></div></div><b>${v.all.toFixed(1)}</b></div>` : ''; }).join('')}</div>`).join('');
+document.getElementById('chart').innerHTML = D.hero.map(h => `<div><h3>${esc(h.title)}</h3>${
+  h.rows.map(([n, c, v]) => `<div class="bar"><span>${esc(n)}</span><div class="t"><div class="f ${c}" style="width:${v}%"></div></div><b>${v.toFixed(1)}</b></div>`).join('')}</div>`).join('');
 
 const accTable = (A, id) => { document.getElementById(id).innerHTML = `<thead><tr><th>Arm</th>${D.models.map(m => `<th>${esc(short(m))} all</th><th>attr</th><th>pos</th>`).join('')}<th>Prompt tokens (${esc(short(D.main))})</th></tr></thead><tbody>${
   D.arms.map(k => `<tr><td>${esc(D.names[k])}</td>${D.models.map(m => (A[m]||{})[k] ? `<td class="n"><b>${A[m][k].all.toFixed(1)}</b></td><td class="n">${A[m][k].attr.toFixed(1)}</td><td class="n">${A[m][k].pos.toFixed(1)}</td>` : '<td></td><td></td><td></td>').join('')}<td class="n">${(A[D.main]||{})[k] ? Math.round(A[D.main][k].tok) : ''}</td></tr>`).join('')}</tbody>`; };
@@ -319,12 +336,18 @@ ${e.rows.map(r => `<div class="srow"><div><h4>${esc(r.name)}</h4><div class="scr
 </article>`).join('');
 } else document.getElementById('shuflead').hidden = true;
 if (D.benches && D.benches.rows.length) {
-  const COLS = ['Greedy, full image 1 MP', 'Greedy, full image native ≤4 MP', 'Greedy, full image ≤16 MP (model default)', 'One-shot box: full image + crop', 'One-shot box: full image + zoom video', 'Tile search: full image + crop', 'Tile search: full image + zoom video', 'Tile search: full image 4 MP + crop', 'Tile search: full image 4 MP + zoom video', 'Zoom-select: most confident of native, crop, video', 'Zoom-select + gate (τ from dev)'];
-  document.getElementById('btab').innerHTML = `<thead><tr><th>Benchmark</th><th>Model</th><th>n</th>${COLS.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${
-    D.benches.rows.map(r => { const best = Math.max(...COLS.map(c => r.acc[c] ?? -1)); return `<tr><td>${esc(r.name)}</td><td>${esc(short(r.model))}</td><td class="n">${r.n}</td>${COLS.map(c => r.acc[c] != null ? `<td class="n">${r.acc[c] === best ? '<b class="ok">' : '<b>'}${r.acc[c].toFixed(1)}</b>${c.startsWith('Zoom-select +') && r.gate ? `<br><small>searched ${r.gate.searched.toFixed(0)}%, held-out ${r.gate.held.toFixed(1)}</small>` : ''}</td>` : '<td></td>').join('')}</tr>`; }).join('')}</tbody>`;
+  const BN = [...new Set(D.benches.rows.map(r => r.name))];
+  document.getElementById('btab').outerHTML = '<div id="btabs"></div>';
+  document.getElementById('btabs').innerHTML = D.models.filter(m => D.benches.rows.some(r => r.model === m)).reverse().map(m => {
+    const rows = D.benches.rows.filter(r => r.model === m), bns = BN.filter(b => rows.some(r => r.name === b));
+    const methods = [...new Set(rows.flatMap(r => Object.keys(r.acc)))];
+    const best = Object.fromEntries(bns.map(b => [b, Math.max(...Object.values((rows.find(r => r.name === b) || {acc: {}}).acc))]));
+    return `<h3 style="margin-top:22px">${esc(short(m))}</h3><div class="scroll"><table class="stack"><thead><tr><th>Method</th>${bns.map(b => `<th>${esc(b)} (n=${rows.find(r => r.name === b).n})</th>`).join('')}</tr></thead><tbody>${
+      methods.map(me => `<tr><td>${esc(me)}</td>${bns.map(b => { const r = rows.find(x => x.name === b), v = r.acc[me], g = (r.gate || {})[me];
+        return v != null ? `<td class="n">${v === best[b] ? '<b class="ok">' : '<b>'}${v.toFixed(1)}</b>${g ? `<br><small>searched ${g.searched.toFixed(0)}%, held-out ${g.held.toFixed(1)}</small>` : ''}</td>` : '<td></td>'; }).join('')}</tr>`).join('')}</tbody></table></div>`; }).join('');
   document.getElementById('gtab2').innerHTML = `<thead><tr><th>Benchmark</th><th>Model</th><th>τ (from dev)</th><th>Gated accuracy, all</th><th>Held-out</th><th>Skipped (all)</th></tr></thead><tbody>${
     D.benches.gates.map(g => `<tr><td>${esc(g.name)}</td><td>${esc(short(g.model))}</td><td class="n">${g.tau > 1 ? 'never skip' : g.tau}</td><td class="n"><b>${g.all[0].toFixed(1)}</b></td><td class="n">${g.held[0].toFixed(1)}</td><td class="n">${g.all[1].toFixed(0)}%</td></tr>`).join('')}</tbody>`;
-  if (D.benches.loc.length) document.getElementById('bloc').innerHTML = `<h3 style="margin-top:26px">Localization where boxes exist (TreeBench)</h3><p class="cap">Share of annotated evidence boxes whose centre is inside the final zoom view. TreeBench's boxes are its evidence objects, which do not always match the objects the model chooses to look for, so this understates how often it finds what it looks for.</p><div class="scroll"><table class="stack"><thead><tr><th>Model</th><th>Method</th><th>In view (dev / held)</th><th>IoU</th><th>Prompt tokens / q</th></tr></thead><tbody>${
+  if (D.benches.loc.length) document.getElementById('bloc').innerHTML = `<h3 style="margin-top:26px">Localization where boxes exist (TreeBench, official form)</h3><p class="cap">Share of annotated evidence boxes whose centre is inside the final zoom view. TreeBench's boxes are its evidence objects, which do not always match the objects the model chooses to look for, so this understates how often it finds what it looks for.</p><div class="scroll"><table class="stack"><thead><tr><th>Model</th><th>Method</th><th>In view (dev / held)</th><th>IoU</th><th>Prompt tokens / q</th></tr></thead><tbody>${
     D.benches.loc.map(r => `<tr><td>${esc(short(r.model))}</td><td>${esc(r.label)}</td><td class="n"><b>${r.view.toFixed(1)}</b> (${r.dev.toFixed(1)} / ${r.held.toFixed(1)})</td><td class="n">${r.iou.toFixed(2)}</td><td class="n">${Math.round(r.tok)}</td></tr>`).join('')}</tbody></table></div>`;
 } else { document.getElementById('bench').hidden = true; }
 if (D.traj && D.traj.models.length) {

@@ -1,0 +1,8 @@
+# Qwen/Qwen3-VL-8B-Instruct  V*Bench n=191  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+img        none    71.2   71.3   71.1    1064    0.0   +0.0  1.000   +nan    nan
+img+vid    gt      97.4   98.3   96.1    3115   15.1  +26.2  0.000   +nan    nan
+vid        gt      96.9   99.1   93.4    2088   15.1  +25.7  0.000   +nan    nan
+img+loupe  gt      89.0   91.3   85.5    3234   16.0  +17.8  0.000   +nan    nan
+loupe      gt      90.6   91.3   89.5    2207   16.0  +19.4  0.000   +nan    nan
+wall time 153s

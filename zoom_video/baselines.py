@@ -25,6 +25,7 @@ import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
 import bench  # noqa: E402
+import ckpt  # noqa: E402
 import render as R  # noqa: E402
 
 HERE = "/work3/monka/Hackt"
@@ -33,6 +34,7 @@ ap.add_argument("--model", default="Qwen/Qwen3-VL-8B-Instruct")
 ap.add_argument("--bench", default="vstar")
 ap.add_argument("--methods", default="zoomrefine,zoomeye")
 ap.add_argument("--n", type=int, default=0)
+ap.add_argument("--out", default="/work3/monka/Hackt/results")
 ap.add_argument("--tau", type=float, default=0.6)
 ap.add_argument("--max_steps", type=int, default=12)
 ap.add_argument("--chunk", type=int, default=32)
@@ -88,9 +90,10 @@ def crop_up(img, box, px=1024 * 1024, margin=1.2):
     x1, y1, x2, y2 = box
     cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
     w, h = max(32, (x2 - x1) * margin), max(32, (y2 - y1) * margin)
+    w, h = max(w, h / 4), max(h, w / 4)               # at most 4:1, so a degenerate box cannot give a sliver
     v = [max(0, cx - w / 2), max(0, cy - h / 2), min(W, cx + w / 2), min(H, cy + h / 2)]
     c = img.crop(tuple(round(t) for t in v))
-    s = min(math.sqrt(px / (c.size[0] * c.size[1])), 4.0)
+    s = min(math.sqrt(px / (c.size[0] * c.size[1])), 4.0, 4096 / max(c.size))
     return c.resize((max(32, round(c.size[0] * s / 32) * 32), max(32, round(c.size[1] * s / 32) * 32)), Image.LANCZOS)
 
 
@@ -209,21 +212,27 @@ out_rows, t0 = [], time.time()
 for meth in a.methods.split(","):
     TOK.clear()
     t1 = time.time()
-    for c0 in range(0, len(items), a.chunk):
-        chunk = items[c0:c0 + a.chunk]
+    CK = ckpt.Ckpt(f"{a.out}/{mname}_{a.bench}_baseline_{meth}", dict(model=a.model, bench=a.bench, n=a.n, tau=a.tau, max_steps=a.max_steps, meth=meth))
+    TOK.update(CK.extra.get("tok", {}))
+    todo = [it for it in items if it["qid"] not in CK.done]
+    for c0 in range(0, len(todo), a.chunk):
+        chunk = todo[c0:c0 + a.chunk]
         imgs = [Image.open(it["path"]).convert("RGB") for it in chunk]
         objs_ = [OBJ[it["qid"]][:2] for it in chunk]
         res = (zoomrefine(chunk, imgs) if meth == "zoomrefine" else zoomrefine(chunk, imgs, 4 * 1024 * 1024) if meth == "zoomrefine4" else
                zoomeye(chunk, imgs, objs_, tau=0.8, min_depth=1) if meth == "zoomeye_d1" else zoomeye(chunk, imgs, objs_))
-        for it, r in zip(chunk, res):
-            out_rows.append(dict(method=meth, qid=it["qid"], cat=it["cat"], label=it["label"], correct=int(r["pred"] == it["label"]), **r))
-        print(f"  [{time.time() - t1:.0f}s] {meth}: {c0 + len(chunk)}/{len(items)}", flush=True)
-    rows = [r for r in out_rows if r["method"] == meth]
+        CK.add([dict(method=meth, qid=it["qid"], cat=it["cat"], label=it["label"], correct=int(r["pred"] == it["label"]), **r) for it, r in zip(chunk, res)],
+               [it["qid"] for it in chunk], dict(tok=dict(TOK)))
+        print(f"  [{time.time() - t1:.0f}s] {meth}: {len(CK.done)}/{len(items)}", flush=True)
+    rows = CK.rows
+    out_rows += rows
     calls = sum(v for k, v in TOK.items() if k.endswith("_calls")) / len(items)
     toks = sum(v for k, v in TOK.items() if not k.endswith("_calls")) / len(items)
     print(f"{mname} {a.bench} {meth}: accuracy {100 * np.mean([r['correct'] for r in rows]):.1f}  calls/q {calls:.1f}  prompt tok/q {toks:.0f}  "
           f"{time.time() - t1:.0f}s", flush=True)
-tag = mname + (f"_{a.bench}" if a.bench != "vstar" else "")
-with open(f"{HERE}/results/{tag}_baselines.jsonl", "w") as f:
-    for r in out_rows:
-        f.write(json.dumps(r) + "\n")
+    fn = f"{a.out}/{mname}" + (f"_{a.bench}" if a.bench != "vstar" else "") + "_baselines.jsonl"
+    keep = [r for r in map(json.loads, open(fn)) if r["method"] != meth] if os.path.exists(fn) else []
+    with open(fn, "w") as f:                            # saved after every method; other methods' rows are kept
+        for r in keep + rows:
+            f.write(json.dumps(r) + "\n")
+    CK.finish()

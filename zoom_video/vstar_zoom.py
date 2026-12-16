@@ -9,6 +9,10 @@ Arms (all greedy, one pass; the box comes from the V* annotation (gt) or from th
   img+vid     full image + zoom video
   img+vid8    full image + the zoom video subsampled to 8 frames
   img+keys    full image + every other video frame as separate images       = same tokens as img+vid, image pathway
+  img+keyst   img+keys plus the video pathway's timestamp text                = are timestamps what helps
+  img+hold    full image + the video's last frame held for the whole video   = same tokens, no motion
+  img+list    full image + the boxes as text (count tool)                    = is drawing them needed
+  hold        img+hold without the full image
   img+shuf    full image + zoom video with frames shuffled                  = does frame order matter
 usage: CUDA_VISIBLE_DEVICES=1 python vstar_zoom.py --model Qwen/Qwen3-VL-4B-Instruct
 """
@@ -27,6 +31,7 @@ import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
 import bench  # noqa: E402
+import ckpt  # noqa: E402
 import render as R  # noqa: E402
 
 RAW = "/work3/monka/TTAugV2/data/vstar_raw"
@@ -40,6 +45,8 @@ ap.add_argument("--native_px", type=int, default=4 * 1024 * 32 * 32)
 ap.add_argument("--full16_px", type=int, default=16 * 1024 * 32 * 32, help="image budget of the imgfull arm (the model's default maximum)")
 ap.add_argument("--frame_px", type=int, default=512 * 512)
 ap.add_argument("--max_frames", type=int, default=16)
+ap.add_argument("--max_up", type=float, default=2.0, help="largest enlargement of source pixels in a zoomed view")
+ap.add_argument("--max_boxes", type=int, default=2, help="regions toured per question")
 ap.add_argument("--src", default="gt,pred")
 ap.add_argument("--arms", default="img,img4,crop,img+crop,vid,img+vid,img+vid8,img+keys,img+shuf")
 ap.add_argument("--snake_mag", type=float, default=1.0, help="frame px per source px of the snake views (1.0 = native pixels)")
@@ -51,6 +58,7 @@ ap.add_argument("--chunk", type=int, default=16)
 ap.add_argument("--gpu_util", type=float, default=0.85)
 ap.add_argument("--max_num_seqs", type=int, default=0, help="cap on requests in flight (0 = vLLM default); lowers activation peaks")
 ap.add_argument("--dump", type=int, default=3, help="contact sheets of the first k videos")
+ap.add_argument("--cot", type=int, default=0, help="every arm (baselines too) first writes up to this many tokens of reasoning, then the constrained answer")
 ap.add_argument("--out", default="/work3/monka/Hackt/results")
 a = ap.parse_args()
 ARMS = a.arms.split(",")
@@ -72,12 +80,15 @@ DESC = {
                 "photo and zooms in on the part(s) that matter for the question.\n",
 }
 DESC["img+vid8"] = DESC["img+shuf"] = DESC["img+vid"]
+DESC["img+hold"] = DESC["img+vid"]
 CNT = ("each object that may need counting is outlined one at a time with a running number")
 DESC_CNT = dict(DESC, **{
     "crop": "The image is the photo with each object that may need counting outlined and numbered.\n",
     "img+crop": "The first image is the photo. The second image is the same photo with each object that may need counting outlined and numbered.\n",
     "vid": f"The video was made from one photo: {CNT}.\n",
-    "img+vid": f"The image is the photo. The video was made from the same photo: {CNT}.\n"})
+    "img+vid": f"The image is the photo. The video was made from the same photo: {CNT}.\n",
+    "img+keys": f"The first image is the photo. The next images are frames, in order, of a video made from the same photo: {CNT}.\n",
+    "img+hold": "The image is the photo. The video shows the same photo with each object that may need counting outlined and numbered.\n"})
 DESC["img+traj"] = ("The image is the full photo. The video was made from the same photo: the camera searches the photo and zooms in "
                     "on the part(s) that matter for the question.\n")
 SNAKE = ("the camera zooms in and scans the whole photo in a snake pattern: along the top row from left to right, then the next "
@@ -205,13 +216,13 @@ def sheet(frames, crops, path):
     s.save(path)
 
 
-from transformers import AutoProcessor  # noqa: E402
+import fam  # noqa: E402
 from vllm import LLM, SamplingParams  # noqa: E402
 from vllm.sampling_params import StructuredOutputsParams  # noqa: E402
 
-proc = AutoProcessor.from_pretrained(a.model)
+proc, LLM_KW, _, _ = fam.load(a.model)
 llm = LLM(model=a.model, max_model_len=32768, limit_mm_per_prompt={"image": 48, "video": 1},
-          gpu_memory_utilization=a.gpu_util, seed=0, **({"max_num_seqs": a.max_num_seqs} if a.max_num_seqs else {}))
+          gpu_memory_utilization=a.gpu_util, seed=0, **LLM_KW, **({"max_num_seqs": a.max_num_seqs} if a.max_num_seqs else {}))
 _SP = {}
 
 
@@ -220,7 +231,7 @@ def sp_for(it):
     replies that start explaining and get cut off (seen with several images in the prompt, 2B most)."""
     L = tuple(it.get("choices") or re.findall(r"^\(([A-K])\)", it["text"], re.M))
     if L not in _SP:
-        _SP[L] = (SamplingParams(temperature=0.0, max_tokens=2, logprobs=1, structured_outputs=StructuredOutputsParams(choice=list(L))) if L else
+        _SP[L] = (SamplingParams(temperature=0.0, max_tokens=2, logprobs=20, structured_outputs=StructuredOutputsParams(choice=list(L))) if L else
                   SamplingParams(temperature=0.0, max_tokens=6, logprobs=1, structured_outputs=StructuredOutputsParams(regex=r"[0-9]{1,3}")))
     return _SP[L]
 
@@ -254,7 +265,7 @@ def req(arm, it, full, views, frames, desc=DESC, traj=None, dense=None):
     if arm.startswith(("still@", "stilln@")):           # the full image repeated T times as a video (no motion)
         T = int(arm.split("@")[1])
         return dict(prompt=prompt(0, 1, it["text"]), multi_modal_data={"video": [(np.stack([np.asarray(full)] * T), vmeta(T))]}), T
-    if arm == "imgup":                                   # the plain image resized to about 1 MP, upsampled if smaller
+    if arm.startswith("imgup"):                          # the plain image resized to about 1 MP (imgupK: K MP), upsampled if smaller
         return dict(prompt=prompt(1, 0, it["text"]), multi_modal_data={"image": [full]}), 0
     if arm == "imgfull":                                 # the plain image at up to 16 MP (the model's own default budget)
         return dict(prompt=prompt(1, 0, it["text"]), multi_modal_data={"image": [full]}), 0
@@ -286,6 +297,19 @@ def req(arm, it, full, views, frames, desc=DESC, traj=None, dense=None):
         if base == "vid":
             return dict(prompt=prompt(0, 1, desc["vid"] + it["text"]), multi_modal_data={"video": [vid]}), len(fr)
         return dict(prompt=prompt(1, 1, desc["img+vid"] + it["text"]), multi_modal_data={"image": [full], "video": [vid]}), len(fr)
+    if arm == "img+list":                                # the same detections as text instead of drawn marks: is rendering needed?
+        W_, H_ = it["_im"].size
+        bl = "\n".join(f"{i + 1}: [{', '.join(str(round(v / s_ * 1000)) for v, s_ in zip(b, (W_, H_, W_, H_)))}]" for i, b in enumerate(it["_bx"]))
+        return dict(prompt=prompt(1, 0, f"Objects that may need counting, found by a detector (x1, y1, x2, y2; 0-1000):\n{bl or 'none'}\n" + it["text"]), multi_modal_data={"image": [full]}), 0
+    if arm == "hold":                                    # img+hold without the photo
+        fr = [frames[-1]] * len(frames)
+        return dict(prompt=prompt(0, 1, desc["img+hold"].split("The image is the photo. ")[-1] + it["text"]), multi_modal_data={"video": [(np.stack([np.asarray(f) for f in fr]), vmeta(len(fr)))]}), len(fr)
+    if arm == "img+keyst":                               # img+keys with the timestamp text the video pathway writes before each frame pair
+        keys = frames[1::2]
+        body = [x for i in range(len(keys)) for x in ({"type": "text", "text": f"<{(4 * i + 1) / 4:.1f} seconds>"}, {"type": "image"})]
+        pr = proc.apply_chat_template([{"role": "user", "content": [{"type": "image"}] + body + [{"type": "text", "text": desc["img+keys"] + it["text"]}]}],
+                                      tokenize=False, add_generation_prompt=True)
+        return dict(prompt=pr, multi_modal_data={"image": [full] + keys}), len(keys)
     t = desc[arm] + it["text"]
     if arm in ("img", "img4"):
         return dict(prompt=prompt(1, 0, t), multi_modal_data={"image": [full]}), 0
@@ -301,6 +325,8 @@ def req(arm, it, full, views, frames, desc=DESC, traj=None, dense=None):
         fr = [frames[round(i * (len(frames) - 1) / 7)] for i in range(8)] if len(frames) > 8 else frames
     if arm == "img+traj":
         fr = traj
+    if arm == "img+hold":                                # the last frame only, held for the whole video (same tokens, no motion)
+        fr = [frames[-1]] * len(frames)
     if arm == "img+shuf":
         fr = frames[:]
         random.Random(int(it["qid"])).shuffle(fr)
@@ -312,9 +338,12 @@ def req(arm, it, full, views, frames, desc=DESC, traj=None, dense=None):
 
 items = load()
 BF = {kv.split("=")[0]: json.load(open(kv.split("=")[1]))["res"] for kv in a.boxes_file.split(",") if kv}
-rows, t0, dumped = [], time.time(), 0
-for c0 in range(0, len(items), a.chunk):
-    chunk = items[c0:c0 + a.chunk]
+CK = ckpt.Ckpt(f"{a.out}/{tag}", {k: v for k, v in vars(a).items() if k not in ("gpu_util", "max_num_seqs", "chunk", "dump") and (k, v) not in (("max_up", 2.0), ("max_boxes", 2))})
+rows, t0, dumped = CK.rows, time.time(), 0
+todo = [it for it in items if it["qid"] not in CK.done]
+for c0 in range(0, len(todo), a.chunk):
+    chunk = todo[c0:c0 + a.chunk]
+    new = []
     imgs = [Image.open(it["path"]).convert("RGB") for it in chunk]
     fulls = [fit(im, a.full_px) for im in imgs]
     boxes, locs = {}, {}
@@ -323,7 +352,7 @@ for c0 in range(0, len(items), a.chunk):
             boxes[(it["qid"], "gt")] = (it["gt"], True)
     for name, bf in BF.items():
         for it in chunk:
-            boxes[(it["qid"], name)] = (bf[it["qid"]]["boxes"][:2], True)
+            boxes[(it["qid"], name)] = (bf[it["qid"]]["boxes"][:None if name.startswith("cnt") else a.max_boxes], True)
     for dsrc in [x for x in ("director", "directorw") if x in SRCS]:   # one tool call on a gridded view (directorw: word targets only)
         menu, gram = (MENU, DGRAMMAR) if dsrc == "director" else (MENU_W, DGRAMMAR_W)
         dr = [dict(prompt=prompt(1, 0, menu + "\n\nQuestion: " + it["text"].split("\n")[0]),
@@ -368,17 +397,18 @@ for c0 in range(0, len(items), a.chunk):
         for it, im, o in zip(chunk, imgs, llm.generate(lr, SPL, use_tqdm=False)):
             boxes[(it["qid"], "pred")] = pred_boxes(o.outputs[0].text, *im.size)
             locs[it["qid"]] = o.outputs[0].text
+    it_letters = {it["qid"]: list(it.get("choices") or re.findall(r"^\(([A-K])\)", it["text"], re.M)) for it in chunk}
     reqs, meta, sps = [], [], []
     for it, im, full in zip(chunk, imgs, fulls):
         s0 = len(meta)
         for arm in [x for x in ARMS if x in ("img", "img4") or x.startswith(STILL)]:
             if True:
-                src_im = im.resize(R.frame_size(*im.size, a.full_px), Image.LANCZOS) if arm == "imgup" else fit(im, a.full16_px) if arm == "imgfull" else fit(im, a.native_px) if arm == "img4" or arm.startswith("stilln@") else full
+                src_im = im.resize(R.frame_size(*im.size, int(arm[5:] or 1) * 1024 * 1024), Image.LANCZOS) if arm.startswith("imgup") else fit(im, a.full16_px) if arm == "imgfull" else fit(im, a.native_px) if arm == "img4" or arm.startswith("stilln@") else full
                 r, nf = req(arm, it, src_im, [], [])
                 reqs.append(r)
                 sps.append(sp_for(it))
                 meta.append(dict(arm=arm, src="none", nf=nf))
-        for src in SRCS:
+        for src in SRCS if any(not (x in ("img", "img4") or x.startswith(STILL)) for x in ARMS) else []:   # no box arms: skip rendering
             mag = None
             if src.startswith("snake"):   # box-free snake scan; arms reuse their names (img+crop = the scan views as images)
                 frames, pos, mag = R.snake(im, a.frame_px, a.snake_mag, a.snake_overlap, a.snake_max_pos, hold=int(src[-1]))
@@ -401,14 +431,14 @@ for c0 in range(0, len(items), a.chunk):
                     tgt = [bs[0] for bs in D_["boxes"] if bs][:2]
                     frames = R.render(im, R.zoom_script(tgt), a.frame_px, max_frames=a.max_frames)
                     views = [R.final_view(im, b, a.frame_px) for b in tgt]
-            elif src == "inst":
+            elif src == "inst" or src.startswith("cnt"):   # cnt*: instances from a --boxes_file (merge_count.py)
                 bx, ok = boxes[(it["qid"], src)]
                 frames = R.count_frames(im, bx)
                 views = [frames[-1]]                  # the numbered image (the video's last frame)
             else:
                 bx, ok = boxes[(it["qid"], src)]
-                views = [R.final_view(im, b, a.frame_px) for b in bx]
-                frames = R.render(im, R.zoom_script(bx), a.frame_px, max_frames=a.max_frames)
+                views = [R.final_view(im, b, a.frame_px, max_up=a.max_up) for b in bx]
+                frames = R.render(im, R.zoom_script(bx), a.frame_px, max_frames=a.max_frames, max_up=a.max_up)
             if dumped < a.dump and (src == "gt" or src.startswith("snake")):
                 sheet(frames, views, f"{a.out}/sheets/{tag}_q{it['qid']}.png")
                 dumped += 1
@@ -423,10 +453,13 @@ for c0 in range(0, len(items), a.chunk):
             for arm in ARMS:
                 if arm in ("img", "img4") or arm.startswith(STILL) or (src == "snake2" and arm in ("img+crop", "crop")) or (arm == "img+traj" and traj is None):
                     continue
-                if arm.startswith("img4+"):            # same arm with the full image at native resolution (<= 4 MP) instead of 1 MP
+                if arm.startswith("img16+"):           # same arm with the full image enlarged to 16 MP
+                    big = im.resize(R.frame_size(*im.size, 16 * 1024 * 1024), Image.LANCZOS)
+                    r, nf = req(arm.replace("img16+", "img+"), it, big, views, frames, DESC, traj, dense)
+                elif arm.startswith("img4+"):            # same arm with the full image at native resolution (<= 4 MP) instead of 1 MP
                     r, nf = req(arm.replace("img4+", "img+"), it, fit(im, a.native_px), views, frames, DESC, traj, dense)
                 else:
-                    r, nf = req(arm, it, full, views, frames, DESC_SCAN if src.startswith("snake") else DESC_CNT if src == "inst" else DESC, traj, dense)
+                    r, nf = req(arm, it, full, views, frames, DESC_SCAN if src.startswith("snake") else DESC_CNT if src == "inst" or src.startswith("cnt") else DESC, traj, dense)
                 reqs.append(r)
                 sps.append(sp_for(it))
                 meta.append(dict(arm=arm, src=src, nf=nf, box_ok=ok, hit=hit(it["gt"], bx) if src == "pred" or src in BF else None, loc=locs.get(it["qid"]),
@@ -437,6 +470,14 @@ for c0 in range(0, len(items), a.chunk):
         it.pop("_bx", None)
         for m in meta[s0:]:
             m.update(qid=it["qid"], cat=it["cat"], label=it["label"])
+    if a.cot:
+        for r in reqs:
+            r["prompt"], k = re.subn(r"Answer with (the option's letter from the given choices directly|a single number)\.", "Think step by step, then give the answer.", r["prompt"])
+            assert k == 1, r["prompt"][-300:]
+        th = llm.generate(reqs, SamplingParams(temperature=0.0, max_tokens=a.cot), use_tqdm=False)
+        for r, m, o in zip(reqs, meta, th):
+            m["think"] = o.outputs[0].text
+            r["prompt"] += o.outputs[0].text.rstrip() + "\n\nFinal answer: "
     for m, o in zip(meta, llm.generate(reqs, sps, use_tqdm=False)):
         p = o.outputs[0].text.strip() or letter(o.outputs[0].text)
         lps = o.outputs[0].logprobs or []         # probability of the chosen answer's first token (raw model distribution)
@@ -444,13 +485,18 @@ for c0 in range(0, len(items), a.chunk):
         if lps and lps[0] and o.outputs[0].token_ids:
             t0_ = o.outputs[0].token_ids[0]
             conf = math.exp(lps[0][t0_].logprob) if t0_ in lps[0] else conf
+        Ls = it_letters[m["qid"]]
+        if Ls and lps:                            # probability of every option letter (raw distribution, top 20 tokens), for fusing answers
+            m["dist"] = {x: round(sum(math.exp(v.logprob) for v in lps[0].values() if (v.decoded_token or "").strip() == x), 5) for x in Ls}
         m.update(out=o.outputs[0].text, pred=p, correct=int(p == m["label"]), ptok=len(o.prompt_token_ids), conf=conf)
-        rows.append(m)
-    print(f"[{time.time() - t0:.0f}s] {c0 + len(chunk)}/{len(items)} questions, {len(rows)} answers", flush=True)
+        new.append(m)
+    CK.add(new, [it["qid"] for it in chunk])
+    print(f"[{time.time() - t0:.0f}s] {len(CK.done)}/{len(items)} questions, {len(rows)} answers", flush=True)
 
 with open(f"{a.out}/{tag}.jsonl", "w") as f:
     for r in rows:
         f.write(json.dumps(r) + "\n")
+CK.finish()
 
 
 def mcnemar(x, y):  # exact two-sided p on discordant pairs
