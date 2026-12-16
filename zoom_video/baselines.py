@@ -239,7 +239,7 @@ for meth in a.methods.split(","):
     for c0 in range(0, len(todo), a.chunk):
         chunk = todo[c0:c0 + a.chunk]
         imgs = [Image.open(it["path"]).convert("RGB") for it in chunk]
-        objs_ = [OBJ[it["qid"]][:2] for it in chunk]
+        objs_ = [OBJ.get(it["qid"], [])[:2] for it in chunk]
         res = (zoomrefine(chunk, imgs) if meth == "zoomrefine" else zoomrefine(chunk, imgs, 4 * 1024 * 1024) if meth == "zoomrefine4" else
                zoomeye(chunk, imgs, objs_, tau=0.8, min_depth=1) if meth == "zoomeye_d1" else zoomeye(chunk, imgs, objs_))
         CK.add([dict(method=meth, qid=it["qid"], cat=it["cat"], label=it["label"], correct=int(r["pred"] == it["label"]), **r) for it, r in zip(chunk, res)],

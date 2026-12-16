@@ -1,0 +1,256 @@
+"""The one-method page: Point and Film. Builds onepage/index.html and onepage/media from saved results (final_numbers.py, raw_replies.json)."""
+import html
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+import bench
+import final_numbers as F
+import render as R
+
+OUT = "/work3/monka/Hackt/onepage"
+esc = html.escape
+RAW = json.load(open("/work3/monka/Hackt/results/raw_replies.json"))
+
+
+# ---------- pictures ----------
+def jpg(im, name, side=700, q=86):
+    im = im.convert("RGB").copy()
+    im.thumbnail((side, side), Image.LANCZOS)
+    im.save(f"{OUT}/media/{name}", quality=q)
+    return f"media/{name}"
+
+
+def mp4(frames, name, width=560):
+    w, h = frames[0].size
+    size = (round(width / 2) * 2, round(h * width / w / 2) * 2)
+    with tempfile.TemporaryDirectory() as t:
+        for i, f in enumerate(frames):
+            f.resize(size, Image.LANCZOS).save(f"{t}/{i:03d}.png")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", "2", "-i", f"{t}/%03d.png", "-c:v", "libopenh264", "-pix_fmt", "yuv420p", "-b:v", "1200k", f"{OUT}/media/{name}"], check=True)
+    return f"media/{name}"
+
+
+def marked(im, bs):
+    im = im.copy()
+    d, lw = ImageDraw.Draw(im), max(4, im.size[0] // 160)
+    for b in bs:
+        for c, w in (((255, 255, 255), lw * 2), ((230, 60, 30), lw)):
+            d.rectangle([b[0] - w, b[1] - w, b[2] + w, b[3] + w], outline=c, width=w)
+    return im
+
+
+# ---------- the drawn scene ----------
+N = [0]
+
+
+def svg(w, h, body, label):
+    N[0] += 1
+    k = N[0]
+    defs = (f'<defs><marker id="a{k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker>'
+            f'<g id="s{k}"><rect width="160" height="120" fill="#a9d3f5"/><circle cx="132" cy="24" r="11" fill="#fff3c4"/><path d="M0 82Q42 58 84 78T160 70V120H0z" fill="#7cb87a"/><path d="M0 98Q80 84 160 96V120H0z" fill="#5f9f62"/>'
+            f'<rect x="52" y="48" width="58" height="46" fill="#d8674a"/><path d="M110 48V94H96V48z" fill="#bd5238"/><path d="M46 50L81 24L116 50z" fill="#7a3a2b"/><rect x="60" y="58" width="14" height="13" fill="#eaf5ff"/><rect x="86" y="62" width="17" height="32" fill="#55271c"/><rect x="98.6" y="75" width="1.5" height="7" rx=".7" fill="#ffd54a"/>'
+            f'<path d="M22 94V70" stroke="#6a4a30" stroke-width="4"/><circle cx="22" cy="62" r="15" fill="#4c8a52"/></g></defs>')
+    return f'<div class="scroll"><svg class="dia" viewBox="0 0 {w} {h}" role="img" aria-label="{esc(label)}">{defs}{body.replace("#ARR", f"#a{k}").replace("#SCN", f"#s{k}")}</svg></div>'
+
+
+def view(x, y, w, h, crop="0 0 160 120", extra="", rx=4):
+    return f'<svg x="{x}" y="{y}" width="{w}" height="{h}" viewBox="{crop}" preserveAspectRatio="xMidYMid slice"><use href="#SCN"/>{extra}</svg><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="none" stroke="var(--ink)" stroke-width="1.5"/>'
+
+
+text = lambda x, y, t, s=15, w=400, c="var(--ink)", a="middle": f'<text x="{x}" y="{y}" text-anchor="{a}" font-size="{s}" font-weight="{w}" fill="{c}">{esc(t)}</text>'  # noqa: E731
+arrow = lambda p: f'<path d="{p}" fill="none" stroke="var(--ink)" stroke-width="2.5" marker-end="url(#ARR)"/>'  # noqa: E731
+BLOB = '<rect x="{0}" y="{1}" width="{2}" height="{3}" rx="3" fill="#9c9aa5"/><rect x="{0}" y="{1}" width="{2}" height="{3}" rx="3" fill="none" stroke="#e23c1e" stroke-width="1.8" stroke-dasharray="4 3"/>'
+STOPS = ("0 0 160 120", "38 25 94 70", "62 43 66 50", "76 52 44 33")
+
+
+def strip(x, y, w, n=4):
+    """A piece of film with n frames."""
+    fw = (w - 12 - 6 * (n - 1)) / n
+    fh = fw * .75
+    o = f'<rect x="{x}" y="{y}" width="{w}" height="{fh + 36}" rx="6" fill="#14171f"/>'
+    for k in range(int(w // 16)):
+        for yy in (y + 5, y + fh + 24):
+            o += f'<rect x="{x + 6 + k * 16}" y="{yy}" width="8" height="6" rx="1.5" fill="#fff" opacity=".85"/>'
+    return o + "".join(view(x + 6 + k * (fw + 6), y + 18, fw, fh, STOPS[k], rx=2) for k in range(n)), fh + 36
+
+
+def pipeline():
+    """The whole method in one picture."""
+    card = lambda x, t, who: f'<rect x="{x}" y="46" width="236" height="286" rx="16" fill="var(--soft)"/>' + f'<rect x="{x}" y="46" width="236" height="44" rx="16" fill="var(--{who})"/><rect x="{x}" y="70" width="236" height="20" fill="var(--{who})"/>' + text(x + 118, 75, t, 19, 800, "var(--on)" if who == "model" else "#14171f")  # noqa: E731
+    X = (0, 288, 576, 864)
+    o = text(118, 26, "The AI model", 15, 700, "var(--model)") + text(694, 26, "Plain code", 15, 700, "var(--codet)") + text(982, 26, "The AI model", 15, 700, "var(--model)") + text(406, 26, "The AI model", 15, 700, "var(--model)")
+    o += card(X[0], "1. Read", "model") + view(X[0] + 23, 108, 190, 142) + text(X[0] + 118, 280, "The photo and a question:", 15) + text(X[0] + 118, 304, "\"What colour is the door handle?\"", 14, 700)
+    o += card(X[1], "2. Point", "model") + view(X[1] + 23, 108, 190, 142, "0 0 160 120", '<rect x="80" y="57" width="29" height="40" fill="none" stroke="#e23c1e" stroke-width="3"/>') + text(X[1] + 118, 280, "\"I need to look here.\"", 15, 700) + text(X[1] + 118, 304, "It gives a first guess and a box", 14)
+    s, _ = strip(X[2] + 14, 124, 208)
+    o += card(X[2], "3. Film", "code") + s + text(X[2] + 118, 226, "8 frames, 4 seconds", 14, 400, "var(--mute)") + text(X[2] + 118, 280, "Code zooms from the whole", 15) + text(X[2] + 118, 304, "photo into that place", 15)
+    o += card(X[3], "4. Answer", "model") + view(X[3] + 16, 112, 92, 69) + strip(X[3] + 116, 112, 106, 2)[0] + text(X[3] + 118, 214, "sees the photo and the film", 14, 400, "var(--mute)") + f'<rect x="{X[3] + 58}" y="244" width="120" height="50" rx="12" fill="var(--ok)"/>' + text(X[3] + 118, 276, "Yellow", 20, 800, "var(--on)")
+    for x in X[:3]:
+        o += arrow(f"M{x + 240} 190H{x + 282}")
+    # the branch
+    o += arrow("M406 336V406H440") + text(394, 376, "Points nowhere?", 15, 700, "var(--bad)", "end") + '<rect x="446" y="378" width="330" height="56" rx="14" fill="var(--model)"/>' + text(611, 402, "Ask a simpler question", 17, 800, "var(--on)") + text(611, 422, "\"Which objects matter? Locate each one.\"", 13.5, 400, "var(--on)") + arrow("M694 376V340")
+    return svg(1100, 440, o, "The method in four steps: the model reads the photo and question, points at the place it needs, code films that place, the model answers from photo and film. If it points nowhere it is asked only to locate the objects.")
+
+
+# ---------- worked examples ----------
+def opts(it):
+    return dict(re.findall(r"^\(([A-K])\) (.+)$", it["text"], re.M))
+
+
+def bars(d, it):
+    o = opts(it)
+    return '<div class="sc">' + "".join(f'<span>{esc(o.get(k, k))}</span><i><b class="{"r" if k == it["label"] else ""}" style="width:{max(1, 100 * v):.0f}%"></b></i><em>{100 * v:.0f}%</em>' for k, v in d.items()) + "</div>"
+
+
+def verdict(p, it):
+    ok = p == it["label"]
+    return f'<p class="v {"y" if ok else "n"}">{"✓" if ok else "✗"} {esc(opts(it)[p])}</p>'
+
+
+def example(key, title, note, data):
+    b, q = key.split("/")
+    D, _, found = data[b]
+    it, e = {i["qid"]: i for i in bench.load(b, 0)}[q], RAW[key]
+    im, g = R.photo(it["path"]), found[q]
+    bs = (e["old"]["ask_4m"] if g else e["old"]["one_4m"])["boxes"][:2]
+    fr = R.render(im, R.zoom_script(bs), 1024 * 1024, max_frames=8, max_up=4.0)
+    k = key.replace("/", "_")
+    st = "".join(f'<img src="{jpg(f, f"{k}_f{i}.jpg", 300)}" alt="Film frame {i + 1}" loading="lazy">' for i, f in enumerate(fr))
+    say = lambda t: f'<pre>{esc(t)}</pre>'  # noqa: E731
+    clean = lambda t: re.sub(r"\s+", " ", t.replace("```json", "").replace("```", "")).strip()  # noqa: E731
+    if g:
+        point = f'<p>The model replies:</p>{say(clean(e["ask"]))}'
+    else:
+        loc = [x for x in e["locate"] if "bbox" in x["reply"]][0]
+        point = f'<p>The model replies:</p>{say(clean(e["ask"]))}<p class="alt">It points nowhere, so we ask the simpler question: <b>"Locate the {esc(loc["obj"])}."</b></p>{say(clean(loc["reply"]))}'
+    p4 = max(e["photo16"], key=e["photo16"].get)
+    r = D["ours"][q]
+    return f'''<article class="ex"><h3>{esc(title)}</h3><p class="q">“{esc(it["q"])}” <span>Right answer: {esc(opts(it)[it["label"]])}</span></p>
+<div class="g3"><section><h4 class="m">Point</h4><img src="{jpg(marked(im, bs), f"{k}_box.jpg")}" alt="The photo with the place marked" loading="lazy">{point}</section>
+<section><h4 class="c">Film</h4><video src="{mp4(fr, f"{k}.mp4")}" autoplay loop muted playsinline aria-label="The film made from this photo"></video><p>The film the model watches: 8 frames, made by code from the photo.</p></section>
+<section><h4 class="m">Answer</h4><p>From the sharpest photo alone</p>{verdict(p4, it)}{bars(e["photo16"], it)}<p class="sep">With the film</p>{verdict(r["pred"], it)}{bars(r["dist"], it)}</section></div><div class="strip">{st}</div><p class="note">{esc(note)}</p></article>'''
+
+
+# ---------- results ----------
+def rows_of(f):
+    D = {}
+    for line in open(f):
+        r = json.loads(line)
+        if "arm" in r:
+            D.setdefault(r["arm"], {})[r["qid"]] = r
+    return D
+
+
+def same_tokens():
+    """Film against one image at equal tokens, three benchmarks (frames_or_image.py; main test fixed in advance: film minus tiled image)."""
+    import stats as S
+    A, P = {}, {"grid4:1": [], "photo:1": [], "imgs4:1": [], "close:1": []}
+    for b in ("vstar", "zoombench", "hrbench4k"):
+        D = rows_of(f"/work3/monka/Hackt/results/Qwen3-VL-8B-Instruct_foi_{b}.jsonl")
+        gs = S.groups(b, list(D["photo:1"]))
+        m = {k: np.array([np.mean([D[k][q]["correct"] for q in g]) for g in gs]) for k in ("photo:1", "grid4:1", "video4:1", "imgs4:1", "close:1")}
+        A[b] = {k: 100 * v.mean() for k, v in m.items()}
+        for k in P:
+            P[k].append(m["video4:1"] - m[k])
+    rng = np.random.default_rng(0)
+    ci = {}
+    for k, v in P.items():
+        n = sum(map(len, v))
+        bs = sum(x[rng.integers(0, len(x), (5000, len(x)))].sum(1) for x in v) * 100 / n
+        ci[k] = (100 * sum(x.sum() for x in v) / n, *np.percentile(bs, [2.5, 97.5]))
+    return A, ci, n
+
+
+sg = lambda t: f"{t[0]:+.1f} ({t[1]:+.1f} to {t[2]:+.1f})".replace("-", "−")  # noqa: E731
+
+
+def hbar(n, v, cls, sub=""):
+    return f'<div class="hb {cls}"><span>{esc(n)}{f"<small>{esc(sub)}</small>" if sub else ""}</span><i><b style="width:{v:.1f}%"></b></i><em>{v:.1f}</em></div>'
+
+
+def build():
+    shutil.rmtree(OUT, ignore_errors=True)
+    os.makedirs(f"{OUT}/media")
+    import analyze_causal as AC
+    T, pool = F.table()
+    A, ci, nsame = same_tokens()
+    data = {b: F.load(b) for b in ("vstar", "zoombench", "hrbench4k")}
+    ca = {(M, n): {k: 100 * x.mean() for k, x in v.items()} for M, n, k_, v in AC.table()}
+    L = json.load(open("/work3/monka/Hackt/results/latency_8B.json"))
+    sec = lambda *k: sum(float(np.median(L[x]["sec"])) for x in k)  # noqa: E731
+    tok = lambda *k: sum(L[x]["prompt"] + L[x]["output"] for x in k)  # noqa: E731
+
+    # hero: the canoe
+    it = {i["qid"]: i for i in bench.load("hrbench4k", 0)}["180"]
+    e, im = RAW["hrbench4k/180"], R.photo(it["path"])
+    bs = e["old"]["one_4m"]["boxes"][:1]
+    fr = R.render(im, R.zoom_script(bs), 1024 * 1024, max_frames=8, max_up=4.0)
+    W, H = im.size
+    wide = im.crop((0, int(H * .26), W, int(H * .26) + int(W * .56)))
+    pw = max(e["photo16"], key=e["photo16"].get)
+    ours = data["hrbench4k"][0]["ours"]["180"]
+    o180 = opts(it)
+    hero = f'''<div class="hero"><figure><img src="{jpg(wide, "hero_photo.jpg", 1100)}" alt="A wide photo of a lake with a tiny canoe"><figcaption>One photo. <b class="n">Model: “{esc(o180[pw])}” ✗</b></figcaption></figure>
+<figure><video src="{mp4([f.crop((0, int(f.size[1] * .22), f.size[0], int(f.size[1] * .22) + int(f.size[0] * .56))) for f in fr], "hero.mp4", 720)}" autoplay loop muted playsinline aria-label="The film: the camera moves from the whole lake to the canoe"></video><figcaption>The same photo as a film. <b class="y">Model: “{esc(o180[ours["pred"]])}” ✓</b></figcaption></figure></div>
+<div class="strip">{"".join(f'<img src="{jpg(f, f"hero_f{i}.jpg", 320)}" alt="Film frame {i + 1}">' for i, f in enumerate(fr))}</div>
+<p class="cap" style="margin-top:12px">The question: “{esc(it["q"])}” Below the pictures: all 8 frames of the film. Same AI model both times (Qwen3-VL 8B), never trained for this.</p>'''
+
+    # evidence 1: same tokens
+    nm = F.NAME
+    st = "".join(f'<section><h4>{nm[b]}</h4>{hbar("Whole photo", A[b]["photo:1"], "")}{hbar("Views in one image", A[b]["grid4:1"], "")}{hbar("Film", A[b]["video4:1"], "us")}</section>' for b in A)
+    fs, fh = strip(700, 40, 330)
+    sheet = "".join(view(x, y, 92, 69, STOPS[i], rx=0) for i, (x, y) in enumerate(((398, 22), (490, 22), (398, 91), (490, 91))))
+    same = svg(1100, 226, view(60, 22, 184, 138) + text(152, 190, "Whole photo", 17, 800) + text(152, 212, "one image", 14, 400, "var(--mute)") + sheet + text(490, 190, "Views in one image", 17, 800) + text(490, 212, "4 views side by side", 14, 400, "var(--mute)") + fs + text(865, 190, "Film", 17, 800) + text(865, 212, "the same 4 views, one after another", 14, 400, "var(--mute)"), "Three ways to spend the same number of tokens: the whole photo, four views in one image, a film of the same four views")
+
+    # evidence 2: erase test
+    v = ca[("8B", "vstar")]
+    cols = (("The photo", "photo", "0 0 160 120", "", ""), ("A random spot erased", "rand", "0 0 160 120", BLOB.format(20, 14, 25, 34), ""), ("The spot it pointed at erased", "erase", "0 0 160 120", BLOB.format(83, 61, 25, 34), "var(--bad)"), ("Only the film of that spot", "film", "76 52 44 33", "", "var(--ok)"))
+    er = "".join(view(10 + i * 275, 10, 250, 188, c, x) + text(135 + i * 275, 226, t, 16, 700) + text(135 + i * 275, 276, f"{v[k]:.0f}%", 42, 800, col or "var(--ink)") for i, (t, k, c, x, col) in enumerate(cols))
+    erase = svg(1100, 292, er, "Erasing a random spot changes nothing, erasing the spot the model pointed at ruins the answer, the film of that spot alone gives the best answers")
+    other = "<div class=scroll><table><thead><tr><th>Same test</th><th>Photo</th><th>Random spot erased</th><th>Its spot erased</th><th>Only the film</th></tr></thead><tbody>" + "".join(f"<tr><td>{nm[n]}, {M} model</td>" + "".join(f"<td>{w[x]:.0f}%</td>" for x in ("photo", "rand", "erase", "film")) + "</tr>" for (M, n), w in ca.items() if (M, n) != ("8B", "vstar")) + "</tbody></table></div>"
+
+    # main results
+    order = (("photo, as sharp as possible", "Sharpest photo", ""), ("ZoomEye", "ZoomEye", ""), ("Zoom-Refine", "Zoom-Refine", ""), ("ours", "Point and Film", "us"))
+    res = "".join(f'<section><h4>{nm[n]} <small>{t["n"]:,} questions</small></h4>' + "".join(hbar(l, t["acc"][k], c) for k, l, c in order if k in t["acc"]) + "</section>" for n, t in T.items())
+    zr = pool["Zoom-Refine"]
+    plain = pool["photo, as sharp as possible"]
+    nb = len(T)
+    ban = ""
+    f = "/work3/monka/Hackt/results/ban.json"
+    if os.path.exists(f):
+        B = json.load(open(f))
+        ban = f' If that answer is forbidden for every method, Point and Film scores {B["ours"]:.1f} and Zoom-Refine {B["zr"]:.1f}: {sg(B["d"])}.'
+    parts = [("Film instead of still close-ups", pool["close-ups"]), ("The simpler question when it points nowhere", pool["no simpler question"])]
+    k = 300 / max(p["d"][2] for _, p in parts)
+    pt = "".join(f'<div class="part"><h4>{esc(n)}</h4><p class="big">{p["d"][0]:+.1f}</p><svg viewBox="0 0 320 22" aria-hidden="true"><rect x="0" y="4" width="{p["d"][0] * k:.0f}" height="12" rx="3" fill="var(--model)"/><path d="M{p["d"][1] * k:.0f} 10H{p["d"][2] * k:.0f}" stroke="var(--ink)" stroke-width="2"/></svg><p class="cap">points, 95% range {p["d"][1]:+.1f} to {p["d"][2]:+.1f}, {p["n"]:,} questions</p></div>' for n, p in parts)
+    cost = [("Zoom-Refine", sec("zoomrefine"), tok("zoomrefine"), ""), ("ZoomEye", sec("zoomeye"), tok("zoomeye"), ""), ("Point and Film", sec("ask_find", "ask_big"), tok("ask_find", "ask_big"), "us"), ("Sharpest photo", sec("plain_16"), tok("plain_16"), "")]
+    ct = "".join(f'<div class="hb {c}"><span>{n}<small>{t:,.0f} tokens</small></span><i><b style="width:{100 * s / 3.6:.0f}%"></b></i><em>{s:.1f} s</em></div>' for n, s, t, c in cost)
+
+    ex = "".join(example(*x, data) for x in EX)
+    page = open("/work3/monka/Hackt/onepage_template.html").read()
+    for a, b in dict(HERO=hero, PIPE=pipeline(), EXAMPLES=ex, SAME=same, SAMEBARS=st, ERASE=erase, RESULTS=res, PARTS=pt, COST=ct).items():
+        page = page.replace(f"<!--{a}-->", b)
+    nums = dict(ZRD=f"{zr['d'][0]:+.1f}", ZRCI=sg(zr["d"]), ZRN=f"{zr['n']:,}", NB=("zero one two three four five six".split())[nb], PLD=sg(plain["d"]), PLN=f"{plain['n']:,}", SAMEPH=f"{ci['photo:1'][0]:+.0f}", SAMEPHCI=sg(ci["photo:1"]), SAMEGRCI=sg(ci["grid4:1"]), SAMEIMG=sg(ci["imgs4:1"]), SAMECL=sg(ci["close:1"]), SAMEN=f"{nsame:,}",
+                OTHER=other, BAN=ban, GAVE="; ".join(f"{nm[n]} {t['gave_up']:.0f}%" for n, t in T.items()), TIES=", ".join(nm[n] for n, t in T.items() if "photo, as sharp as possible" in t["d"] and t["d"]["photo, as sharp as possible"][1] <= 0),
+                NOPLAIN=", ".join(nm[n] for n, t in T.items() if "photo, as sharp as possible" not in t["acc"]))
+    nums["NOPLAINTXT"] = f"The photo-only runs for {nums['NOPLAIN']} are still going." if nums["NOPLAIN"] else ""
+    for a, b in nums.items():
+        page = page.replace("{{" + a + "}}", str(b))
+    assert "{{" not in page, re.findall(r"\{\{\w+\}\}", page)
+    open(f"{OUT}/index.html", "w").write(page)
+    print("wrote", len(page), "bytes,", len(os.listdir(f"{OUT}/media")), "media files |", {k: (round(v['d'][0], 1), v['on']) for k, v in pool.items()}, ci)
+
+
+EX = [("zoombench/308", "It points straight at the place", "The car hangs upside down. In the whole photo the plate is a smudge; in the film the model can read it."),
+      ("hrbench4k/180", "It gives up, so we ask a simpler question", "The first reply says the number cannot be read. Asked only to find the boat, the same model finds it at once."),
+      ("vstar/156", "Two places, one film", "The camera goes to the first object, pulls back to show both, then goes to the second. That keeps left and right in view."),
+      ("hrbench4k/786", "Where it fails", "The model marks four people, but our film visits at most two places. The other people are left out, so it answers two.")]
+
+if __name__ == "__main__":
+    build()
