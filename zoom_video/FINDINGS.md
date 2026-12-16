@@ -84,6 +84,14 @@ Zoom-Refine 0.9 s, ZoomEye 1.1 s, **Point and Film 2.1 s**, sharpest photo 3.3 s
 6. Run the final method on a second model and time the thinking step.
 7. Find a task where a frame-linking video encoder beats still pictures at equal tokens.
 
+### Ideas for other tasks (not tested, except counting)
+
+Code-rendered films first; world models only when the answer is not in the photo (another viewpoint, what happens next).
+
+- **Spatial questions:** the model lists the objects and their places (a small scene graph), code draws a simple map and moves through it. Controls: the same list as plain text, and the enlarged photo. Hint from counting: drawing beat text by 8 points with the 8B model, but lost with the 2B model.
+- **Dark or faint details:** change contrast or brightness from frame to frame. Control: one photo whose contrast is already improved.
+- **Charts:** move from bar to bar. **Long documents:** read line by line. **Maps and wires:** follow one line.
+
 ## Method notes
 
 - Rules written before results: `PREREG_zoombench`, `PREREG_mmerw`, `PREREG_fallback`, `PREREG_search`, `PREREG_point`, `PREREG_think` (.md). The stricter MME-RealWorld scoring was added afterwards.
