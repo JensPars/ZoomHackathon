@@ -6,6 +6,7 @@ import os
 import numpy as np
 
 import stats as S
+import report_steps as T
 from report_new import new
 from report_ideas import arrow, node, prompts, svg, text, view
 
@@ -91,12 +92,14 @@ def same_tokens():
         o += f'<g transform="translate({x} 0) scale(.94 1)">{f(0)}</g>' + text(x + 80, 160, t, 15, 700) + text(x + 80, 179, sub, 13, 400, "#aab4e2")
         o += text(x + 80, 230, f"{100 * c(k, qs).mean():.0f}%", 25, 800, "#ff8d78" if c(k, qs).mean() < .75 else "currentColor") + text(x + 80, 284, f"{100 * c(k, wh).mean():.0f}%", 25, 800, "#ff8d78" if bad else "#7fd88f")
     a, w, e, z = (S.boot(c("video4:1", s_) - c(k, s_)) for k, s_ in (("grid4:1", qs), ("grid4:1", wh), ("imgs4:1", qs), ("close:1", qs)))
+    ex = ('<h3>See it happen</h3><p class="cap">Two real questions, picked to show the effect. In 18 of the ' + str(len(wh)) + ' position questions the video is right and the tiled image is wrong.</p>' + T.tiles("165", "In the tiled image, the close-up of the bucket sits to the right of the tent. The likely reason for the mistake: the model reads the sheet as if it were one picture, so it answers 'right'. In the video the same close-up is a frame of its own.") +
+          T.tiles("118", "The same mistake again: the close-up of the motorcycle is in the right half of the sheet, and the model says it is on the right."))
     return (svg(1000, 300, o, "Right answers at equal tokens for the whole photo, one close-up, four views tiled in one image, four separate images and a video") +
             f'<p class="one"><b>Frames keep "where" intact. Tile the same views in one image and the model mixes up left and right.</b></p>'
-            f'<p class="cap">V*, {"first " if part else ""}{len(qs)} of 191 questions{", still running" if part else ""}, Qwen3-VL 8B, about 1,000 visual tokens in every column; all but the photo also need one pointing step. Video minus tiled image: {a[0]:+.1f} points ({a[1]:+.1f} to {a[2]:+.1f}); on left-or-right questions {w[0]:+.1f} ({w[1]:+.1f} to {w[2]:+.1f}). '
+            f'<p class="cap">V*, {"first " if part else ""}{len(qs)} of 191 questions{", still running" if part else ""}, Qwen3-VL 8B, about 1,000 visual tokens in every column; all but the photo also need one pointing step. Video minus tiled image: {a[0]:+.1f} points ({a[1]:+.1f} to {a[2]:+.1f}); on position questions, most of them \"left or right?\", {w[0]:+.1f} ({w[1]:+.1f} to {w[2]:+.1f}). '
             f'Video minus separate images: {e[0]:+.1f} ({e[1]:+.1f} to {e[2]:+.1f}). Video minus one close-up: {z[0]:+.1f} ({z[1]:+.1f} to {z[2]:+.1f}), so one good close-up is still enough on V*. More benchmarks and a second model are queued.</p>' +
             prompts([("One tiled image", "The image shows 4 views of one still photo side by side, in reading order: first the whole photo, then closer and closer to the part(s) that matter for the question.\n<question and options>"),
-                     ("Video", "The video shows 4 views of one still photo, in order: first the whole photo, then closer and closer to the part(s) that matter for the question.\n<question and options>")]))
+                     ("Video", "The video shows 4 views of one still photo, in order: first the whole photo, then closer and closer to the part(s) that matter for the question.\n<question and options>")]) + ex)
 
 
 def merged():
@@ -128,11 +131,29 @@ def merged():
     d, d1 = S.boot(R["8 films merged"] - R["Zoom-Refine"]), S.boot(R["8 films merged"] - R["One film"])
     d2 = S.boot(R["8 films merged"] - R["Photo, 4 reasonings"])
     b = ""
+    say = {"The photo": "sees the photo once, answers", "Zoom-Refine": "earlier method: points once, sees one crop", "One film": "sees only one film, from the place it pointed at", "Photo, 4 reasonings": "no film: thinks 4 times, scores averaged", "8 films merged": "sees 8 films one by one, scores averaged"}
     for n, (k, v) in enumerate(R.items()):
-        y = 8 + n * 34
-        b += text(0, y + 17, k, 15, 700, a="start") + f'<rect x="200" y="{y}" width="{7 * 100 * v.mean():.0f}" height="22" rx="4" fill="{"#7fd88f" if k.startswith("8") else "#8a95c9"}"/>' + text(212 + 700 * v.mean(), y + 17, f"{100 * v.mean():.1f}", 15, 800, a="start")
-    return (svg(1000, 254, o, "One photo becomes eight films, each film gives a score for every option, the scores are averaged") + svg(1000, 180, b, "HR-Bench 4K accuracy of the photo, Zoom-Refine, one film, four merged reasonings and eight merged films") +
-            f'<p class="one"><b>Better than Zoom-Refine, but not clearly better than one film, and it costs about 4 times the tokens.</b></p><p class="cap">HR-Bench 4K, 200 questions asked 4 times each, Qwen3-VL 8B. 8 films minus Zoom-Refine: {d[0]:+.1f} ({d[1]:+.1f} to {d[2]:+.1f}); minus one film: {d1[0]:+.1f} ({d1[1]:+.1f} to {d1[2]:+.1f}); minus 4 merged reasonings on the plain photo (ThinkMerge without films): {d2[0]:+.1f} ({d2[1]:+.1f} to {d2[2]:+.1f}). V* and ZoomBench are running.</p>')
+        y = 8 + n * 48
+        b += text(0, y + 12, k, 15, 700, a="start") + text(0, y + 30, say[k], 12.5, 400, "#aab4e2", "start") + f'<rect x="330" y="{y}" width="{6 * 100 * v.mean():.0f}" height="24" rx="4" fill="{"#7fd88f" if k.startswith("8") else "#8a95c9"}"/>' + text(342 + 600 * v.mean(), y + 18, f"{100 * v.mean():.1f}", 15, 800, a="start")
+    return (T.one_film() + svg(1000, 254, o, "One photo becomes eight films, each film gives a score for every option, the scores are averaged") + svg(1000, 248, b, "HR-Bench 4K accuracy of the photo, Zoom-Refine, one film, four merged reasonings and eight merged films") +
+            f'<p class="one"><b>Better than Zoom-Refine, but not clearly better than one film, and it costs about 4 times the tokens.</b></p><p class="cap">HR-Bench 4K, 200 questions asked 4 times each, Qwen3-VL 8B. 8 films minus Zoom-Refine: {d[0]:+.1f} ({d[1]:+.1f} to {d[2]:+.1f}); minus one film: {d1[0]:+.1f} ({d1[1]:+.1f} to {d1[2]:+.1f}); minus 4 merged reasonings on the plain photo (ThinkMerge without films): {d2[0]:+.1f} ({d2[1]:+.1f} to {d2[2]:+.1f}). On V*, 8 films get 93.2 and one film 92.1. ZoomBench is running.</p>' +
+            T.films("180", "Example 1: merging saves the answer", "The two closest films of Place 2 can read the number. They are almost 100% sure and give '5' no chance at all, while the films that cannot read it still leave a little room for '15'. So the average follows the films that really saw it. A simple majority vote would have said 5.") +
+            T.films("140", "Example 2: merging fails", "The two closest films of Place 1 read the label correctly, but Place 2 looked at the wrong sign and the wide films cannot read the label. Together they outweigh the two good films.") + gave_up())
+
+
+def gave_up():
+    """The improvement found by reading the replies: if the model points nowhere, ask only for the object."""
+    A, N = (S.load(Q8 + "_hrbench4k_askbig.jsonl")[(k, "img4+vid")] for k in ("ask", "one4m"))
+    B = json.load(open("/work3/monka/Hackt/boxes/Qwen3-VL-8B-Instruct/hrbench4k/ask_4m.json"))["res"]
+    gs = S.groups("hrbench4k", A)
+    m = lambda f: np.array([np.mean([f(q)["correct"] for q in g]) for g in gs])  # noqa: E731
+    a, b = m(lambda q: A[q]), m(lambda q: A[q] if B[q]["found"] else N[q])
+    miss = [q for q in A if not B[q]["found"]]
+    d = S.boot(b - a)
+    o = node(0, 20, 190, 60, "Asks the model", "the whole question", "#4fc1c6", "#0b1433") + arrow(194, 50, 250, 50) + node(256, 20, 190, 60, "Does it point?", "", "#1f2c66") + arrow(450, 50, 560, 50, "yes") + node(566, 20, 190, 60, "Film that place", "", "#f7e463", "#0b1433")
+    o += '<path d="M351 84V128Q351 140 363 140H418" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#ARR)"/>' + text(372, 112, "no, it gives up", 13, 400, "currentColor", "start") + node(424, 110, 250, 60, "Ask only for the object", "\"Locate the boat\"", "#4fc1c6", "#0b1433") + '<path d="M678 140Q700 140 700 120V88" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#ARR)"/>' + arrow(760, 50, 806, 50) + node(812, 20, 120, 60, "Answer", "", "#eef1ff", "#0b1433")
+    return (f'<h3>What these replies taught us{new("foi")}</h3><p class="one"><b>When the model gives up, ask a simpler question.</b> In Example 1 it wrote "cannot be determined" and pointed nowhere. Asked only to find the boat, it found it at once.</p>' + svg(1000, 178, o, "If the model points nowhere, ask it only to locate the object, then film that place") +
+            f'<p class="one"><b>HR-Bench 4K: {100 * a.mean():.1f} becomes {100 * b.mean():.1f}.</b></p><p class="cap">Gain {d[0]:+.1f} points (95% range {d[1]:+.1f} to {d[2]:+.1f}). The model gave up on {len(miss)} of {len(A)} questions there; the extra step runs only for those. On V* and ZoomBench it rarely gives up (9 of 191 and 5 of 620), and the change is too small to matter. Found while reading results on these same benchmarks, so it still needs a test on fresh data: on MME-RealWorld the model gave up on 531 of 1,919 questions, and that test is queued.</p>')
 
 
 def budget():
@@ -171,7 +192,7 @@ def build():
             ("Drawing the evidence beats describing it in words", "in counting: 8B +8.1, 4B +2.6, but 2B -6.3; zoom test", "Running", "mid"), ("One method for zooming and counting", "the model decides what to film. ZoomBench 69.0: +5.2 over Zoom-Refine. PixMo-Count 74.5: +7.7 over the photo, but 4.8 below the version made only for counting", "Works", "mid"), ("Several films, answers merged", "HR-Bench 4K 81.2 with 8 films: +3.5 over Zoom-Refine, significant; +2.0 over one film, not significant", "Promising", "mid"), ("Frames beat the same views in one image", "V*: the gain comes from left-or-right questions. Separate images do as well as a video. ZoomBench, HR-Bench 4K and a second model are next", "On V*", "ok"), ("How to spend a token budget", "frames, resolution, refinement rounds, number of films, model size", "Running", "mid"),
             ("A clear win for real video encoders", "today a tie with pictures at equal tokens", "Missing", "bad")]
     li = "".join(f'<li><span class="vd {c}">{s}</span><div><b>{esc(t)}</b>{"<span>" + esc(n) + "</span>" if n else ""}</div></li>' for t, n, s, c in todo)
-    return f'''<p class="q">What does turning a photo into a video give an AI model?</p>
+    return f'''{T.CSS}<p class="q">What does turning a photo into a video give an AI model?</p>
 <p class="big"><b>Our hypothesis:</b> the model often fails because it never gets a clear look, not because it cannot think. Let it point, let code film what it pointed at, and it answers better, with no training. <b>What helps is the evidence in the video, not the video format.</b></p>
 <h3>The key experiment: take the evidence away</h3>{causal()}
 <h3>One image or many frames, at the same cost{new('foi')}</h3>{same_tokens()}
