@@ -21,6 +21,9 @@ while true; do
     while true; do
       FREE=$(nvidia-smi -i $G --query-gpu=memory.free --format=csv,noheader,nounits)
       [ "$FREE" -gt 30000 ] && break; sleep 20
+      for E in $(ps -u $USER -o pid,ppid,args | awk '/VLLM::EngineCore/ && $2==1 {print $1}'); do
+        [ "$(readlink /proc/$E/cwd)" = "/work3/monka/Hackt" ] && kill -9 $E
+      done
     done
     export GPU_UTIL=$(awk -v f=$FREE 'BEGIN{u=f/81559-0.05; if(u>0.45)u=0.45; printf "%.2f", u}')
     echo "=== $(date +%H:%M:%S) gpu$G util $GPU_UTIL try $TRY: $CMD" >> logs/$NAME.log

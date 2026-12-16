@@ -11,7 +11,7 @@ import stats as S
 M = sys.argv[1]
 Q = f"results/Qwen3-VL-{M}-Instruct_mmerw"
 its = {x["qid"]: x for x in map(json.loads, open("benchdata/mmerw/items.jsonl"))}
-A, U = S.load(Q + "_askbig.jsonl"), S.load(Q + "_upsample.jsonl")
+A, U = S.load(Q + "_askbig.jsonl"), S.load(Q + "_upsample.jsonl", Q + "_upsample2.jsonl")
 Z = {r["qid"]: r for r in map(json.loads, open(Q + "_baselines.jsonl")) if r["method"] == "zoomrefine4"}
 tour, crop = A[("ask", "img4+vid")], A[("ask", "img4+crop")]
 assert len(tour) == len(crop) == len(Z) == len(its)

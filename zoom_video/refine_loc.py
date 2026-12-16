@@ -536,7 +536,7 @@ def metrics(res, part=None):
     part: None = all, 0 = dev (even question ids), 1 = held-out (odd)."""
     hb, hv, iou = [], [], []
     for i, it in enumerate(ALL):
-        if part is not None and int(it["qid"]) % 2 != part:
+        if part is not None and int(re.findall(r"\d+", str(it["qid"]))[-1]) % 2 != part:
             continue
         if not it["gt"]:
             continue
