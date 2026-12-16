@@ -10,11 +10,17 @@ import stats as S
 
 Q = "results/Qwen3-VL-8B-Instruct"
 BOX = "boxes/Qwen3-VL-8B-Instruct/"
-NAME = {"vstar": "V*", "zoombench": "ZoomBench", "hrbench4k": "HR-Bench 4K", "hrbench8k": "HR-Bench 8K", "mmerw": "MME-RealWorld"}
+NAME = {"vstar": "V*", "zoombench": "ZoomBench", "hrbench4k": "HR-Bench 4K", "hrbench8k": "HR-Bench 8K", "mmerw": "MME-RealWorld", "mmerw_fair": "MME-RealWorld, stricter"}
+# mmerw_fair: the answer "(E) not in the image" is forbidden for every method (it is right on 51 of 1,919 questions, but picked hundreds of times)
 
 
 def load(n):
     """{method: {question: row}} and the groups of questions that belong together."""
+    if n == "mmerw_fair":
+        D, gs, found = load("mmerw")
+        D["Zoom-Refine"] = {**D["Zoom-Refine"], **{r["qid"]: r for r in map(json.loads, open(f"{Q}_mmerwz_baselines.jsonl"))}}
+        ban = lambda r: dict(r, correct=int(max((k for k in r["dist"] if k != "E"), key=lambda k: r["dist"][k]) == r["label"])) if "dist" in r else r  # noqa: E731
+        return {k: {q: ban(r) for q, r in d.items()} for k, d in D.items()}, gs, found
     b = "" if n == "vstar" else "_" + n
     found = {q: r["found"] for q, r in json.load(open(BOX + (n + "/" if b else "") + "ask_4m.json"))["res"].items()}
     A = S.load(f"{Q}{b}_askbig.jsonl")
@@ -71,7 +77,8 @@ def table():
             if k != "ours":
                 x, m, ci = diff(D["no simpler question" if k == "close-ups" else "ours"], D[k], gs, hr)
                 T[n]["d"][k] = ci
-                P[k].append((n, x, m))
+                if n != "mmerw":                          # pooled numbers use the stricter version
+                    P[k].append((n, x, m))
     rng, pool = np.random.default_rng(0), {}
     for k, v in P.items():
         N = sum(m.sum() for _, _, m in v)

@@ -30,3 +30,4 @@ for k in D:
     print(f"  {k:24s} as is {M.acc(D[k]):.1f} | E forbidden {M.acc(B[k]):.1f}")
 for x, y in (("first version", "Zoom-Refine"), ("with simpler question", "Zoom-Refine"), ("with simpler question", "first version"), ("first version", "close-ups")) + tuple(("with simpler question", k) for k in D if k.startswith("plain")):
     print(f"  E forbidden, {x} minus {y}: %+.1f [%+.1f, %+.1f]" % M.test(B[x], B[y]))
+json.dump(dict(ours=float(M.acc(B["with simpler question"])), zr=float(M.acc(B["Zoom-Refine"])), d=[float(x) for x in M.test(B["with simpler question"], B["Zoom-Refine"])]), open("results/ban.json", "w"))

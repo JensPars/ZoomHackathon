@@ -220,12 +220,9 @@ def build():
     res = "".join(f'<section><h4>{nm[n]} <small>{t["n"]:,} questions</small></h4>' + "".join(hbar(l, t["acc"][k], c) for k, l, c in order if k in t["acc"]) + "</section>" for n, t in T.items())
     zr = pool["Zoom-Refine"]
     plain = pool["photo, as sharp as possible"]
-    nb = len(T)
-    ban = ""
-    f = "/work3/monka/Hackt/results/ban.json"
-    if os.path.exists(f):
-        B = json.load(open(f))
-        ban = f' If that answer is forbidden for every method, Point and Film scores {B["ours"]:.1f} and Zoom-Refine {B["zr"]:.1f}: {sg(B["d"])}.'
+    nb = len(T) - 1                                       # the stricter version is the same benchmark
+    m1, m2 = T["mmerw"]["d"]["Zoom-Refine"], T["mmerw_fair"]["d"]["Zoom-Refine"]
+    ban = f"With that answer forbidden for every method (“stricter”), our lead over Zoom-Refine shrinks from {m1[0]:+.1f} to {sg(m2)}" + (", so on this benchmark alone it is not certain." if m2[1] <= 0 else ".")
     parts = [("Film instead of still close-ups", pool["close-ups"]), ("The simpler question when it points nowhere", pool["no simpler question"])]
     k = 300 / max(p["d"][2] for _, p in parts)
     pt = "".join(f'<div class="part"><h4>{esc(n)}</h4><p class="big">{p["d"][0]:+.1f}</p><svg viewBox="0 0 320 22" aria-hidden="true"><rect x="0" y="4" width="{p["d"][0] * k:.0f}" height="12" rx="3" fill="var(--model)"/><path d="M{p["d"][1] * k:.0f} 10H{p["d"][2] * k:.0f}" stroke="var(--ink)" stroke-width="2"/></svg><p class="cap">points, 95% range {p["d"][1]:+.1f} to {p["d"][2]:+.1f}, {p["n"]:,} questions</p></div>' for n, p in parts)
@@ -237,8 +234,8 @@ def build():
     for a, b in dict(HERO=hero, PIPE=pipeline(), EXAMPLES=ex, SAME=same, SAMEBARS=st, ERASE=erase, RESULTS=res, PARTS=pt, COST=ct).items():
         page = page.replace(f"<!--{a}-->", b)
     nums = dict(ZRD=f"{zr['d'][0]:+.1f}", ZRCI=sg(zr["d"]), ZRN=f"{zr['n']:,}", NB=("zero one two three four five six".split())[nb], PLD=sg(plain["d"]), PLN=f"{plain['n']:,}", SAMEPH=f"{ci['photo:1'][0]:+.0f}", SAMEPHCI=sg(ci["photo:1"]), SAMEGRCI=sg(ci["grid4:1"]), SAMEIMG=sg(ci["imgs4:1"]), SAMECL=sg(ci["close:1"]), SAMEN=f"{nsame:,}",
-                OTHER=other, BAN=ban, GAVE="; ".join(f"{nm[n]} {t['gave_up']:.0f}%" for n, t in T.items()), TIES=", ".join(nm[n] for n, t in T.items() if "photo, as sharp as possible" in t["d"] and t["d"]["photo, as sharp as possible"][1] <= 0),
-                NOPLAIN=", ".join(nm[n] for n, t in T.items() if "photo, as sharp as possible" not in t["acc"]))
+                OTHER=other, BAN=ban, GAVE="; ".join(f"{nm[n]} {t['gave_up']:.0f}%" for n, t in T.items() if n != "mmerw_fair"), TIES=" and ".join(nm[n] for n, t in T.items() if n != "mmerw" and "photo, as sharp as possible" in t["d"] and t["d"]["photo, as sharp as possible"][1] <= 0),
+                NOPLAIN=", ".join(nm[n] for n, t in T.items() if n != "mmerw_fair" and "photo, as sharp as possible" not in t["acc"]))
     nums["NOPLAINTXT"] = f"The photo-only runs for {nums['NOPLAIN']} are still going." if nums["NOPLAIN"] else ""
     for a, b in nums.items():
         page = page.replace("{{" + a + "}}", str(b))
