@@ -285,11 +285,13 @@ def build():
     # main results
     order = (("photo, as sharp as possible", "Sharpest photo", ""), ("ZoomEye", "ZoomEye", ""), ("Zoom-Refine", "Zoom-Refine", ""), ("ours", "Point and Film", "us"))
     res = "".join(f'<section><h4>{nm[n]} <small>{t["n"]:,} questions</small></h4>' + "".join(hbar(l, t["acc"][k], c) for k, l, c in order if k in t["acc"]) + "</section>" for n, t in T.items())
-    seen = {"vstar": (("LazyMCoT", 91.1), ("Plan, score, loop", 92.7)), "hrbench4k": (("LazyMCoT", 80.4), ("Plan, score, loop", 83.1)), "hrbench8k": (("LazyMCoT", 77.4),)}
+    seen = {"vstar": (("LazyMCoT", 91.1), ("Plan, score, loop", 95.3)), "zoombench": (("Plan, score, loop", 60.8),), "hrbench4k": (("LazyMCoT", 80.4), ("Plan, score, loop", 83.1)), "hrbench8k": (("LazyMCoT", 77.4),)}     # plan, score, loop: the better of its two stopping rules on each benchmark
     res = mme = ""
     for n, t in T.items():
         b = [(l, t["acc"][k], c, "") for k, l, c in order if k in t["acc"]]
         b[-1:-1] = [(l, v_, "", "reported, not re-run") for l, v_ in seen.get(n, ())]
+        if "tile search + film" in t["acc"]:
+            b[-1:-1] = [("Tile search + film", t["acc"]["tile search + film"], "", "our slower variant")]
         sec_ = f'<section><h4>{nm[n]} <small>{t["n"]:,} questions{"" if "several" in t["acc"] else "; thinking step not run yet"}</small></h4>' + "".join(hbar(l, v_, c, s_) for l, v_, c, s_ in b) + "</section>"
         if n.startswith("mmerw"):
             mme += sec_
@@ -303,8 +305,8 @@ def build():
     parts = [("Film instead of still close-ups", pool["close-ups"]), ("The simpler question when it points nowhere", pool["no simpler question"]), ("Thinking first when there are several places", pool["film, no thinking"])]
     k = 300 / max(p["d"][2] for _, p in parts)
     pt = "".join(f'<div class="part"><h4>{esc(n)}</h4><p class="big">{p["d"][0]:+.1f}</p><svg viewBox="0 0 320 22" aria-hidden="true"><rect x="0" y="4" width="{p["d"][0] * k:.0f}" height="12" rx="3" fill="var(--model)"/><path d="M{p["d"][1] * k:.0f} 10H{p["d"][2] * k:.0f}" stroke="var(--ink)" stroke-width="2"/></svg><p class="cap">points, 95% range {p["d"][1]:+.1f} to {p["d"][2]:+.1f}, {p["n"]:,} questions</p></div>' for n, p in parts)
-    cost = [("Zoom-Refine", sec("zoomrefine"), tok("zoomrefine"), ""), ("ZoomEye", sec("zoomeye"), tok("zoomeye"), ""), ("Point and Film", sec("ask_find", "ask_big"), tok("ask_find", "ask_big"), "us"), ("Sharpest photo", sec("plain_16"), tok("plain_16"), "")]
-    ct = "".join(f'<div class="hb {c}"><span>{n}<small>{t:,.0f} tokens</small></span><i><b style="width:{100 * s / 3.6:.0f}%"></b></i><em>{s:.1f} s</em></div>' for n, s, t, c in cost)
+    cost = [("Tile search + film", sec("tiles_find", "tiles_tour"), tok("tiles_find", "tiles_tour"), ""), ("Zoom-Refine", sec("zoomrefine"), tok("zoomrefine"), ""), ("ZoomEye", sec("zoomeye"), tok("zoomeye"), ""), ("Point and Film", sec("ask_find", "ask_big"), tok("ask_find", "ask_big"), "us"), ("Sharpest photo", sec("plain_16"), tok("plain_16"), "")]
+    ct = "".join(f'<div class="hb {c}"><span>{n}<small>{t:,.0f} tokens</small></span><i><b style="width:{100 * s / 5.2:.0f}%"></b></i><em>{s:.1f} s</em></div>' for n, s, t, c in cost)
 
     ex = "".join(example(*x, data) for x in EX)
     page = open("/work3/monka/Hackt/onepage_template.html").read()
@@ -324,6 +326,7 @@ def build():
     nums["SEV"] = "; ".join(f"{nm[n]} {t['acc']['several']:.0f}%" for n, t in T.items() if "several" in t["acc"])
     nums["FULL"] = ", ".join(nm[n] for n, t in T.items() if "several" in t["acc"])
     nums["PLDN"] = f"{plain['d'][0]:+.1f}"
+    nums["TILE"] = sg(pool["tile search + film"]["d"])
     nums["MMEPL"], nums["MMEPT"] = (sg(T[k]["d"]["photo, as sharp as possible"]) for k in ("mmerw_fair", "mmerw"))
     nums["NOPLAINTXT"] = f"The photo-only runs for {nums['NOPLAIN']} are still going." if nums["NOPLAIN"] else ""
     for a, b in nums.items():

@@ -41,6 +41,9 @@ def load(n):
         if ok and (k.endswith("size") or len(ok) > 1):    # the best plain version on this benchmark
             D[k] = max(ok, key=lambda d: sum(r["correct"] for r in d.values()))
     D["version 1"] = D["ours"]
+    t = S.load(*[f for f in (f"{Q}{b}_loc.jsonl", f"{Q}{b}_loctiles.jsonl") if os.path.exists(f)]).get(("tiles", "img+vid"), {})
+    if len(t) == len(film):                               # our slower variant: look at every part of the photo, then the same kind of film
+        D["tile search + film"] = t
     pf = f"{Q}_pf_{n}_think.jsonl"
     if os.path.exists(pf):                                # version 2: think when there are several places (rule of PREREG_think.md)
         import route
