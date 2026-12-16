@@ -146,6 +146,32 @@ for x, w, t, v, c in ((128, 270, "Normal photo", "84%", INK), (500, 376, "Enlarg
 s += p(128, 826, 766, "Just making the photo bigger already gives 9 points. Beat that one, not only the normal photo.", 30, 400, "#3d3d3a", lh=1.35) + p(1012, 826, 766, "Same score. The close views help, not the video itself. So do not praise video too early.", 30, 400, "#3d3d3a", lh=1.35)
 S["pf-m7-rules"] = s + src("Percent of right answers on V*, Qwen3-VL 8B. Enlarged means 16 megapixels."), "Rule 1: our first gains on V* looked much bigger because we only compared with the normal photo. Rule 2: over three benchmarks the difference between video and separate pictures is 0.1 points."
 
+# other tasks
+DG = {1: "M-4 -6L1 -10V10", 2: "M-6 -5Q-5 -10 0 -10Q6 -10 6 -4Q6 0 -6 10H7", 3: "M-6 -10H6L-1 -2Q7 -2 6 4Q4 11 -7 8"}
+fr = ""
+for k in range(3):
+    x = 14 + k * 180
+    fr += f'<rect x="{x}" y="34" width="166" height="132" fill="#eaf5ff"/>'
+    for n, (cx, cy) in enumerate(((36, 40), (126, 34), (58, 98), (134, 96)), 1):
+        on = n <= k + 1
+        fr += f'<circle cx="{x + cx}" cy="{34 + cy}" r="25" fill="{AMB if on else "#c9d1de"}" stroke="{INK}" stroke-width="3"/>' + (f'<path transform="translate({x + cx} {34 + cy})" d="{DG[n]}" fill="none" stroke="{INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>' if on else "")
+film3 = f'<rect x="0" y="0" width="554" height="200" rx="10" fill="{INK}"/>' + "".join(f'<rect x="{12 + q * 28}" y="{yy}" width="14" height="12" rx="3" fill="#ffffff" opacity="0.85"/>' for q in range(19) for yy in (11, 177)) + fr
+cam = lambda x, y, w, h: f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="none" stroke="#e23c1e" stroke-width="5"/>'  # noqa: E731
+chart = f'<path d="M14 6V134H176" fill="none" stroke="{INK}" stroke-width="4"/>' + "".join(f'<rect x="{26 + q * 37}" y="{132 - h}" width="26" height="{h}" fill="{BLUE}"/>' for q, h in enumerate((54, 96, 38, 78))) + cam(20, 70, 38, 66) + f'<path d="M64 44Q84 12 98 24" fill="none" stroke="#e23c1e" stroke-width="4" marker-end="url(#ARR)"/>'
+wire = f'<path d="M10 116C50 116 40 30 80 34S104 112 138 96S158 30 174 22" fill="none" stroke="{BLUE}" stroke-width="7"/><path d="M10 40C60 60 90 130 174 118" fill="none" stroke="{BAR}" stroke-width="7"/>' + cam(8, 92, 40, 40) + cam(64, 14, 40, 40) + cam(136, 6, 40, 40)
+diff = view(2, 4, 116, 87, "30 14 100 75") + view(62, 50, 116, 87, "30 14 100 75", '<rect x="60" y="58" width="14" height="13" fill="#ffd54a"/>') + f'<path d="M132 16Q166 14 166 40" fill="none" stroke="#e23c1e" stroke-width="5" marker-end="url(#ARR)"/>'
+doc = f'<rect x="24" y="3" width="132" height="134" rx="6" fill="#ffffff" stroke="{INK}" stroke-width="4"/>' + "".join(f'<rect x="40" y="{20 + q * 18}" width="{w}" height="8" fill="{BAR}"/>' for q, w in enumerate((98, 86, 98, 72, 98, 60))) + cam(32, 48, 116, 28)
+s = top("Next: try other tasks", "Counting worked. The same trick, code draws a short film, may help wherever looking is hard.")
+s += f'  <div style="position:absolute; left:128px; top:316px; width:614px; height:582px; background:#e6f5ec; border-radius:24px"></div>\n'
+TK = ((774, 316, "Charts", "Move from bar to bar, then add up or compare.", chart, "A bar chart with a camera frame moving from bar to bar"), (1295, 316, "Maps and wires", "Follow one line to its end.", wire, "Camera frames following a line"), (774, 619, "Spot the difference", "Flick between two pictures. No clear win yet.", diff, "Two nearly equal pictures with an arrow between them"), (1295, 619, "Long documents", "Read line by line instead of the whole page.", doc, "A page with a camera frame on one line"))
+for x, y, *_ in TK:
+    s += f'  <div style="position:absolute; left:{x}px; top:{y}px; width:497px; height:279px; background:{SOFT}; border-radius:24px"></div>\n'
+s += p(158, 336, 360, "Counting", 46, 700, INK) + pill(552, 342, 160, 52, "worked", GREEN, size=28) + svg(158, 420, 554, 200, film3, "Three film frames: the objects get the numbers 1, 2, 3 one after another")
+s += p(158, 640, 554, "67% &#8594; 79%", 80, 700, GREEN, lh=1.1) + p(158, 744, 554, "Code puts 1, 2, 3 on the objects, one after another. The model reads the last number. It breaks above about 20 objects.", 29, 400, "#3d3d3a", lh=1.35)
+for x, y, t, d, ic_, lb in TK:
+    s += svg(x + 24, y + 26, 184, 142, ic_, lb) + p(x + 228, y + 26, 250, t, 34, 700, INK, lh=1.15) + p(x + 24, y + 186, 450, d, 28, 400, "#3d3d3a", lh=1.3) + (pill(x + 228, y + 116, 160, 46, "tried once", AMB, INK, 26) if t.startswith("Spot") else pill(x + 228, y + 116, 120, 46, "to try", BLUE, size=26))
+S["pf-m8-tasks"] = s + src("Counting: PixMo-Count, Qwen3-VL 8B, best plain photo against numbered film. It will not help everywhere: we saw no gain on TreeBench (hard reasoning)."), "Counting in numbers: PixMo-Count 66.8 with the best plain photo, 79.2 with the numbered film. CountQA 28.9 to 44.8, but only 19 percent above 20 objects. Charts, maps and documents are ideas, not tested. For spot the difference we flicked between two pictures: a small gain over the strict control, but showing both pictures twice did as well."
+
 for k, (body, note) in S.items():
     open(f"{OUT}/{k}.html", "w").write(f'<section id="{k}" style="background:#ffffff">\n{body}  <aside>{html.escape(note)}</aside>\n</section>\n')
     print(k, len(body), "bytes,", len(re.findall("position:absolute", body)), "pinned")
