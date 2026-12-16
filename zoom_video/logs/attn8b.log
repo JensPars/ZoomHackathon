@@ -1,0 +1,12 @@
+Loading weights:   0%|          | 0/750 [00:00<?, ?it/s]Loading weights: 100%|██████████| 750/750 [00:00<00:00, 12687.00it/s]
+[3s] 1/191
+[51s] 21/191
+[87s] 41/191
+[137s] 61/191
+[171s] 81/191
+[223s] 101/191
+[259s] 121/191
+[318s] 141/191
+[370s] 161/191
+[426s] 181/191
+Qwen3-VL-8B-Instruct attention px=1048576 topk=16: GT centre in top-1 seed view 82.4%, in any of top-3 93.1%  (442s)

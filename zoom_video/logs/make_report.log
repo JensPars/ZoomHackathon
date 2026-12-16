@@ -1,0 +1,19 @@
+example 120 both zooms fix greedy 16 frames
+example 4 both zooms fix greedy 14 frames
+example 9 both zooms fix greedy 14 frames
+example 126 only the video fixes greedy 16 frames
+example 138 only the video fixes greedy 16 frames
+example 154 only the video fixes greedy 16 frames
+example 159 only the image fixes greedy 16 frames
+example 142 both zooms break a correct greedy answer 16 frames
+example 24 the video breaks a correct answer 16 frames
+example 124 the image breaks a correct answer 14 frames
+example 139 all three wrong 16 frames
+example 59 all three wrong 14 frames
+shuffle example 4 typical: in order right, shuffled frames wrong, shuffled pairs right
+shuffle example 34 typical: in order right, shuffled frames wrong, shuffled pairs right
+shuffle example 60 typical: in order right, shuffled frames wrong, shuffled pairs right
+shuffle example 146 typical: in order right, shuffled frames wrong, shuffled pairs right
+shuffle example 120 counter-example: shuffled pairs wrong
+shuffle example 142 counter-example: shuffled pairs wrong
+wrote /work3/monka/Hackt/report examples 12 size MB 57.53135

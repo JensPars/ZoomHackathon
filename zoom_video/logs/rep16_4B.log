@@ -1,0 +1,10 @@
+W1215 17:01:49.739000 547849 torch/_opaque_base.py:6] torch._opaque_base is deprecated, use torch._custom_class_base instead
+W1215 17:01:49.740000 547849 torch/_library/opaque_object.py:288] register_opaque_type is deprecated, use register_custom_class instead
+W1215 17:01:49.741000 547849 torch/_library/opaque_object.py:211] typ='value' is deprecated, use typ='constant' instead
+(MainProcess pid=547849) INFO 12-15 17:01:59 [startup.py:96] non-default args: {'max_model_len': 32768, 'gpu_memory_utilization': 0.45, 'max_num_seqs': 8, 'disable_log_stats': True, 'limit_mm_per_prompt': {'image': 48, 'video': 1}, 'model': 'Qwen/Qwen3-VL-4B-Instruct'}
+(MainProcess pid=547849) INFO 12-15 17:02:00 [model.py:761] Resolved architecture: Qwen3VLForConditionalGeneration
+(MainProcess pid=547849) INFO 12-15 17:02:00 [model.py:2214] Using max model len 32768
+Fetching 12 files:   0%|          | 0/12 [00:00<?, ?it/s]Fetching 12 files: 100%|██████████| 12/12 [00:00<00:00, 1646.39it/s]
+(MainProcess pid=547849) INFO 12-15 17:02:01 [scheduler.py:354] Chunked prefill is enabled with max_num_batched_tokens=16384.
+Parse safetensors files:   0%|          | 0/2 [00:00<?, ?it/s]Parse safetensors files:  50%|█████     | 1/2 [00:00<00:00,  2.41it/s]Parse safetensors files: 100%|██████████| 2/2 [00:00<00:00,  4.74it/s]
+(MainProcess pid=547849) INFO 12-15 17:02:01 [kernel.py:517] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])

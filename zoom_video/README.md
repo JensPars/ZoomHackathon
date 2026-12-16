@@ -1,6 +1,6 @@
 # Zoom video vs zoomed-in image on V* (Qwen3-VL 2B / 4B / 8B)
 
-> **Final method and results: Point and Film.** Open `onepage/index.html`. To reproduce every number: [`REPRODUCE.md`](REPRODUCE.md). Every finding, including what failed: [`FINDINGS.md`](FINDINGS.md).
+> **Final method and results: Point and Film.** Open `onepage/index.html`. To reproduce every number: [`REPRODUCE.md`](REPRODUCE.md). Every finding, including what failed: [`FINDINGS.md`](FINDINGS.md). To continue the work: [`CONTINUE.md`](CONTINUE.md).
 > Qwen3-VL 8B: V\* 94.8, ZoomBench 66.8, HR-Bench 4K 85.4, HR-Bench 8K 83.5. Everything below is the history of the project.
 
 Does showing a VLM a code-rendered video of an image (every pixel real) beat showing it images? First tests on V*Bench (191 questions), Qwen3-VL Instruct in vLLM, one greedy pass, answer constrained to the option letters.

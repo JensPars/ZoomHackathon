@@ -1,0 +1,22 @@
+/work3/monka/Hackt/.overlay_tf/transformers/utils/hub.py:110: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.
+  warnings.warn(
+A new version of the following files was downloaded from https://huggingface.co/MCG-NJU/VideoChat3-4B:
+- processing_videochat3.py
+. Make sure to double-check they do not contain any added malicious code. To avoid downloading new versions of the code file, you can pin a revision.
+A new version of the following files was downloaded from https://huggingface.co/MCG-NJU/VideoChat3-4B:
+- configuration_videochat3.py
+. Make sure to double-check they do not contain any added malicious code. To avoid downloading new versions of the code file, you can pin a revision.
+A new version of the following files was downloaded from https://huggingface.co/MCG-NJU/VideoChat3-4B:
+- modeling_videochat3.py
+. Make sure to double-check they do not contain any added malicious code. To avoid downloading new versions of the code file, you can pin a revision.
+🚨 `image_grid_thw` is part of VideoChat3ForConditionalGeneration.forward's signature, but not documented. Make sure to add it to the docstring of the function in /work3/monka/.CACHE/modules/transformers_modules/MCG_hyphen_NJU/VideoChat3_hyphen_4B/9f6107bdfee9686dfe493444022f5cf79a1a6acf/modeling_videochat3.py.
+🚨 `video_grid_thw` is part of VideoChat3ForConditionalGeneration.forward's signature, but not documented. Make sure to add it to the docstring of the function in /work3/monka/.CACHE/modules/transformers_modules/MCG_hyphen_NJU/VideoChat3_hyphen_4B/9f6107bdfee9686dfe493444022f5cf79a1a6acf/modeling_videochat3.py.
+Fetching 3 files:   0%|          | 0/3 [00:00<?, ?it/s]Fetching 3 files:  33%|███▎      | 1/3 [00:08<00:17,  8.86s/it]Fetching 3 files:  67%|██████▋   | 2/3 [00:17<00:08,  8.85s/it]Fetching 3 files: 100%|██████████| 3/3 [00:24<00:00,  8.20s/it]Fetching 3 files: 100%|██████████| 3/3 [00:24<00:00,  8.20s/it]
+Loading checkpoint shards:   0%|          | 0/3 [00:00<?, ?it/s]Loading checkpoint shards:  33%|███▎      | 1/3 [00:03<00:06,  3.37s/it]Loading checkpoint shards:  67%|██████▋   | 2/3 [00:06<00:03,  3.01s/it]Loading checkpoint shards: 100%|██████████| 3/3 [00:06<00:00,  1.75s/it]Loading checkpoint shards: 100%|██████████| 3/3 [00:06<00:00,  2.12s/it]
+photo 1392 {'attention_mask': (1, 1392), 'pixel_values': (5376, 588), 'image_grid_thw': (1, 3)} most likely token: '(A'
+crops 1675 {'attention_mask': (1, 1675), 'pixel_values': (6312, 588), 'image_grid_thw': (2, 3)} most likely token: '(A'
+stills 2401 {'attention_mask': (1, 2401), 'pixel_values': (9120, 588), 'image_grid_thw': (5, 3)} most likely token: '(A'
+allstills 5305 {'attention_mask': (1, 5305), 'pixel_values': (20352, 588), 'image_grid_thw': (17, 3)} most likely token: 'A'
+held 2398 {'attention_mask': (1, 2398), 'pixel_values': (5376, 588), 'image_grid_thw': (1, 3), 'pixel_values_videos': (14976, 588), 'video_grid_thw': (1, 3)} most likely token: '(A'
+shuffled 2398 {'attention_mask': (1, 2398), 'pixel_values': (5376, 588), 'image_grid_thw': (1, 3), 'pixel_values_videos': (14976, 588), 'video_grid_thw': (1, 3)} most likely token: '(A'
+flow 2398 {'attention_mask': (1, 2398), 'pixel_values': (5376, 588), 'image_grid_thw': (1, 3), 'pixel_values_videos': (14976, 588), 'video_grid_thw': (1, 3)} most likely token: '(A'

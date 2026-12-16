@@ -1,0 +1,29 @@
+=== 11:37:46 gpu1 util 0.45 try 1:  PYTHONPATH=/work3/monka/Hackt/.overlay_tf python phases.py --n 6 --budget 0.25 --out smoke
+/work3/monka/Hackt/.overlay_tf/transformers/utils/hub.py:110: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.
+  warnings.warn(
+A new version of the following files was downloaded from https://huggingface.co/MCG-NJU/VideoChat3-4B:
+- processing_videochat3.py
+. Make sure to double-check they do not contain any added malicious code. To avoid downloading new versions of the code file, you can pin a revision.
+A new version of the following files was downloaded from https://huggingface.co/MCG-NJU/VideoChat3-4B:
+- configuration_videochat3.py
+. Make sure to double-check they do not contain any added malicious code. To avoid downloading new versions of the code file, you can pin a revision.
+A new version of the following files was downloaded from https://huggingface.co/MCG-NJU/VideoChat3-4B:
+- modeling_videochat3.py
+. Make sure to double-check they do not contain any added malicious code. To avoid downloading new versions of the code file, you can pin a revision.
+🚨 `image_grid_thw` is part of VideoChat3ForConditionalGeneration.forward's signature, but not documented. Make sure to add it to the docstring of the function in /work3/monka/.CACHE/modules/transformers_modules/MCG_hyphen_NJU/VideoChat3_hyphen_4B/9f6107bdfee9686dfe493444022f5cf79a1a6acf/modeling_videochat3.py.
+🚨 `video_grid_thw` is part of VideoChat3ForConditionalGeneration.forward's signature, but not documented. Make sure to add it to the docstring of the function in /work3/monka/.CACHE/modules/transformers_modules/MCG_hyphen_NJU/VideoChat3_hyphen_4B/9f6107bdfee9686dfe493444022f5cf79a1a6acf/modeling_videochat3.py.
+Loading checkpoint shards:   0%|          | 0/3 [00:00<?, ?it/s]Loading checkpoint shards:  33%|███▎      | 1/3 [00:01<00:02,  1.25s/it]Loading checkpoint shards:  67%|██████▋   | 2/3 [00:02<00:01,  1.02s/it]Loading checkpoint shards: 100%|██████████| 3/3 [00:02<00:00,  1.36it/s]
+img tokens 384 most likely: '(A'
+hold tokens 397 most likely: '(A'
+phase tokens 397 most likely: '(A'
+jitter tokens 397 most likely: '(A'
+parts tokens 403 most likely: '(A'
+big tokens 1392 most likely: '(A'
+
+VideoChat3-4B_phases_vstar_0.25mp_n6: 6 questions
+  img      50.0  tok   379   vs hold +0.0 [+0.0, +0.0]
+  hold     50.0  tok   392   vs img +0.0 [+0.0, +0.0]
+  phase    50.0  tok   392   vs img +0.0 [+0.0, +0.0]   vs hold +0.0 [+0.0, +0.0]
+  jitter   50.0  tok   392   vs img +0.0 [+0.0, +0.0]   vs hold +0.0 [+0.0, +0.0]
+  parts    50.0  tok   398   vs img +0.0 [+0.0, +0.0]   vs hold +0.0 [+0.0, +0.0]
+  big      66.7  tok  1372   vs img +16.7 [+0.0, +50.0]   vs hold +16.7 [+0.0, +50.0]

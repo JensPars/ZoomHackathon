@@ -1,0 +1,17 @@
+{"_cfg": {"model": "MCG-NJU/VideoChat3-4B", "n": 4, "T": 16, "arms": "photo,crops,stills,allstills,held,shuffled,flow", "frame_px": 200704, "suffix": "_t", "out": "smoke"}}
+{"qid": "0", "cat": "direct_attributes", "label": "A", "src": "gt", "arm": "photo", "nbox": 1, "pred": "A", "correct": 1, "ptok": 1392, "top": "(A"}
+{"qid": "0", "cat": "direct_attributes", "label": "A", "src": "gt", "arm": "crops", "nbox": 1, "pred": "A", "correct": 1, "ptok": 1675, "top": "(A"}
+{"qid": "0", "cat": "direct_attributes", "label": "A", "src": "gt", "arm": "stills", "nbox": 1, "pred": "A", "correct": 1, "ptok": 2401, "top": "(A"}
+{"qid": "0", "cat": "direct_attributes", "label": "A", "src": "gt", "arm": "allstills", "nbox": 1, "pred": "A", "correct": 1, "ptok": 5305, "top": "A"}
+{"qid": "0", "cat": "direct_attributes", "label": "A", "src": "gt", "arm": "held", "nbox": 1, "pred": "A", "correct": 1, "ptok": 2398, "top": "(A"}
+{"qid": "0", "cat": "direct_attributes", "label": "A", "src": "gt", "arm": "shuffled", "nbox": 1, "pred": "A", "correct": 1, "ptok": 2398, "top": "(A"}
+{"qid": "0", "cat": "direct_attributes", "label": "A", "src": "gt", "arm": "flow", "nbox": 1, "pred": "A", "correct": 1, "ptok": 2398, "top": "(A"}
+{"_done": ["0"], "extra": {}}
+{"qid": "1", "cat": "direct_attributes", "label": "C", "src": "gt", "arm": "photo", "nbox": 1, "pred": "C", "correct": 1, "ptok": 1397, "top": "C"}
+{"qid": "1", "cat": "direct_attributes", "label": "C", "src": "gt", "arm": "crops", "nbox": 1, "pred": "C", "correct": 1, "ptok": 1674, "top": "(C"}
+{"qid": "1", "cat": "direct_attributes", "label": "C", "src": "gt", "arm": "stills", "nbox": 1, "pred": "C", "correct": 1, "ptok": 2382, "top": "(C"}
+{"qid": "1", "cat": "direct_attributes", "label": "C", "src": "gt", "arm": "allstills", "nbox": 1, "pred": "C", "correct": 1, "ptok": 5214, "top": "(C"}
+{"qid": "1", "cat": "direct_attributes", "label": "C", "src": "gt", "arm": "held", "nbox": 1, "pred": "C", "correct": 1, "ptok": 2379, "top": "(C"}
+{"qid": "1", "cat": "direct_attributes", "label": "C", "src": "gt", "arm": "shuffled", "nbox": 1, "pred": "C", "correct": 1, "ptok": 2379, "top": "(C"}
+{"qid": "1", "cat": "direct_attributes", "label": "C", "src": "gt", "arm": "flow", "nbox": 1, "pred": "C", "correct": 1, "ptok": 2379, "top": "(C"}
+{"_done": ["1"], "extra": {}}

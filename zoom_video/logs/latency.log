@@ -1,0 +1,840 @@
+W1216 10:12:46.134000 1463468 torch/_opaque_base.py:6] torch._opaque_base is deprecated, use torch._custom_class_base instead
+W1216 10:12:46.135000 1463468 torch/_library/opaque_object.py:288] register_opaque_type is deprecated, use register_custom_class instead
+W1216 10:12:46.136000 1463468 torch/_library/opaque_object.py:211] typ='value' is deprecated, use typ='constant' instead
+(MainProcess pid=1463468) INFO 12-16 10:13:10 [startup.py:96] non-default args: {'max_model_len': 32768, 'gpu_memory_utilization': 0.85, 'disable_log_stats': True, 'limit_mm_per_prompt': {'image': 48, 'video': 1}, 'model': 'Qwen/Qwen3-VL-8B-Instruct'}
+(MainProcess pid=1463468) INFO 12-16 10:13:10 [model.py:761] Resolved architecture: Qwen3VLForConditionalGeneration
+(MainProcess pid=1463468) INFO 12-16 10:13:10 [model.py:2214] Using max model len 32768
+Fetching 12 files:   0%|          | 0/12 [00:00<?, ?it/s]Fetching 12 files: 100%|██████████| 12/12 [00:00<00:00, 1640.11it/s]
+(MainProcess pid=1463468) INFO 12-16 10:13:12 [scheduler.py:354] Chunked prefill is enabled with max_num_batched_tokens=16384.
+(MainProcess pid=1463468) INFO 12-16 10:13:12 [kernel.py:517] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
+(MainProcess pid=1463468) INFO 12-16 10:13:15 [numa_utils.py:575] Automatic NUMA binding unavailable on this host; starting unbound. Enable debug logging for the skip reason.
+(EngineCore pid=1463688) INFO 12-16 10:13:15 [core.py:153] Initializing a V1 LLM engine (v0.34.0) with config: model='Qwen/Qwen3-VL-8B-Instruct', speculative_config=None, tokenizer='Qwen/Qwen3-VL-8B-Instruct', skip_tokenizer_init=False, tokenizer_mode=auto, revision=main, tokenizer_revision=main, trust_remote_code=False, dtype=torch.bfloat16, max_seq_len=32768, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=None, quantization_config=None, enforce_eager=False, aux_output_config=AuxOutputConfig(enable_return_routed_experts=False, max_bytes=None), kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, per_request_spec_decode_metrics='none', kv_cache_metrics=False, kv_cache_metrics_sample=0.01, custom_histogram_buckets=None, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False, jit_monitor_mode='warn', jit_monitor_verbose=False), seed=0, served_model_name=Qwen/Qwen3-VL-8B-Instruct, enable_prefix_caching=True, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['none'], 'ir_enable_torch_wrap': True, 'splitting_ops': ['vllm::unified_attention_with_output', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::zaya_cca', 'vllm::qwen4_exp_ple_short_conv', 'vllm::qwen4_exp_qsa_with_output', 'vllm::qwen4_exp_qsa_prepare_with_output', 'vllm::linear_attention', 'vllm::qwen_gdn_attention_core', 'vllm::qwen_gdn_attention_core_fused_norm_packed', 'vllm::gdn_attention_core_xpu', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::deepseek_v4_attention', 'vllm::hpc_rope_norm_forward', 'vllm::step5_csa_attention', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update'], 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_token_budget': 5120, 'encoder_cudagraph_max_vision_items_per_batch': 0, 'encoder_cudagraph_max_frames_per_batch': None, 'cudagraph_decoder_replay': True, 'decoder_replay_cudagraph_capture_sizes': [], 'decoder_replay_trim_threshold': 768, 'compile_sizes': [], 'compile_ranges_endpoints': [16384], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'use_breakable_cudagraph': False, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248, 256, 272, 288, 304, 320, 336, 352, 368, 384, 400, 416, 432, 448, 464, 480, 496, 512], 'prefill_cudagraph_capture_token_sizes': [1, 2, 4, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248, 256, 272, 288, 304, 320, 336, 352, 368, 384, 400, 416, 432, 448, 464, 480, 496, 512], 'max_prefill_cudagraph_capture_tokens': 512, 'decode_cudagraph_capture_request_sizes': [1, 2, 4, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248, 256, 272, 288, 304, 320, 336, 352, 368, 384, 400, 416, 432, 448, 464, 480, 496, 512], 'max_decode_cudagraph_capture_requests': 512, 'max_decode_cudagraph_capture_tokens': None, 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': False, 'fuse_act_quant': False, 'fuse_attn_quant': False, 'fuse_allreduce_rms': False, 'enable_qk_norm_rope_fusion': False, 'fuse_rope_kvcache_cat_mla': False, 'fuse_act_padding': False, 'fuse_qk_norm_rope_kvcache': False}, 'max_cudagraph_capture_size': 512, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': False, 'static_all_moe_layers': []}, kernel_config=KernelConfig(ir_op_priority=IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native']), enable_flashinfer_autotune=True, enable_rocm_segmented_attn_autotune=False, enable_rocm_aiter_gemm_warmup=False, enable_cutedsl_warmup=True, enable_jit_warmup=True, monokernel=False, moe_backend='auto', sparse_indexer_topk_backend='auto', linear_backend='auto', linear_backend_per_quant=None, rdna_hybrid_w4a16_prefill_dequant='disable')
+(EngineCore pid=1463688) INFO 12-16 10:13:18 [parallel_state.py:1935] world_size=1 rank=0 local_rank=0 distributed_init_method=file:///work3/monka/.CACHE/tmp/vllm_dist_63a50c76dd064623ae5415f80b2c8c40 backend=nccl
+(EngineCore pid=1463688) INFO 12-16 10:13:18 [parallel_state.py:2394] rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, ETP rank 0, EP rank N/A, EPLB rank N/A
+(EngineCore pid=1463688) WARNING 12-16 10:13:18 [flashinfer.py:151] FlashInfer's precompiled kernels are missing or do not match flashinfer-python 0.7.3 (flashinfer-cubin not installed, flashinfer-jit-cache not installed). FlashInfer then downloads and compiles kernels at startup, which can take several minutes, or fails to import mismatched ones. Run `vllm download-kernels` in this Python environment to install them.
+(EngineCore pid=1463688) INFO 12-16 10:13:19 [cuda.py:239] NVIDIA Confidential Computing not detected via NVML
+(EngineCore pid=1463688) INFO 12-16 10:13:19 [model_runner.py:412] Loading model from scratch...
+(EngineCore pid=1463688) INFO 12-16 10:13:19 [cuda.py:608] Using backend AttentionBackendEnum.FLASH_ATTN for vit attention
+(EngineCore pid=1463688) INFO 12-16 10:13:19 [mm_encoder_attention.py:372] Using AttentionBackendEnum.FLASH_ATTN for MMEncoderAttention.
+[transformers] Qwen3VL video processing does not apply the per-frame pixel cap the reference implementation (qwen-vl-utils) applies, so some videos cost far more tokens than they would there. In v5.22 the capped behavior will become the default and `cap_pixels_per_frame` will be removed. Pass `cap_pixels_per_frame=True` to adopt the reference behavior now, or `False` to keep the current behavior and silence this warning.
+(MainProcess pid=1463468) INFO 12-16 10:13:20 [base.py:283] Multi-modal warmup completed in 4.886s
+(EngineCore pid=1463688) INFO 12-16 10:13:21 [cuda.py:549] Using FLASH_ATTN attention backend out of potential backends: ['FLASH_ATTN', 'FLASHINFER', 'TRITON_ATTN', 'FLEX_ATTENTION'].
+(EngineCore pid=1463688) INFO 12-16 10:13:21 [flash_attn.py:1131] Using FlashAttention version 3
+(EngineCore pid=1463688) INFO 12-16 10:13:22 [base_loader.py:95] Initializing model took 2.716365 seconds
+(EngineCore pid=1463688) INFO 12-16 10:13:22 [weight_utils.py:1154] Filesystem type for checkpoints: BEEGFS. Checkpoint size: 16.33 GiB. Available RAM: 722.08 GiB.
+(EngineCore pid=1463688) INFO 12-16 10:13:22 [weight_utils.py:1177] Auto-prefetch is disabled because the filesystem (BEEGFS) is not a recognized network FS (NFS/Lustre). If you want to force prefetching, start vLLM with --safetensors-load-strategy=prefetch.
+Loading safetensors checkpoint shards:   0% Completed | 0/4 [00:00<?, ?it/s]
+Loading safetensors checkpoint shards:  25% Completed | 1/4 [00:00<00:01,  1.53it/s]
+Loading safetensors checkpoint shards:  50% Completed | 2/4 [00:01<00:01,  1.32it/s]
+Loading safetensors checkpoint shards:  75% Completed | 3/4 [00:02<00:00,  1.24it/s]
+Loading safetensors checkpoint shards: 100% Completed | 4/4 [00:02<00:00,  1.40it/s]
+Loading safetensors checkpoint shards: 100% Completed | 4/4 [00:02<00:00,  1.37it/s]
+
+(EngineCore pid=1463688) INFO 12-16 10:13:25 [default_loader.py:543] Loading weights took 3.03 seconds
+(EngineCore pid=1463688) INFO 12-16 10:13:27 [model_runner.py:441] Model loading took 16.77 GiB memory and 8.269959 seconds
+(EngineCore pid=1463688) INFO 12-16 10:13:27 [topk_topp_sampler.py:89] FlashInfer top-p/top-k sampling disabled via VLLM_USE_FLASHINFER_SAMPLER=0.
+(EngineCore pid=1463688) INFO 12-16 10:13:27 [utils.py:419] Using LBNHC KV cache layout.
+(EngineCore pid=1463688) INFO 12-16 10:13:28 [encoder_runner.py:131] Encoder cache will be initialized with a budget of 16384 tokens, and profiled with 1 image items of the maximum feature size.
+[rank0]:[W1216 10:13:29.200508361 CUDACachingAllocator.cpp:528] expandable_segments: memory mapping failed with OOM on device 0 while trying to map 20971520 bytes (free: 5505024, total: 85031190528).
+(EngineCore pid=1463688) INFO 12-16 10:13:34 [caching.py:368] reconstructed serializable fn from standalone compile artifacts. num_artifacts=5 num_submods=37
+(EngineCore pid=1463688) INFO 12-16 10:13:34 [decorators.py:326] [backbone] Directly load AOT compilation from path /zhome/88/8/215456/.cache/vllm/torch_compile_cache/torch_aot_compile/4c543de0148ded9dff5cf25414b3b25ef38dec99641af3c3f3cb3f49b737578c/rank_0_0/model
+(EngineCore pid=1463688) INFO 12-16 10:13:34 [monitor.py:62] [backbone] torch.compile took 0.39 s in total
+(EngineCore pid=1463688) INFO 12-16 10:13:34 [monitor.py:91] [backbone] Initial profiling/warmup run took 0.23 s
+(EngineCore pid=1463688) INFO 12-16 10:13:35 [gpu_worker.py:795] Available KV cache memory: 47.54 GiB
+(EngineCore pid=1463688) INFO 12-16 10:13:35 [kernel_warmup.py:294] JIT kernel warmup starting.
+(EngineCore pid=1463688) INFO 12-16 10:13:35 [kernel_warmup.py:304] JIT kernel warmup finished in 0.00s.
+(EngineCore pid=1463688) INFO 12-16 10:13:35 [qwen_vl_triton_warmup.py:57] Warmed position embedding and vision rotary kernels on grids=[(1, 16, 16), (1, 16, 2), (1, 2, 16), (1, 2, 2)].
+(EngineCore pid=1463688) INFO 12-16 10:13:35 [qwen_vl_triton_warmup.py:102] Warmed M-RoPE Triton kernels.
+(EngineCore pid=1463688) WARNING 12-16 10:13:36 [deep_gemm.py:169] DeepGEMM kernels are disabled: DeepGEMM's JIT needs nvcc 12.9 or newer, found 12.5 at /appl/cuda/12.5.0/bin/nvcc. Set CUDA_HOME to a newer CUDA toolkit to enable them.
+(EngineCore pid=1463688) INFO 12-16 10:13:36 [kernel_warmup.py:578] Skipping FlashInfer autotuning for ops ('trtllm_batch_decode_mla',)
+(EngineCore pid=1463688) INFO 12-16 10:13:36 [kernel_warmup.py:591] Using FlashInfer managed autotune cache (root=flashinfer default). Pass --disable-flashinfer-autotune to skip autotuning.
+2026-12-16 10:13:36,554 - INFO - autotuner.py:1121 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-16 10:13:37,086 - INFO - autotune_cache.py:582 - flashinfer.jit: [Autotuner]: Managed autotune cache attached for this process: ManagedAutotuneCache(env_dir='/zhome/88/8/215456/.cache/flashinfer/autotune/v2/4abadca3979739b3', hits=0, misses=0)
+(EngineCore pid=1463688) INFO 12-16 10:13:37 [kernel_warmup.py:476] Running FlashInfer autotune with 16384 tokens and token buckets (1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 768, 1024, 1280, 1536, 1792, 2048, 2560, 3072, 3584, 4096, 8192, 16384).
+2026-12-16 10:13:37,210 - INFO - autotuner.py:1146 - flashinfer.jit: [Autotuner]: Autotuning process ends
+Capturing CUDA graphs (PIECEWISE):   0%|          | 0/51 [00:00<?, ?it/s]Capturing CUDA graphs (PIECEWISE):   2%|▏         | 1/51 [00:00<00:09,  5.29it/s]Capturing CUDA graphs (PIECEWISE):   4%|▍         | 2/51 [00:00<00:07,  6.64it/s]Capturing CUDA graphs (PIECEWISE):   6%|▌         | 3/51 [00:00<00:06,  7.12it/s]Capturing CUDA graphs (PIECEWISE):   8%|▊         | 4/51 [00:00<00:06,  7.64it/s]Capturing CUDA graphs (PIECEWISE):  10%|▉         | 5/51 [00:00<00:05,  7.86it/s]Capturing CUDA graphs (PIECEWISE):  12%|█▏        | 6/51 [00:00<00:05,  8.04it/s]Capturing CUDA graphs (PIECEWISE):  14%|█▎        | 7/51 [00:00<00:05,  8.40it/s]Capturing CUDA graphs (PIECEWISE):  16%|█▌        | 8/51 [00:01<00:05,  8.44it/s]Capturing CUDA graphs (PIECEWISE):  18%|█▊        | 9/51 [00:01<00:04,  8.73it/s]Capturing CUDA graphs (PIECEWISE):  22%|██▏       | 11/51 [00:01<00:04,  9.33it/s]Capturing CUDA graphs (PIECEWISE):  24%|██▎       | 12/51 [00:01<00:04,  9.49it/s]Capturing CUDA graphs (PIECEWISE):  25%|██▌       | 13/51 [00:01<00:03,  9.61it/s]Capturing CUDA graphs (PIECEWISE):  29%|██▉       | 15/51 [00:01<00:03, 10.23it/s]Capturing CUDA graphs (PIECEWISE):  33%|███▎      | 17/51 [00:01<00:03, 10.64it/s]Capturing CUDA graphs (PIECEWISE):  37%|███▋      | 19/51 [00:02<00:02, 11.07it/s]Capturing CUDA graphs (PIECEWISE):  41%|████      | 21/51 [00:02<00:02, 11.53it/s]Capturing CUDA graphs (PIECEWISE):  45%|████▌     | 23/51 [00:02<00:02, 11.84it/s]Capturing CUDA graphs (PIECEWISE):  49%|████▉     | 25/51 [00:02<00:02, 12.09it/s]Capturing CUDA graphs (PIECEWISE):  53%|█████▎    | 27/51 [00:02<00:01, 12.69it/s]Capturing CUDA graphs (PIECEWISE):  57%|█████▋    | 29/51 [00:02<00:01, 12.67it/s]Capturing CUDA graphs (PIECEWISE):  61%|██████    | 31/51 [00:02<00:01, 13.04it/s]Capturing CUDA graphs (PIECEWISE):  65%|██████▍   | 33/51 [00:03<00:01, 13.50it/s]Capturing CUDA graphs (PIECEWISE):  69%|██████▊   | 35/51 [00:03<00:01, 13.96it/s]Capturing CUDA graphs (PIECEWISE):  73%|███████▎  | 37/51 [00:03<00:00, 14.46it/s]Capturing CUDA graphs (PIECEWISE):  76%|███████▋  | 39/51 [00:03<00:00, 14.91it/s]Capturing CUDA graphs (PIECEWISE):  80%|████████  | 41/51 [00:03<00:00, 15.41it/s]Capturing CUDA graphs (PIECEWISE):  84%|████████▍ | 43/51 [00:03<00:00, 16.08it/s]Capturing CUDA graphs (PIECEWISE):  88%|████████▊ | 45/51 [00:03<00:00, 16.59it/s]Capturing CUDA graphs (PIECEWISE):  94%|█████████▍| 48/51 [00:03<00:00, 18.24it/s]Capturing CUDA graphs (PIECEWISE): 100%|██████████| 51/51 [00:04<00:00, 19.96it/s]Capturing CUDA graphs (PIECEWISE): 100%|██████████| 51/51 [00:04<00:00, 12.46it/s]
+Capturing CUDA graphs (FULL):   0%|          | 0/51 [00:00<?, ?it/s]Capturing CUDA graphs (FULL):   6%|▌         | 3/51 [00:00<00:01, 25.04it/s]Capturing CUDA graphs (FULL):  12%|█▏        | 6/51 [00:00<00:01, 25.07it/s]Capturing CUDA graphs (FULL):  18%|█▊        | 9/51 [00:00<00:01, 26.80it/s]Capturing CUDA graphs (FULL):  25%|██▌       | 13/51 [00:00<00:01, 28.68it/s]Capturing CUDA graphs (FULL):  33%|███▎      | 17/51 [00:00<00:01, 30.83it/s]Capturing CUDA graphs (FULL):  41%|████      | 21/51 [00:00<00:00, 32.69it/s]Capturing CUDA graphs (FULL):  49%|████▉     | 25/51 [00:00<00:00, 34.32it/s]Capturing CUDA graphs (FULL):  57%|█████▋    | 29/51 [00:00<00:00, 35.43it/s]Capturing CUDA graphs (FULL):  67%|██████▋   | 34/51 [00:01<00:00, 36.85it/s]Capturing CUDA graphs (FULL):  76%|███████▋  | 39/51 [00:01<00:00, 37.97it/s]Capturing CUDA graphs (FULL):  86%|████████▋ | 44/51 [00:01<00:00, 39.36it/s]Capturing CUDA graphs (FULL):  96%|█████████▌| 49/51 [00:01<00:00, 40.88it/s]Capturing CUDA graphs (FULL): 100%|██████████| 51/51 [00:01<00:00, 35.67it/s]
+(EngineCore pid=1463688) INFO 12-16 10:13:46 [model_runner.py:1216] Graph capturing finished in 7 secs, took 0.66 GiB
+(EngineCore pid=1463688) INFO 12-16 10:13:46 [gpu_worker.py:1175] Free memory on device (78.56/79.19 GiB) on startup. Desired GPU memory utilization is (0.85, 67.31 GiB). Actual usage is 17.67 GiB for consumed memory (weights + non-torch), 2.1 GiB for peak activation, and 0.66 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=50175753933` (46.73 GiB) to fit into requested memory, or `--kv-cache-memory=62250103296` (57.97 GiB) to fully utilize gpu memory. Current kv cache memory in use is 47.54 GiB.
+(EngineCore pid=1463688) INFO 12-16 10:13:47 [jit_monitor.py:87] Kernel JIT monitor activated; monitored JIT compilations during inference will use mode=warn.
+(EngineCore pid=1463688) WARNING 12-16 10:13:48 [extensible_kv_cache.py:662] gpu_memory_utilization=0.85 caps this instance at 67.31 GiB, keeping 9.67 GiB of free device memory out of the KV cache. The extensible KV cache is sized from the memory measured after warmup and CUDA graph capture, so vLLM's own use needs no headroom below 1.0. Leave gpu_memory_utilization unset unless it leaves room for memory vLLM does not measure: other processes sharing the GPU (including ones that allocate on it later), the CPU on a unified-memory device, weight transfer buffers for weight updates, or a KV connector's own device buffers.
+(EngineCore pid=1463688) INFO 12-16 10:13:48 [extensible_kv_cache.py:693] Memory after warmup: 60.11 GiB free, 0.07 GiB committed to the KV cache, 2.1 GiB kept for transient activations (2.1 GiB allocated at peak, 1.86 GiB of torch reservation growth); 5328 KV cache blocks (46.83 GiB) fit within the requested 67.31 GiB. Torch may reserve up to 30.89 GiB.
+(EngineCore pid=1463688) INFO 12-16 10:13:48 [kv_cache_utils.py:1168] GPU KV cache size: 340,992 tokens, Maximum concurrency for 32,768 tokens per request: 10.41x
+(EngineCore pid=1463688) INFO 12-16 10:13:48 [extensible_kv_cache.py:536] Extended KV cache to 5328 blocks (46.83 GiB).
+(EngineCore pid=1463688) INFO 12-16 10:13:48 [core.py:451] init engine (profile, create kv cache, warmup model) took 20.41 s (compilation: 0.39 s)
+(EngineCore pid=1463688) INFO 12-16 10:13:48 [kernel.py:517] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
+(MainProcess pid=1463468) INFO 12-16 10:13:48 [hf.py:743] Detected the chat template content format to be 'openai'. You can set `--chat-template-content-format` to override this.
+(EngineCore pid=1463688) INFO 12-16 10:13:48 [block_pool.py:896] Successfully reset prefix cache
+[1s] 1/26 questions, 1 answers
+[2s] 2/26 questions, 2 answers
+[2s] 3/26 questions, 3 answers
+[3s] 4/26 questions, 4 answers
+[3s] 5/26 questions, 5 answers
+[3s] 6/26 questions, 6 answers
+[4s] 7/26 questions, 7 answers
+[4s] 8/26 questions, 8 answers
+[5s] 9/26 questions, 9 answers
+[5s] 10/26 questions, 10 answers
+[6s] 11/26 questions, 11 answers
+[6s] 12/26 questions, 12 answers
+[7s] 13/26 questions, 13 answers
+[7s] 14/26 questions, 14 answers
+[7s] 15/26 questions, 15 answers
+[8s] 16/26 questions, 16 answers
+[8s] 17/26 questions, 17 answers
+[9s] 18/26 questions, 18 answers
+[9s] 19/26 questions, 19 answers
+[10s] 20/26 questions, 20 answers
+[10s] 21/26 questions, 21 answers
+[11s] 22/26 questions, 22 answers
+[11s] 23/26 questions, 23 answers
+[12s] 24/26 questions, 24 answers
+[12s] 25/26 questions, 25 answers
+[13s] 26/26 questions, 26 answers
+/work3/monka/TTAugV2/.venv/lib/python3.12/site-packages/numpy/_core/fromnumeric.py:3860: RuntimeWarning: Mean of empty slice.
+  return _methods._mean(a, axis=axis, dtype=dtype,
+/work3/monka/TTAugV2/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:144: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+(EngineCore pid=1463688) INFO 12-16 10:14:02 [block_pool.py:896] Successfully reset prefix cache
+# Qwen/Qwen3-VL-8B-Instruct  V*Bench n=26  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+img4       none    80.8    nan    nan    3305    0.0   +0.0  1.000   +nan    nan
+wall time 13s
+[0s] 1/26 questions, 1 answers
+[0s] 2/26 questions, 2 answers
+[1s] 3/26 questions, 3 answers
+[1s] 4/26 questions, 4 answers
+[1s] 5/26 questions, 5 answers
+[1s] 6/26 questions, 6 answers
+[1s] 7/26 questions, 7 answers
+[2s] 8/26 questions, 8 answers
+[2s] 9/26 questions, 9 answers
+[2s] 10/26 questions, 10 answers
+[2s] 11/26 questions, 11 answers
+[2s] 12/26 questions, 12 answers
+[3s] 13/26 questions, 13 answers
+[3s] 14/26 questions, 14 answers
+[3s] 15/26 questions, 15 answers
+[3s] 16/26 questions, 16 answers
+[3s] 17/26 questions, 17 answers
+[4s] 18/26 questions, 18 answers
+[4s] 19/26 questions, 19 answers
+[4s] 20/26 questions, 20 answers
+[4s] 21/26 questions, 21 answers
+[5s] 22/26 questions, 22 answers
+[5s] 23/26 questions, 23 answers
+[5s] 24/26 questions, 24 answers
+[5s] 25/26 questions, 25 answers
+[5s] 26/26 questions, 26 answers
+# Qwen/Qwen3-VL-8B-Instruct  V*Bench n=26  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+img        none    73.1    nan    nan    1092    0.0   +0.0  1.000   +nan    nan
+wall time 5s
+TIMED plain_1        median   0.21 s  mean   0.20 s  calls   1.0  prompt tokens    1093  output     2
+(EngineCore pid=1463688) INFO 12-16 10:14:08 [block_pool.py:896] Successfully reset prefix cache
+[0s] 1/26 questions, 1 answers
+[1s] 2/26 questions, 2 answers
+[1s] 3/26 questions, 3 answers
+[2s] 4/26 questions, 4 answers
+[2s] 5/26 questions, 5 answers
+[3s] 6/26 questions, 6 answers
+[3s] 7/26 questions, 7 answers
+[4s] 8/26 questions, 8 answers
+[4s] 9/26 questions, 9 answers
+[5s] 10/26 questions, 10 answers
+[5s] 11/26 questions, 11 answers
+[5s] 12/26 questions, 12 answers
+[6s] 13/26 questions, 13 answers
+[6s] 14/26 questions, 14 answers
+[7s] 15/26 questions, 15 answers
+[7s] 16/26 questions, 16 answers
+[8s] 17/26 questions, 17 answers
+[8s] 18/26 questions, 18 answers
+[9s] 19/26 questions, 19 answers
+[9s] 20/26 questions, 20 answers
+[10s] 21/26 questions, 21 answers
+[10s] 22/26 questions, 22 answers
+[11s] 23/26 questions, 23 answers
+[11s] 24/26 questions, 24 answers
+[11s] 25/26 questions, 25 answers
+[12s] 26/26 questions, 26 answers
+# Qwen/Qwen3-VL-8B-Instruct  V*Bench n=26  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+img4       none    80.8    nan    nan    3305    0.0   +0.0  1.000   +nan    nan
+wall time 12s
+TIMED plain_4        median   0.47 s  mean   0.46 s  calls   1.0  prompt tokens    3303  output     2
+(EngineCore pid=1463688) INFO 12-16 10:14:21 [block_pool.py:896] Successfully reset prefix cache
+[3s] 1/26 questions, 1 answers
+[7s] 2/26 questions, 2 answers
+[10s] 3/26 questions, 3 answers
+[13s] 4/26 questions, 4 answers
+[17s] 5/26 questions, 5 answers
+[20s] 6/26 questions, 6 answers
+[23s] 7/26 questions, 7 answers
+[27s] 8/26 questions, 8 answers
+[30s] 9/26 questions, 9 answers
+[33s] 10/26 questions, 10 answers
+[37s] 11/26 questions, 11 answers
+[40s] 12/26 questions, 12 answers
+[43s] 13/26 questions, 13 answers
+[47s] 14/26 questions, 14 answers
+[50s] 15/26 questions, 15 answers
+[53s] 16/26 questions, 16 answers
+[57s] 17/26 questions, 17 answers
+[60s] 18/26 questions, 18 answers
+[63s] 19/26 questions, 19 answers
+[67s] 20/26 questions, 20 answers
+[70s] 21/26 questions, 21 answers
+[74s] 22/26 questions, 22 answers
+[77s] 23/26 questions, 23 answers
+[80s] 24/26 questions, 24 answers
+[84s] 25/26 questions, 25 answers
+[87s] 26/26 questions, 26 answers
+# Qwen/Qwen3-VL-8B-Instruct  V*Bench n=26  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+imgup16    none    84.6    nan    nan   16310    0.0   +0.0  1.000   +nan    nan
+wall time 87s
+TIMED plain_16       median   3.34 s  mean   3.35 s  calls   1.0  prompt tokens   16307  output     2
+(EngineCore pid=1463688) INFO 12-16 10:15:49 [block_pool.py:896] Successfully reset prefix cache
+objects, first 5: [['blue vehicle', 'number'], ['patio umbrella'], ['tram', 'number'], ['green magnet', 'bird'], ['text', 'outline']]
+  [1s] ask@4m: 1/26 questions
+  [2s] ask@4m: 2/26 questions
+  [4s] ask@4m: 3/26 questions
+  [5s] ask@4m: 4/26 questions
+  [6s] ask@4m: 5/26 questions
+  [7s] ask@4m: 6/26 questions
+  [9s] ask@4m: 7/26 questions
+  [10s] ask@4m: 8/26 questions
+  [11s] ask@4m: 9/26 questions
+  [12s] ask@4m: 10/26 questions
+  [13s] ask@4m: 11/26 questions
+  [15s] ask@4m: 12/26 questions
+  [16s] ask@4m: 13/26 questions
+  [18s] ask@4m: 14/26 questions
+  [19s] ask@4m: 15/26 questions
+  [20s] ask@4m: 16/26 questions
+  [21s] ask@4m: 17/26 questions
+  [22s] ask@4m: 18/26 questions
+  [23s] ask@4m: 19/26 questions
+  [24s] ask@4m: 20/26 questions
+  [25s] ask@4m: 21/26 questions
+  [26s] ask@4m: 22/26 questions
+  [28s] ask@4m: 23/26 questions
+  [29s] ask@4m: 24/26 questions
+  [30s] ask@4m: 25/26 questions
+  [32s] ask@4m: 26/26 questions
+Qwen3-VL-8B-Instruct zoombench ask@4m                 view_hit dev  76.9 held  76.9 | all: box_hit  50.0 view_hit  76.9 iou 0.351  calls/q   1.0  prompt tok/q   4200     32s
+total 33s
+TIMED ask_find       median   1.12 s  mean   1.26 s  calls   1.0  prompt tokens    4201  output    74
+(EngineCore pid=1463688) INFO 12-16 10:16:22 [block_pool.py:896] Successfully reset prefix cache
+[1s] 1/26 questions, 1 answers
+[1s] 2/26 questions, 2 answers
+[2s] 3/26 questions, 3 answers
+[3s] 4/26 questions, 4 answers
+[4s] 5/26 questions, 5 answers
+[4s] 6/26 questions, 6 answers
+[5s] 7/26 questions, 7 answers
+[6s] 8/26 questions, 8 answers
+[7s] 9/26 questions, 9 answers
+[7s] 10/26 questions, 10 answers
+[8s] 11/26 questions, 11 answers
+[9s] 12/26 questions, 12 answers
+[9s] 13/26 questions, 13 answers
+[10s] 14/26 questions, 14 answers
+[11s] 15/26 questions, 15 answers
+[12s] 16/26 questions, 16 answers
+[12s] 17/26 questions, 17 answers
+[13s] 18/26 questions, 18 answers
+[14s] 19/26 questions, 19 answers
+[14s] 20/26 questions, 20 answers
+[15s] 21/26 questions, 21 answers
+[16s] 22/26 questions, 22 answers
+[17s] 23/26 questions, 23 answers
+[17s] 24/26 questions, 24 answers
+[18s] 25/26 questions, 25 answers
+[19s] 26/26 questions, 26 answers
+# Qwen/Qwen3-VL-8B-Instruct  V*Bench n=26  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+img4+vid   ask     84.6    nan    nan    4914   11.8   +0.0  1.000   +nan    nan
+wall time 19s
+TIMED ask_small      median   0.72 s  mean   0.73 s  calls   1.0  prompt tokens    4889  output     2
+(EngineCore pid=1463688) INFO 12-16 10:16:42 [block_pool.py:896] Successfully reset prefix cache
+[1s] 1/26 questions, 1 answers
+[2s] 2/26 questions, 2 answers
+[3s] 3/26 questions, 3 answers
+[4s] 4/26 questions, 4 answers
+[5s] 5/26 questions, 5 answers
+[6s] 6/26 questions, 6 answers
+[7s] 7/26 questions, 7 answers
+[8s] 8/26 questions, 8 answers
+[9s] 9/26 questions, 9 answers
+[9s] 10/26 questions, 10 answers
+[10s] 11/26 questions, 11 answers
+[11s] 12/26 questions, 12 answers
+[12s] 13/26 questions, 13 answers
+[13s] 14/26 questions, 14 answers
+[14s] 15/26 questions, 15 answers
+[15s] 16/26 questions, 16 answers
+[16s] 17/26 questions, 17 answers
+[17s] 18/26 questions, 18 answers
+[18s] 19/26 questions, 19 answers
+[19s] 20/26 questions, 20 answers
+[20s] 21/26 questions, 21 answers
+[21s] 22/26 questions, 22 answers
+[22s] 23/26 questions, 23 answers
+[23s] 24/26 questions, 24 answers
+[24s] 25/26 questions, 25 answers
+[25s] 26/26 questions, 26 answers
+# Qwen/Qwen3-VL-8B-Instruct  V*Bench n=26  frame_px=1048576 full_px=1048576 max_frames=8
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+img4+vid   ask     76.9    nan    nan    7256    7.6   +0.0  1.000   +nan    nan
+wall time 25s
+TIMED ask_big        median   0.97 s  mean   0.95 s  calls   1.0  prompt tokens    7247  output     2
+(EngineCore pid=1463688) INFO 12-16 10:17:08 [block_pool.py:896] Successfully reset prefix cache
+[1s] 1/26 questions, 1 answers
+[1s] 2/26 questions, 2 answers
+[2s] 3/26 questions, 3 answers
+[3s] 4/26 questions, 4 answers
+[4s] 5/26 questions, 5 answers
+[5s] 6/26 questions, 6 answers
+[5s] 7/26 questions, 7 answers
+[6s] 8/26 questions, 8 answers
+[7s] 9/26 questions, 9 answers
+[8s] 10/26 questions, 10 answers
+[8s] 11/26 questions, 11 answers
+[9s] 12/26 questions, 12 answers
+[10s] 13/26 questions, 13 answers
+[10s] 14/26 questions, 14 answers
+[11s] 15/26 questions, 15 answers
+[12s] 16/26 questions, 16 answers
+[13s] 17/26 questions, 17 answers
+[13s] 18/26 questions, 18 answers
+[14s] 19/26 questions, 19 answers
+[15s] 20/26 questions, 20 answers
+[16s] 21/26 questions, 21 answers
+[16s] 22/26 questions, 22 answers
+[17s] 23/26 questions, 23 answers
+[18s] 24/26 questions, 24 answers
+[19s] 25/26 questions, 25 answers
+[19s] 26/26 questions, 26 answers
+# Qwen/Qwen3-VL-8B-Instruct  V*Bench n=26  frame_px=1048576 full_px=1048576 max_frames=8
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+img4+crop  ask     80.8    nan    nan    4554    0.0   +0.0  1.000   +nan    nan
+wall time 19s
+TIMED ask_crop       median   0.73 s  mean   0.75 s  calls   1.0  prompt tokens    4560  output     2
+(EngineCore pid=1463688) INFO 12-16 10:17:28 [block_pool.py:896] Successfully reset prefix cache
+  [1s] zoomrefine4: 1/26
+  [2s] zoomrefine4: 2/26
+  [3s] zoomrefine4: 3/26
+  [4s] zoomrefine4: 4/26
+  [4s] zoomrefine4: 5/26
+  [5s] zoomrefine4: 6/26
+  [6s] zoomrefine4: 7/26
+  [8s] zoomrefine4: 8/26
+  [8s] zoomrefine4: 9/26
+  [9s] zoomrefine4: 10/26
+  [11s] zoomrefine4: 11/26
+  [12s] zoomrefine4: 12/26
+  [12s] zoomrefine4: 13/26
+  [13s] zoomrefine4: 14/26
+  [14s] zoomrefine4: 15/26
+  [15s] zoomrefine4: 16/26
+  [16s] zoomrefine4: 17/26
+  [17s] zoomrefine4: 18/26
+  [19s] zoomrefine4: 19/26
+  [20s] zoomrefine4: 20/26
+  [20s] zoomrefine4: 21/26
+  [21s] zoomrefine4: 22/26
+  [23s] zoomrefine4: 23/26
+  [24s] zoomrefine4: 24/26
+  [25s] zoomrefine4: 25/26
+  [25s] zoomrefine4: 26/26
+Qwen3-VL-8B-Instruct zoombench zoomrefine4: accuracy 76.9  calls/q 2.0  prompt tok/q 7409  25s
+TIMED zoomrefine     median   0.90 s  mean   0.98 s  calls   2.0  prompt tokens    7431  output    50
+(EngineCore pid=1463688) INFO 12-16 10:17:55 [block_pool.py:896] Successfully reset prefix cache
+objects, first 5: [['blue vehicle', 'number'], ['patio umbrella'], ['tram', 'number'], ['green magnet', 'bird'], ['text', 'outline']]
+  [1s] one@4m: 1/26 questions
+  [2s] one@4m: 2/26 questions
+  [3s] one@4m: 3/26 questions
+  [4s] one@4m: 4/26 questions
+  [7s] one@4m: 5/26 questions
+  [8s] one@4m: 6/26 questions
+  [9s] one@4m: 7/26 questions
+  [11s] one@4m: 8/26 questions
+  [12s] one@4m: 9/26 questions
+  [13s] one@4m: 10/26 questions
+  [14s] one@4m: 11/26 questions
+  [15s] one@4m: 12/26 questions
+  [18s] one@4m: 13/26 questions
+  [19s] one@4m: 14/26 questions
+  [22s] one@4m: 15/26 questions
+  [24s] one@4m: 16/26 questions
+  [25s] one@4m: 17/26 questions
+  [26s] one@4m: 18/26 questions
+  [27s] one@4m: 19/26 questions
+  [28s] one@4m: 20/26 questions
+  [31s] one@4m: 21/26 questions
+  [34s] one@4m: 22/26 questions
+  [34s] one@4m: 23/26 questions
+  [35s] one@4m: 24/26 questions
+  [37s] one@4m: 25/26 questions
+  [40s] one@4m: 26/26 questions
+Qwen3-VL-8B-Instruct zoombench one@4m                 view_hit dev  61.5 held  76.9 | all: box_hit  61.5 view_hit  69.2 iou 0.422  calls/q   1.8  prompt tok/q   7628     40s
+total 40s
+TIMED names_find     median   1.02 s  mean   1.55 s  calls   1.8  prompt tokens    7603  output   129
+(EngineCore pid=1463688) INFO 12-16 10:18:36 [block_pool.py:896] Successfully reset prefix cache
+[1s] 1/26 questions, 1 answers
+[1s] 2/26 questions, 2 answers
+[2s] 3/26 questions, 3 answers
+[2s] 4/26 questions, 4 answers
+[3s] 5/26 questions, 5 answers
+[3s] 6/26 questions, 6 answers
+[4s] 7/26 questions, 7 answers
+[4s] 8/26 questions, 8 answers
+[5s] 9/26 questions, 9 answers
+[6s] 10/26 questions, 10 answers
+[6s] 11/26 questions, 11 answers
+[7s] 12/26 questions, 12 answers
+[7s] 13/26 questions, 13 answers
+[8s] 14/26 questions, 14 answers
+[8s] 15/26 questions, 15 answers
+[9s] 16/26 questions, 16 answers
+[9s] 17/26 questions, 17 answers
+[10s] 18/26 questions, 18 answers
+[11s] 19/26 questions, 19 answers
+[11s] 20/26 questions, 20 answers
+[12s] 21/26 questions, 21 answers
+[12s] 22/26 questions, 22 answers
+[13s] 23/26 questions, 23 answers
+[13s] 24/26 questions, 24 answers
+[14s] 25/26 questions, 25 answers
+[14s] 26/26 questions, 26 answers
+# Qwen/Qwen3-VL-8B-Instruct  V*Bench n=26  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+img+vid    one4m   76.9    nan    nan    2987   13.9   +0.0  1.000   +nan    nan
+wall time 14s
+TIMED names_tour     median   0.54 s  mean   0.55 s  calls   1.0  prompt tokens    2976  output     2
+(EngineCore pid=1463688) INFO 12-16 10:18:51 [block_pool.py:896] Successfully reset prefix cache
+objects, first 5: [['blue vehicle', 'number'], ['patio umbrella'], ['tram', 'number'], ['green magnet', 'bird'], ['text', 'outline']]
+  [4s] tiles@1m:0.5:2:2: 1/26 questions
+  [8s] tiles@1m:0.5:2:2: 2/26 questions
+  [14s] tiles@1m:0.5:2:2: 3/26 questions
+  [17s] tiles@1m:0.5:2:2: 4/26 questions
+  [25s] tiles@1m:0.5:2:2: 5/26 questions
+  [29s] tiles@1m:0.5:2:2: 6/26 questions
+  [33s] tiles@1m:0.5:2:2: 7/26 questions
+  [43s] tiles@1m:0.5:2:2: 8/26 questions
+  [46s] tiles@1m:0.5:2:2: 9/26 questions
+  [50s] tiles@1m:0.5:2:2: 10/26 questions
+  [54s] tiles@1m:0.5:2:2: 11/26 questions
+  [61s] tiles@1m:0.5:2:2: 12/26 questions
+  [71s] tiles@1m:0.5:2:2: 13/26 questions
+  [75s] tiles@1m:0.5:2:2: 14/26 questions
+  [85s] tiles@1m:0.5:2:2: 15/26 questions
+  [94s] tiles@1m:0.5:2:2: 16/26 questions
+  [98s] tiles@1m:0.5:2:2: 17/26 questions
+  [101s] tiles@1m:0.5:2:2: 18/26 questions
+  [105s] tiles@1m:0.5:2:2: 19/26 questions
+  [114s] tiles@1m:0.5:2:2: 20/26 questions
+  [125s] tiles@1m:0.5:2:2: 21/26 questions
+  [135s] tiles@1m:0.5:2:2: 22/26 questions
+  [137s] tiles@1m:0.5:2:2: 23/26 questions
+  [141s] tiles@1m:0.5:2:2: 24/26 questions
+  [151s] tiles@1m:0.5:2:2: 25/26 questions
+  [162s] tiles@1m:0.5:2:2: 26/26 questions
+Qwen3-VL-8B-Instruct zoombench tiles@1m:0.5:2:2       view_hit dev  76.9 held  76.9 | all: box_hit  57.7 view_hit  76.9 iou 0.357  calls/q  66.9  prompt tok/q  34695    162s
+total 162s
+TIMED tiles_find     median   4.47 s  mean   6.29 s  calls  66.6  prompt tokens   34613  output  1293
+(EngineCore pid=1463688) INFO 12-16 10:21:34 [block_pool.py:896] Successfully reset prefix cache
+[1s] 1/26 questions, 1 answers
+[1s] 2/26 questions, 2 answers
+[2s] 3/26 questions, 3 answers
+[2s] 4/26 questions, 4 answers
+[3s] 5/26 questions, 5 answers
+[3s] 6/26 questions, 6 answers
+[4s] 7/26 questions, 7 answers
+[4s] 8/26 questions, 8 answers
+[5s] 9/26 questions, 9 answers
+[5s] 10/26 questions, 10 answers
+[6s] 11/26 questions, 11 answers
+[6s] 12/26 questions, 12 answers
+[7s] 13/26 questions, 13 answers
+[7s] 14/26 questions, 14 answers
+[8s] 15/26 questions, 15 answers
+[8s] 16/26 questions, 16 answers
+[9s] 17/26 questions, 17 answers
+[10s] 18/26 questions, 18 answers
+[10s] 19/26 questions, 19 answers
+[11s] 20/26 questions, 20 answers
+[12s] 21/26 questions, 21 answers
+[12s] 22/26 questions, 22 answers
+[13s] 23/26 questions, 23 answers
+[13s] 24/26 questions, 24 answers
+[14s] 25/26 questions, 25 answers
+[14s] 26/26 questions, 26 answers
+# Qwen/Qwen3-VL-8B-Instruct  V*Bench n=26  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+img+vid    tiles   73.1    nan    nan    3131   15.0   +0.0  1.000   +nan    nan
+wall time 14s
+TIMED tiles_tour     median   0.52 s  mean   0.55 s  calls   1.0  prompt tokens    3125  output     2
+(EngineCore pid=1463688) INFO 12-16 10:21:49 [block_pool.py:896] Successfully reset prefix cache
+  [1s] zoomeye_d1: 1/26
+  [2s] zoomeye_d1: 2/26
+  [3s] zoomeye_d1: 3/26
+  [5s] zoomeye_d1: 4/26
+  [6s] zoomeye_d1: 5/26
+  [8s] zoomeye_d1: 6/26
+  [8s] zoomeye_d1: 7/26
+  [10s] zoomeye_d1: 8/26
+  [11s] zoomeye_d1: 9/26
+  [13s] zoomeye_d1: 10/26
+  [14s] zoomeye_d1: 11/26
+  [15s] zoomeye_d1: 12/26
+  [17s] zoomeye_d1: 13/26
+  [18s] zoomeye_d1: 14/26
+  [19s] zoomeye_d1: 15/26
+  [20s] zoomeye_d1: 16/26
+  [21s] zoomeye_d1: 17/26
+  [22s] zoomeye_d1: 18/26
+  [23s] zoomeye_d1: 19/26
+  [25s] zoomeye_d1: 20/26
+  [26s] zoomeye_d1: 21/26
+  [27s] zoomeye_d1: 22/26
+  [28s] zoomeye_d1: 23/26
+  [29s] zoomeye_d1: 24/26
+  [30s] zoomeye_d1: 25/26
+  [32s] zoomeye_d1: 26/26
+Qwen3-VL-8B-Instruct zoombench zoomeye_d1: accuracy 61.5  calls/q 29.7  prompt tok/q 23978  32s
+TIMED zoomeye        median   1.13 s  mean   1.21 s  calls  30.1  prompt tokens   23975  output    31
+(EngineCore pid=1463688) INFO 12-16 10:22:22 [block_pool.py:896] Successfully reset prefix cache
+[0s] 1/26 questions, 1 answers
+[1s] 2/26 questions, 2 answers
+[1s] 3/26 questions, 3 answers
+[1s] 4/26 questions, 4 answers
+[2s] 5/26 questions, 5 answers
+[2s] 6/26 questions, 6 answers
+[2s] 7/26 questions, 7 answers
+[2s] 8/26 questions, 8 answers
+[2s] 9/26 questions, 9 answers
+[2s] 10/26 questions, 10 answers
+[3s] 11/26 questions, 11 answers
+[3s] 12/26 questions, 12 answers
+[3s] 13/26 questions, 13 answers
+[3s] 14/26 questions, 14 answers
+[4s] 15/26 questions, 15 answers
+[4s] 16/26 questions, 16 answers
+[4s] 17/26 questions, 17 answers
+[4s] 18/26 questions, 18 answers
+[4s] 19/26 questions, 19 answers
+[4s] 20/26 questions, 20 answers
+[4s] 21/26 questions, 21 answers
+[5s] 22/26 questions, 22 answers
+[5s] 23/26 questions, 23 answers
+[5s] 24/26 questions, 24 answers
+[5s] 25/26 questions, 25 answers
+[5s] 26/26 questions, 26 answers
+# Qwen/Qwen3-VL-8B-Instruct  V*Bench n=26  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+img        none    76.9    nan    nan     935    0.0   +0.0  1.000   +nan    nan
+wall time 5s
+TIMED count_plain_1  median   0.13 s  mean   0.19 s  calls   1.0  prompt tokens     930  output     2
+(EngineCore pid=1463688) INFO 12-16 10:22:28 [block_pool.py:896] Successfully reset prefix cache
+[1s] 1/26 questions, 1 answers
+[2s] 2/26 questions, 2 answers
+[3s] 3/26 questions, 3 answers
+[3s] 4/26 questions, 4 answers
+[4s] 5/26 questions, 5 answers
+[5s] 6/26 questions, 6 answers
+[5s] 7/26 questions, 7 answers
+[6s] 8/26 questions, 8 answers
+[6s] 9/26 questions, 9 answers
+[7s] 10/26 questions, 10 answers
+[8s] 11/26 questions, 11 answers
+[9s] 12/26 questions, 12 answers
+[9s] 13/26 questions, 13 answers
+[9s] 14/26 questions, 14 answers
+[10s] 15/26 questions, 15 answers
+[11s] 16/26 questions, 16 answers
+[11s] 17/26 questions, 17 answers
+[12s] 18/26 questions, 18 answers
+[12s] 19/26 questions, 19 answers
+[13s] 20/26 questions, 20 answers
+[13s] 21/26 questions, 21 answers
+[14s] 22/26 questions, 22 answers
+[14s] 23/26 questions, 23 answers
+[15s] 24/26 questions, 24 answers
+[16s] 25/26 questions, 25 answers
+[16s] 26/26 questions, 26 answers
+# Qwen/Qwen3-VL-8B-Instruct  V*Bench n=26  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+imgup4     none    84.6    nan    nan    4089    0.0   +0.0  1.000   +nan    nan
+wall time 16s
+TIMED count_plain_4  median   0.49 s  mean   0.61 s  calls   1.0  prompt tokens    4089  output     2
+(EngineCore pid=1463688) INFO 12-16 10:22:45 [block_pool.py:896] Successfully reset prefix cache
+[4s] 1/26 questions, 1 answers
+[9s] 2/26 questions, 2 answers
+[12s] 3/26 questions, 3 answers
+[15s] 4/26 questions, 4 answers
+[17s] 5/26 questions, 5 answers
+[21s] 6/26 questions, 6 answers
+[22s] 7/26 questions, 7 answers
+[24s] 8/26 questions, 8 answers
+[28s] 9/26 questions, 9 answers
+[32s] 10/26 questions, 10 answers
+[35s] 11/26 questions, 11 answers
+[37s] 12/26 questions, 12 answers
+[40s] 13/26 questions, 13 answers
+[41s] 14/26 questions, 14 answers
+[45s] 15/26 questions, 15 answers
+[47s] 16/26 questions, 16 answers
+[49s] 17/26 questions, 17 answers
+[50s] 18/26 questions, 18 answers
+[52s] 19/26 questions, 19 answers
+[56s] 20/26 questions, 20 answers
+[59s] 21/26 questions, 21 answers
+[60s] 22/26 questions, 22 answers
+[63s] 23/26 questions, 23 answers
+[67s] 24/26 questions, 24 answers
+[69s] 25/26 questions, 25 answers
+[70s] 26/26 questions, 26 answers
+# Qwen/Qwen3-VL-8B-Instruct  V*Bench n=26  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+crop       inst    80.8    nan    nan     951    0.0   +0.0  1.000   +nan    nan
+wall time 70s
+TIMED count_image    median   2.55 s  mean   2.65 s  calls   2.0  prompt tokens    3544  output   204
+(EngineCore pid=1463688) INFO 12-16 10:23:57 [block_pool.py:896] Successfully reset prefix cache
+[5s] 1/26 questions, 1 answers
+[11s] 2/26 questions, 2 answers
+[14s] 3/26 questions, 3 answers
+[17s] 4/26 questions, 4 answers
+[20s] 5/26 questions, 5 answers
+[24s] 6/26 questions, 6 answers
+[26s] 7/26 questions, 7 answers
+[28s] 8/26 questions, 8 answers
+[33s] 9/26 questions, 9 answers
+[37s] 10/26 questions, 10 answers
+[40s] 11/26 questions, 11 answers
+[42s] 12/26 questions, 12 answers
+[46s] 13/26 questions, 13 answers
+[47s] 14/26 questions, 14 answers
+[51s] 15/26 questions, 15 answers
+[54s] 16/26 questions, 16 answers
+[56s] 17/26 questions, 17 answers
+[57s] 18/26 questions, 18 answers
+[60s] 19/26 questions, 19 answers
+[65s] 20/26 questions, 20 answers
+[68s] 21/26 questions, 21 answers
+[70s] 22/26 questions, 22 answers
+[74s] 23/26 questions, 23 answers
+[78s] 24/26 questions, 24 answers
+[80s] 25/26 questions, 25 answers
+[82s] 26/26 questions, 26 answers
+# Qwen/Qwen3-VL-8B-Instruct  V*Bench n=26  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+vid        inst    84.6    nan    nan    6993   15.5   +0.0  1.000   +nan    nan
+wall time 82s
+TIMED count_video    median   2.93 s  mean   3.08 s  calls   2.0  prompt tokens    9460  output   204
+(EngineCore pid=1463688) INFO 12-16 10:25:20 [block_pool.py:896] Successfully reset prefix cache
+[5s] 1/26 questions, 1 answers
+[12s] 2/26 questions, 2 answers
+[19s] 3/26 questions, 3 answers
+[26s] 4/26 questions, 4 answers
+[32s] 5/26 questions, 5 answers
+[37s] 6/26 questions, 6 answers
+[44s] 7/26 questions, 7 answers
+[50s] 8/26 questions, 8 answers
+[57s] 9/26 questions, 9 answers
+[64s] 10/26 questions, 10 answers
+[71s] 11/26 questions, 11 answers
+[77s] 12/26 questions, 12 answers
+[83s] 13/26 questions, 13 answers
+[91s] 14/26 questions, 14 answers
+[98s] 15/26 questions, 15 answers
+[106s] 16/26 questions, 16 answers
+[111s] 17/26 questions, 17 answers
+[117s] 18/26 questions, 18 answers
+[124s] 19/26 questions, 19 answers
+[129s] 20/26 questions, 20 answers
+[135s] 21/26 questions, 21 answers
+[141s] 22/26 questions, 22 answers
+[148s] 23/26 questions, 23 answers
+[154s] 24/26 questions, 24 answers
+[160s] 25/26 questions, 25 answers
+[169s] 26/26 questions, 26 answers
+# Qwen/Qwen3-VL-8B-Instruct  V*Bench n=26  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+imgup16    none    69.2    nan    nan   16588    0.0   +0.0  1.000   +nan    nan
+wall time 169s
+TIMED think_16       median   6.63 s  mean   6.56 s  calls   2.0  prompt tokens   32895  output   283
+(EngineCore pid=1463688) INFO 12-16 10:28:10 [block_pool.py:896] Successfully reset prefix cache
+objects, first 5: [['blue vehicle', 'number'], ['patio umbrella'], ['tram', 'number'], ['green magnet', 'bird'], ['text', 'outline']]
+  [5s] bin@2m:0.25:1: 1/26 questions
+  [8s] bin@2m:0.25:1: 2/26 questions
+  [13s] bin@2m:0.25:1: 3/26 questions
+  [18s] bin@2m:0.25:1: 4/26 questions
+  [23s] bin@2m:0.25:1: 5/26 questions
+  [28s] bin@2m:0.25:1: 6/26 questions
+  [31s] bin@2m:0.25:1: 7/26 questions
+  [38s] bin@2m:0.25:1: 8/26 questions
+  [42s] bin@2m:0.25:1: 9/26 questions
+  [45s] bin@2m:0.25:1: 10/26 questions
+  [49s] bin@2m:0.25:1: 11/26 questions
+  [55s] bin@2m:0.25:1: 12/26 questions
+  [61s] bin@2m:0.25:1: 13/26 questions
+  [64s] bin@2m:0.25:1: 14/26 questions
+  [70s] bin@2m:0.25:1: 15/26 questions
+  [75s] bin@2m:0.25:1: 16/26 questions
+  [80s] bin@2m:0.25:1: 17/26 questions
+  [83s] bin@2m:0.25:1: 18/26 questions
+  [88s] bin@2m:0.25:1: 19/26 questions
+  [92s] bin@2m:0.25:1: 20/26 questions
+  [99s] bin@2m:0.25:1: 21/26 questions
+  [107s] bin@2m:0.25:1: 22/26 questions
+  [111s] bin@2m:0.25:1: 23/26 questions
+  [116s] bin@2m:0.25:1: 24/26 questions
+  [122s] bin@2m:0.25:1: 25/26 questions
+  [130s] bin@2m:0.25:1: 26/26 questions
+Qwen3-VL-8B-Instruct zoombench bin@2m:0.25:1          view_hit dev  61.5 held  76.9 | all: box_hit  53.8 view_hit  69.2 iou 0.375  calls/q  25.8  prompt tok/q  48613    130s
+total 130s
+TIMED binary_find    median   4.69 s  mean   5.00 s  calls  25.8  prompt tokens   48461  output   259
+(EngineCore pid=1463688) INFO 12-16 10:30:21 [block_pool.py:896] Successfully reset prefix cache
+objects, first 5: [['blue vehicle', 'number'], ['patio umbrella'], ['tram', 'number'], ['green magnet', 'bird'], ['text', 'outline']]
+  [1s] som@1m:0.15:1: 1/26 questions
+  [3s] som@1m:0.15:1: 2/26 questions
+  [4s] som@1m:0.15:1: 3/26 questions
+  [6s] som@1m:0.15:1: 4/26 questions
+  [7s] som@1m:0.15:1: 5/26 questions
+  [9s] som@1m:0.15:1: 6/26 questions
+  [10s] som@1m:0.15:1: 7/26 questions
+  [11s] som@1m:0.15:1: 8/26 questions
+  [13s] som@1m:0.15:1: 9/26 questions
+  [14s] som@1m:0.15:1: 10/26 questions
+  [15s] som@1m:0.15:1: 11/26 questions
+  [17s] som@1m:0.15:1: 12/26 questions
+  [18s] som@1m:0.15:1: 13/26 questions
+  [20s] som@1m:0.15:1: 14/26 questions
+  [21s] som@1m:0.15:1: 15/26 questions
+  [22s] som@1m:0.15:1: 16/26 questions
+  [24s] som@1m:0.15:1: 17/26 questions
+  [25s] som@1m:0.15:1: 18/26 questions
+  [26s] som@1m:0.15:1: 19/26 questions
+  [29s] som@1m:0.15:1: 20/26 questions
+  [31s] som@1m:0.15:1: 21/26 questions
+  [33s] som@1m:0.15:1: 22/26 questions
+  [34s] som@1m:0.15:1: 23/26 questions
+  [36s] som@1m:0.15:1: 24/26 questions
+  [40s] som@1m:0.15:1: 25/26 questions
+  [43s] som@1m:0.15:1: 26/26 questions
+Qwen3-VL-8B-Instruct zoombench som@1m:0.15:1          view_hit dev  38.5 held  53.8 | all: box_hit  26.9 view_hit  46.2 iou 0.212  calls/q   7.4  prompt tok/q   6541     43s
+total 43s
+TIMED colour_find    median   1.45 s  mean   1.67 s  calls   7.4  prompt tokens    6550  output   163
+(EngineCore pid=1463688) INFO 12-16 10:31:06 [block_pool.py:896] Successfully reset prefix cache
+objects, first 5: [['blue vehicle', 'number'], ['patio umbrella'], ['tram', 'number'], ['green magnet', 'bird'], ['text', 'outline']]
+(EngineCore pid=1463688) WARNING 12-16 10:31:07 [jit_monitor.py:143] Triton kernel JIT compilation during inference: _topp_sb_stats_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.
+(EngineCore pid=1463688) WARNING 12-16 10:31:08 [jit_monitor.py:143] Triton kernel JIT compilation during inference: _topp_sb_step_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.
+(EngineCore pid=1463688) WARNING 12-16 10:31:09 [jit_monitor.py:143] Triton kernel JIT compilation during inference: _topp_sb_mask_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.
+  [3s] ask@4m:3: 1/26 questions
+  [4s] ask@4m:3: 2/26 questions
+  [6s] ask@4m:3: 3/26 questions
+  [8s] ask@4m:3: 4/26 questions
+  [9s] ask@4m:3: 5/26 questions
+  [10s] ask@4m:3: 6/26 questions
+  [12s] ask@4m:3: 7/26 questions
+  [13s] ask@4m:3: 8/26 questions
+  [15s] ask@4m:3: 9/26 questions
+  [16s] ask@4m:3: 10/26 questions
+  [18s] ask@4m:3: 11/26 questions
+  [19s] ask@4m:3: 12/26 questions
+  [20s] ask@4m:3: 13/26 questions
+  [22s] ask@4m:3: 14/26 questions
+  [24s] ask@4m:3: 15/26 questions
+  [26s] ask@4m:3: 16/26 questions
+  [27s] ask@4m:3: 17/26 questions
+  [28s] ask@4m:3: 18/26 questions
+  [30s] ask@4m:3: 19/26 questions
+  [32s] ask@4m:3: 20/26 questions
+  [33s] ask@4m:3: 21/26 questions
+  [34s] ask@4m:3: 22/26 questions
+  [37s] ask@4m:3: 23/26 questions
+  [38s] ask@4m:3: 24/26 questions
+  [40s] ask@4m:3: 25/26 questions
+  [42s] ask@4m:3: 26/26 questions
+Qwen3-VL-8B-Instruct zoombench ask@4m:3               view_hit dev  69.2 held  84.6 | all: box_hit  50.0 view_hit  76.9 iou 0.365  calls/q   1.0  prompt tok/q   4200     42s
+total 42s
+TIMED paths3_find    median   1.60 s  mean   1.57 s  calls   1.0  prompt tokens    4201  output   248
+(EngineCore pid=1463688) INFO 12-16 10:31:49 [block_pool.py:896] Successfully reset prefix cache
+[1s] 1/26 questions, 1 answers
+[2s] 2/26 questions, 2 answers
+[3s] 3/26 questions, 3 answers
+[4s] 4/26 questions, 4 answers
+[5s] 5/26 questions, 5 answers
+[5s] 6/26 questions, 6 answers
+[6s] 7/26 questions, 7 answers
+[7s] 8/26 questions, 8 answers
+[8s] 9/26 questions, 9 answers
+[9s] 10/26 questions, 10 answers
+[10s] 11/26 questions, 11 answers
+[11s] 12/26 questions, 12 answers
+[12s] 13/26 questions, 13 answers
+[12s] 14/26 questions, 14 answers
+[13s] 15/26 questions, 15 answers
+[14s] 16/26 questions, 16 answers
+[15s] 17/26 questions, 17 answers
+[16s] 18/26 questions, 18 answers
+[17s] 19/26 questions, 19 answers
+[18s] 20/26 questions, 20 answers
+[19s] 21/26 questions, 21 answers
+[20s] 22/26 questions, 22 answers
+[21s] 23/26 questions, 23 answers
+[21s] 24/26 questions, 24 answers
+[22s] 25/26 questions, 25 answers
+[23s] 26/26 questions, 26 answers
+# Qwen/Qwen3-VL-8B-Instruct  V*Bench n=26  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+img+vid    snake2   73.1    nan    nan    8643   56.1   +0.0  1.000   +nan    nan
+wall time 23s
+TIMED scan           median   0.91 s  mean   0.89 s  calls   1.0  prompt tokens    8632  output     2
+(EngineCore pid=1463688) INFO 12-16 10:32:13 [block_pool.py:896] Successfully reset prefix cache
+[1s] 1/26 questions, 1 answers
+[1s] 2/26 questions, 2 answers
+[2s] 3/26 questions, 3 answers
+[2s] 4/26 questions, 4 answers
+[3s] 5/26 questions, 5 answers
+[3s] 6/26 questions, 6 answers
+[4s] 7/26 questions, 7 answers
+[5s] 8/26 questions, 8 answers
+[5s] 9/26 questions, 9 answers
+[6s] 10/26 questions, 10 answers
+[6s] 11/26 questions, 11 answers
+[7s] 12/26 questions, 12 answers
+[7s] 13/26 questions, 13 answers
+[8s] 14/26 questions, 14 answers
+[8s] 15/26 questions, 15 answers
+[9s] 16/26 questions, 16 answers
+[9s] 17/26 questions, 17 answers
+[10s] 18/26 questions, 18 answers
+[10s] 19/26 questions, 19 answers
+[11s] 20/26 questions, 20 answers
+[12s] 21/26 questions, 21 answers
+[12s] 22/26 questions, 22 answers
+[13s] 23/26 questions, 23 answers
+[13s] 24/26 questions, 24 answers
+[14s] 25/26 questions, 25 answers
+[14s] 26/26 questions, 26 answers
+# Qwen/Qwen3-VL-8B-Instruct  V*Bench n=26  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+img+dir    director   61.5    nan    nan    2304    7.1   +0.0  1.000   +nan    nan
+wall time 14s
+TIMED director       median   0.55 s  mean   0.54 s  calls   2.0  prompt tokens    3480  output     7
+done
+(MainProcess pid=1463468) INFO 12-16 10:32:32 [utils.py:628] [shutdown] Process manager: send sigterm to process EngineCore
+(EngineCore pid=1463688) INFO 12-16 10:32:32 [core.py:1698] [shutdown] EngineCore: trigger received signal=SIGTERM
+(EngineCore pid=1463688) INFO 12-16 10:32:32 [core.py:1889] [shutdown] EngineCore: start mode=abort timeout=0s
+(EngineCore pid=1463688) INFO 12-16 10:32:32 [core.py:1920] [shutdown] EngineCore: request processing complete; starting resource teardown
+(EngineCore pid=1463688) INFO 12-16 10:32:32 [core.py:1746] [shutdown] EngineCore: exiting busy loop
+(MainProcess pid=1463468) WARNING 12-16 10:32:34 [core_client.py:869] [shutdown] MPClient: engine core exited unexpectedly; starting cleanup
+(MainProcess pid=1463468) INFO 12-16 10:32:34 [core_client.py:822] [shutdown] MPClient: start timeout=default
+(MainProcess pid=1463468) INFO 12-16 10:32:34 [core_client.py:824] [shutdown] MPClient: stopping engine manager
+(MainProcess pid=1463468) INFO 12-16 10:32:34 [core_client.py:826] [shutdown] MPClient: engine manager stopped
+(MainProcess pid=1463468) INFO 12-16 10:32:34 [core_client.py:827] [shutdown] MPClient: cleaning up background resources
+(MainProcess pid=1463468) INFO 12-16 10:32:34 [core_client.py:829] [shutdown] MPClient: complete

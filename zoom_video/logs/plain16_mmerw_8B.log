@@ -1,0 +1,328 @@
+=== 13:04:28 gpu0 util 0.45 try 1:  python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench mmerw --src gt --arms imgup16 --suffix _upsample --gpu_util $GPU_UTIL --max_num_seqs 8 --dump 0 --chunk 8
+W1216 13:04:48.164000 1643782 torch/_opaque_base.py:6] torch._opaque_base is deprecated, use torch._custom_class_base instead
+W1216 13:04:48.165000 1643782 torch/_library/opaque_object.py:288] register_opaque_type is deprecated, use register_custom_class instead
+W1216 13:04:48.166000 1643782 torch/_library/opaque_object.py:211] typ='value' is deprecated, use typ='constant' instead
+(MainProcess pid=1643782) INFO 12-16 13:04:57 [startup.py:96] non-default args: {'max_model_len': 32768, 'gpu_memory_utilization': 0.45, 'max_num_seqs': 8, 'disable_log_stats': True, 'limit_mm_per_prompt': {'image': 48, 'video': 1}, 'model': 'Qwen/Qwen3-VL-8B-Instruct'}
+(MainProcess pid=1643782) INFO 12-16 13:04:58 [model.py:761] Resolved architecture: Qwen3VLForConditionalGeneration
+(MainProcess pid=1643782) INFO 12-16 13:04:58 [model.py:2214] Using max model len 32768
+Fetching 12 files:   0%|          | 0/12 [00:00<?, ?it/s]Fetching 12 files: 100%|██████████| 12/12 [00:00<00:00, 1341.86it/s]
+(MainProcess pid=1643782) INFO 12-16 13:04:59 [scheduler.py:354] Chunked prefill is enabled with max_num_batched_tokens=16384.
+(MainProcess pid=1643782) INFO 12-16 13:04:59 [kernel.py:517] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
+(MainProcess pid=1643782) INFO 12-16 13:05:02 [numa_utils.py:575] Automatic NUMA binding unavailable on this host; starting unbound. Enable debug logging for the skip reason.
+(EngineCore pid=1644145) INFO 12-16 13:05:03 [core.py:153] Initializing a V1 LLM engine (v0.34.0) with config: model='Qwen/Qwen3-VL-8B-Instruct', speculative_config=None, tokenizer='Qwen/Qwen3-VL-8B-Instruct', skip_tokenizer_init=False, tokenizer_mode=auto, revision=main, tokenizer_revision=main, trust_remote_code=False, dtype=torch.bfloat16, max_seq_len=32768, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=None, quantization_config=None, enforce_eager=False, aux_output_config=AuxOutputConfig(enable_return_routed_experts=False, max_bytes=None), kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, per_request_spec_decode_metrics='none', kv_cache_metrics=False, kv_cache_metrics_sample=0.01, custom_histogram_buckets=None, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False, jit_monitor_mode='warn', jit_monitor_verbose=False), seed=0, served_model_name=Qwen/Qwen3-VL-8B-Instruct, enable_prefix_caching=True, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['none'], 'ir_enable_torch_wrap': True, 'splitting_ops': ['vllm::unified_attention_with_output', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::zaya_cca', 'vllm::qwen4_exp_ple_short_conv', 'vllm::qwen4_exp_qsa_with_output', 'vllm::qwen4_exp_qsa_prepare_with_output', 'vllm::linear_attention', 'vllm::qwen_gdn_attention_core', 'vllm::qwen_gdn_attention_core_fused_norm_packed', 'vllm::gdn_attention_core_xpu', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::deepseek_v4_attention', 'vllm::hpc_rope_norm_forward', 'vllm::step5_csa_attention', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update'], 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_token_budget': 5120, 'encoder_cudagraph_max_vision_items_per_batch': 0, 'encoder_cudagraph_max_frames_per_batch': None, 'cudagraph_decoder_replay': True, 'decoder_replay_cudagraph_capture_sizes': [], 'decoder_replay_trim_threshold': 768, 'compile_sizes': [], 'compile_ranges_endpoints': [16384], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'use_breakable_cudagraph': False, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8, 16], 'prefill_cudagraph_capture_token_sizes': [1, 2, 4, 8, 16], 'max_prefill_cudagraph_capture_tokens': 16, 'decode_cudagraph_capture_request_sizes': [1, 2, 4, 8], 'max_decode_cudagraph_capture_requests': 8, 'max_decode_cudagraph_capture_tokens': None, 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': False, 'fuse_act_quant': False, 'fuse_attn_quant': False, 'fuse_allreduce_rms': False, 'enable_qk_norm_rope_fusion': False, 'fuse_rope_kvcache_cat_mla': False, 'fuse_act_padding': False, 'fuse_qk_norm_rope_kvcache': False}, 'max_cudagraph_capture_size': 16, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': False, 'static_all_moe_layers': []}, kernel_config=KernelConfig(ir_op_priority=IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native']), enable_flashinfer_autotune=True, enable_rocm_segmented_attn_autotune=False, enable_rocm_aiter_gemm_warmup=False, enable_cutedsl_warmup=True, enable_jit_warmup=True, monokernel=False, moe_backend='auto', sparse_indexer_topk_backend='auto', linear_backend='auto', linear_backend_per_quant=None, rdna_hybrid_w4a16_prefill_dequant='disable')
+(EngineCore pid=1644145) INFO 12-16 13:05:05 [parallel_state.py:1935] world_size=1 rank=0 local_rank=0 distributed_init_method=file:///work3/monka/.CACHE/tmp/vllm_dist_53e3413dec21480d9d56c471a0f71fdf backend=nccl
+(EngineCore pid=1644145) INFO 12-16 13:05:05 [parallel_state.py:2394] rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, ETP rank 0, EP rank N/A, EPLB rank N/A
+(EngineCore pid=1644145) WARNING 12-16 13:05:05 [flashinfer.py:151] FlashInfer's precompiled kernels are missing or do not match flashinfer-python 0.7.3 (flashinfer-cubin not installed, flashinfer-jit-cache not installed). FlashInfer then downloads and compiles kernels at startup, which can take several minutes, or fails to import mismatched ones. Run `vllm download-kernels` in this Python environment to install them.
+(EngineCore pid=1644145) INFO 12-16 13:05:06 [cuda.py:239] NVIDIA Confidential Computing not detected via NVML
+(EngineCore pid=1644145) INFO 12-16 13:05:06 [model_runner.py:412] Loading model from scratch...
+(EngineCore pid=1644145) INFO 12-16 13:05:06 [cuda.py:608] Using backend AttentionBackendEnum.FLASH_ATTN for vit attention
+(EngineCore pid=1644145) INFO 12-16 13:05:06 [mm_encoder_attention.py:372] Using AttentionBackendEnum.FLASH_ATTN for MMEncoderAttention.
+[transformers] Qwen3VL video processing does not apply the per-frame pixel cap the reference implementation (qwen-vl-utils) applies, so some videos cost far more tokens than they would there. In v5.22 the capped behavior will become the default and `cap_pixels_per_frame` will be removed. Pass `cap_pixels_per_frame=True` to adopt the reference behavior now, or `False` to keep the current behavior and silence this warning.
+(MainProcess pid=1643782) INFO 12-16 13:05:07 [base.py:283] Multi-modal warmup completed in 4.869s
+(EngineCore pid=1644145) INFO 12-16 13:05:08 [cuda.py:549] Using FLASH_ATTN attention backend out of potential backends: ['FLASH_ATTN', 'FLASHINFER', 'TRITON_ATTN', 'FLEX_ATTENTION'].
+(EngineCore pid=1644145) INFO 12-16 13:05:08 [flash_attn.py:1131] Using FlashAttention version 3
+(EngineCore pid=1644145) INFO 12-16 13:05:09 [base_loader.py:95] Initializing model took 2.680534 seconds
+(EngineCore pid=1644145) INFO 12-16 13:05:09 [weight_utils.py:1154] Filesystem type for checkpoints: BEEGFS. Checkpoint size: 16.33 GiB. Available RAM: 703.01 GiB.
+(EngineCore pid=1644145) INFO 12-16 13:05:09 [weight_utils.py:1177] Auto-prefetch is disabled because the filesystem (BEEGFS) is not a recognized network FS (NFS/Lustre). If you want to force prefetching, start vLLM with --safetensors-load-strategy=prefetch.
+Loading safetensors checkpoint shards:   0% Completed | 0/4 [00:00<?, ?it/s]
+Loading safetensors checkpoint shards:  25% Completed | 1/4 [00:00<00:01,  1.81it/s]
+Loading safetensors checkpoint shards:  50% Completed | 2/4 [00:01<00:01,  1.52it/s]
+Loading safetensors checkpoint shards:  75% Completed | 3/4 [00:02<00:00,  1.37it/s]
+Loading safetensors checkpoint shards: 100% Completed | 4/4 [00:03<00:00,  1.13it/s]
+Loading safetensors checkpoint shards: 100% Completed | 4/4 [00:03<00:00,  1.24it/s]
+
+(EngineCore pid=1644145) INFO 12-16 13:05:13 [default_loader.py:543] Loading weights took 3.34 seconds
+(EngineCore pid=1644145) INFO 12-16 13:05:14 [model_runner.py:441] Model loading took 16.77 GiB memory and 8.484148 seconds
+(EngineCore pid=1644145) INFO 12-16 13:05:15 [topk_topp_sampler.py:89] FlashInfer top-p/top-k sampling disabled via VLLM_USE_FLASHINFER_SAMPLER=0.
+(EngineCore pid=1644145) INFO 12-16 13:05:15 [utils.py:419] Using LBNHC KV cache layout.
+(EngineCore pid=1644145) INFO 12-16 13:05:15 [encoder_runner.py:131] Encoder cache will be initialized with a budget of 16384 tokens, and profiled with 1 image items of the maximum feature size.
+[rank0]:[W1216 13:05:16.901151588 CUDACachingAllocator.cpp:528] expandable_segments: memory mapping failed with OOM on device 0 while trying to map 20971520 bytes (free: 5832704, total: 85031190528).
+[rank0]:[W1216 13:05:18.331304689 CUDACachingAllocator.cpp:528] expandable_segments: memory mapping failed with OOM on device 0 while trying to map 20971520 bytes (free: 7929856, total: 85031190528).
+(EngineCore pid=1644145) INFO 12-16 13:05:24 [caching.py:368] reconstructed serializable fn from standalone compile artifacts. num_artifacts=5 num_submods=37
+(EngineCore pid=1644145) INFO 12-16 13:05:24 [decorators.py:326] [backbone] Directly load AOT compilation from path /zhome/88/8/215456/.cache/vllm/torch_compile_cache/torch_aot_compile/2c68d7a2f008f2d037156ee086af99b5fdaaaeefd22a6dad4c318e8acadd7101/rank_0_0/model
+(EngineCore pid=1644145) INFO 12-16 13:05:24 [monitor.py:62] [backbone] torch.compile took 0.41 s in total
+[rank0]:[W1216 13:05:24.323675758 CUDACachingAllocator.cpp:528] expandable_segments: memory mapping failed with OOM on device 0 while trying to map 20971520 bytes (free: 7929856, total: 85031190528).
+[rank0]:[W1216 13:05:24.572108866 CUDACachingAllocator.cpp:528] expandable_segments: memory mapping failed with OOM on device 0 while trying to map 20971520 bytes (free: 7929856, total: 85031190528).
+(EngineCore pid=1644145) INFO 12-16 13:05:24 [monitor.py:91] [backbone] Initial profiling/warmup run took 0.53 s
+(EngineCore pid=1644145) INFO 12-16 13:05:25 [gpu_worker.py:795] Available KV cache memory: 16.47 GiB
+(EngineCore pid=1644145) INFO 12-16 13:05:25 [kernel_warmup.py:294] JIT kernel warmup starting.
+(EngineCore pid=1644145) INFO 12-16 13:05:25 [kernel_warmup.py:304] JIT kernel warmup finished in 0.00s.
+(EngineCore pid=1644145) INFO 12-16 13:05:26 [qwen_vl_triton_warmup.py:57] Warmed position embedding and vision rotary kernels on grids=[(1, 16, 16), (1, 16, 2), (1, 2, 16), (1, 2, 2)].
+(EngineCore pid=1644145) INFO 12-16 13:05:26 [qwen_vl_triton_warmup.py:102] Warmed M-RoPE Triton kernels.
+(EngineCore pid=1644145) WARNING 12-16 13:05:26 [deep_gemm.py:169] DeepGEMM kernels are disabled: DeepGEMM's JIT needs nvcc 12.9 or newer, found 12.5 at /appl/cuda/12.5.0/bin/nvcc. Set CUDA_HOME to a newer CUDA toolkit to enable them.
+(EngineCore pid=1644145) INFO 12-16 13:05:26 [kernel_warmup.py:578] Skipping FlashInfer autotuning for ops ('trtllm_batch_decode_mla',)
+(EngineCore pid=1644145) INFO 12-16 13:05:26 [kernel_warmup.py:591] Using FlashInfer managed autotune cache (root=flashinfer default). Pass --disable-flashinfer-autotune to skip autotuning.
+2026-12-16 13:05:26,684 - INFO - autotuner.py:1121 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-16 13:05:27,224 - INFO - autotune_cache.py:582 - flashinfer.jit: [Autotuner]: Managed autotune cache attached for this process: ManagedAutotuneCache(env_dir='/zhome/88/8/215456/.cache/flashinfer/autotune/v2/4abadca3979739b3', hits=0, misses=0)
+(EngineCore pid=1644145) INFO 12-16 13:05:27 [kernel_warmup.py:476] Running FlashInfer autotune with 16384 tokens and token buckets (1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 768, 1024, 1280, 1536, 1792, 2048, 2560, 3072, 3584, 4096, 8192, 16384).
+2026-12-16 13:05:27,351 - INFO - autotuner.py:1146 - flashinfer.jit: [Autotuner]: Autotuning process ends
+Capturing CUDA graphs (PIECEWISE):   0%|          | 0/5 [00:00<?, ?it/s]Capturing CUDA graphs (PIECEWISE):  20%|██        | 1/5 [00:00<00:00,  6.41it/s]Capturing CUDA graphs (PIECEWISE):  40%|████      | 2/5 [00:00<00:00,  7.49it/s]Capturing CUDA graphs (PIECEWISE):  60%|██████    | 3/5 [00:00<00:00,  7.93it/s]Capturing CUDA graphs (PIECEWISE):  80%|████████  | 4/5 [00:00<00:00,  8.16it/s]Capturing CUDA graphs (PIECEWISE): 100%|██████████| 5/5 [00:00<00:00,  8.39it/s]Capturing CUDA graphs (PIECEWISE): 100%|██████████| 5/5 [00:00<00:00,  8.04it/s]
+Capturing CUDA graphs (FULL):   0%|          | 0/4 [00:00<?, ?it/s]Capturing CUDA graphs (FULL):  75%|███████▌  | 3/4 [00:00<00:00, 26.62it/s]Capturing CUDA graphs (FULL): 100%|██████████| 4/4 [00:00<00:00, 27.23it/s]
+(EngineCore pid=1644145) INFO 12-16 13:05:32 [model_runner.py:1216] Graph capturing finished in 2 secs, took 0.09 GiB
+(EngineCore pid=1644145) INFO 12-16 13:05:32 [gpu_worker.py:1175] Free memory on device (41.66/79.19 GiB) on startup. Desired GPU memory utilization is (0.45, 35.64 GiB). Actual usage is 17.01 GiB for consumed memory (weights + non-torch), 2.16 GiB for peak activation, and 0.09 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=17430548378` (16.23 GiB) to fit into requested memory, or `--kv-cache-memory=23900403200` (22.26 GiB) to fully utilize gpu memory. Current kv cache memory in use is 16.47 GiB.
+(EngineCore pid=1644145) INFO 12-16 13:05:34 [jit_monitor.py:87] Kernel JIT monitor activated; monitored JIT compilations during inference will use mode=warn.
+(EngineCore pid=1644145) INFO 12-16 13:05:35 [extensible_kv_cache.py:693] Memory after warmup: 24.49 GiB free, 0.07 GiB committed to the KV cache, 2.16 GiB kept for transient activations (2.16 GiB allocated at peak, 1.84 GiB of torch reservation growth); 1856 KV cache blocks (16.31 GiB) fit within the requested 35.64 GiB. Torch may reserve up to 24.79 GiB.
+(EngineCore pid=1644145) INFO 12-16 13:05:35 [kv_cache_utils.py:1168] GPU KV cache size: 118,784 tokens, Maximum concurrency for 32,768 tokens per request: 3.62x
+(EngineCore pid=1644145) INFO 12-16 13:05:35 [extensible_kv_cache.py:536] Extended KV cache to 1856 blocks (16.31 GiB).
+(EngineCore pid=1644145) INFO 12-16 13:05:35 [core.py:451] init engine (profile, create kv cache, warmup model) took 19.95 s (compilation: 0.41 s)
+(EngineCore pid=1644145) INFO 12-16 13:05:35 [kernel.py:517] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
+(MainProcess pid=1643782) INFO 12-16 13:05:35 [hf.py:743] Detected the chat template content format to be 'openai'. You can set `--chat-template-content-format` to override this.
+[49s] 8/1919 questions, 8 answers
+[97s] 16/1919 questions, 16 answers
+[148s] 24/1919 questions, 24 answers
+[199s] 32/1919 questions, 32 answers
+[248s] 40/1919 questions, 40 answers
+[301s] 48/1919 questions, 48 answers
+[346s] 56/1919 questions, 56 answers
+[389s] 64/1919 questions, 64 answers
+[435s] 72/1919 questions, 72 answers
+[477s] 80/1919 questions, 80 answers
+[523s] 88/1919 questions, 88 answers
+[569s] 96/1919 questions, 96 answers
+[615s] 104/1919 questions, 104 answers
+[664s] 112/1919 questions, 112 answers
+[709s] 120/1919 questions, 120 answers
+[755s] 128/1919 questions, 128 answers
+[801s] 136/1919 questions, 136 answers
+[848s] 144/1919 questions, 144 answers
+[893s] 152/1919 questions, 152 answers
+[940s] 160/1919 questions, 160 answers
+[985s] 168/1919 questions, 168 answers
+[1030s] 176/1919 questions, 176 answers
+[1072s] 184/1919 questions, 184 answers
+[1116s] 192/1919 questions, 192 answers
+[1161s] 200/1919 questions, 200 answers
+[1207s] 208/1919 questions, 208 answers
+[1255s] 216/1919 questions, 216 answers
+[1302s] 224/1919 questions, 224 answers
+[1348s] 232/1919 questions, 232 answers
+[1393s] 240/1919 questions, 240 answers
+[1439s] 248/1919 questions, 248 answers
+[1485s] 256/1919 questions, 256 answers
+[1530s] 264/1919 questions, 264 answers
+[1577s] 272/1919 questions, 272 answers
+[1618s] 280/1919 questions, 280 answers
+[1664s] 288/1919 questions, 288 answers
+[1713s] 296/1919 questions, 296 answers
+[1743s] 304/1919 questions, 304 answers
+[1768s] 312/1919 questions, 312 answers
+[1795s] 320/1919 questions, 320 answers
+[1832s] 328/1919 questions, 328 answers
+[1856s] 336/1919 questions, 336 answers
+[1881s] 344/1919 questions, 344 answers
+[1910s] 352/1919 questions, 352 answers
+[1962s] 360/1919 questions, 360 answers
+[2004s] 368/1919 questions, 368 answers
+[2051s] 376/1919 questions, 376 answers
+[2100s] 384/1919 questions, 384 answers
+[2142s] 392/1919 questions, 392 answers
+[2193s] 400/1919 questions, 400 answers
+[2238s] 408/1919 questions, 408 answers
+[2279s] 416/1919 questions, 416 answers
+[2331s] 424/1919 questions, 424 answers
+[2376s] 432/1919 questions, 432 answers
+[2420s] 440/1919 questions, 440 answers
+[2472s] 448/1919 questions, 448 answers
+[2515s] 456/1919 questions, 456 answers
+[2556s] 464/1919 questions, 464 answers
+[2607s] 472/1919 questions, 472 answers
+[2646s] 480/1919 questions, 480 answers
+[2697s] 488/1919 questions, 488 answers
+[2738s] 496/1919 questions, 496 answers
+[2780s] 504/1919 questions, 504 answers
+[2829s] 512/1919 questions, 512 answers
+[2868s] 520/1919 questions, 520 answers
+[2919s] 528/1919 questions, 528 answers
+[2958s] 536/1919 questions, 536 answers
+[3003s] 544/1919 questions, 544 answers
+[3050s] 552/1919 questions, 552 answers
+[3083s] 560/1919 questions, 560 answers
+[3108s] 568/1919 questions, 568 answers
+[3132s] 576/1919 questions, 576 answers
+[3162s] 584/1919 questions, 584 answers
+[3201s] 592/1919 questions, 592 answers
+[3236s] 600/1919 questions, 600 answers
+[3287s] 608/1919 questions, 608 answers
+[3337s] 616/1919 questions, 616 answers
+[3383s] 624/1919 questions, 624 answers
+[3419s] 632/1919 questions, 632 answers
+[3455s] 640/1919 questions, 640 answers
+[3506s] 648/1919 questions, 648 answers
+[3558s] 656/1919 questions, 656 answers
+[3605s] 664/1919 questions, 664 answers
+[3637s] 672/1919 questions, 672 answers
+[3683s] 680/1919 questions, 680 answers
+[3735s] 688/1919 questions, 688 answers
+[3787s] 696/1919 questions, 696 answers
+[3831s] 704/1919 questions, 704 answers
+[3858s] 712/1919 questions, 712 answers
+[3910s] 720/1919 questions, 720 answers
+[3963s] 728/1919 questions, 728 answers
+[4010s] 736/1919 questions, 736 answers
+[4053s] 744/1919 questions, 744 answers
+[4084s] 752/1919 questions, 752 answers
+[4136s] 760/1919 questions, 760 answers
+[4188s] 768/1919 questions, 768 answers
+[4235s] 776/1919 questions, 776 answers
+[4274s] 784/1919 questions, 784 answers
+[4312s] 792/1919 questions, 792 answers
+[4364s] 800/1919 questions, 800 answers
+[4415s] 808/1919 questions, 808 answers
+[4461s] 816/1919 questions, 816 answers
+[4493s] 824/1919 questions, 824 answers
+[4536s] 832/1919 questions, 832 answers
+[4588s] 840/1919 questions, 840 answers
+[4639s] 848/1919 questions, 848 answers
+[4684s] 856/1919 questions, 856 answers
+[4716s] 864/1919 questions, 864 answers
+[4761s] 872/1919 questions, 872 answers
+[4813s] 880/1919 questions, 880 answers
+[4864s] 888/1919 questions, 888 answers
+[4909s] 896/1919 questions, 896 answers
+[4938s] 904/1919 questions, 904 answers
+[4986s] 912/1919 questions, 912 answers
+[5037s] 920/1919 questions, 920 answers
+[5089s] 928/1919 questions, 928 answers
+[5132s] 936/1919 questions, 936 answers
+[5158s] 944/1919 questions, 944 answers
+[5208s] 952/1919 questions, 952 answers
+[5260s] 960/1919 questions, 960 answers
+[5311s] 968/1919 questions, 968 answers
+[5355s] 976/1919 questions, 976 answers
+[5382s] 984/1919 questions, 984 answers
+[5433s] 992/1919 questions, 992 answers
+[5485s] 1000/1919 questions, 1000 answers
+[5531s] 1008/1919 questions, 1008 answers
+[5571s] 1016/1919 questions, 1016 answers
+[5605s] 1024/1919 questions, 1024 answers
+[5663s] 1032/1919 questions, 1032 answers
+[5716s] 1040/1919 questions, 1040 answers
+[5762s] 1048/1919 questions, 1048 answers
+[5798s] 1056/1919 questions, 1056 answers
+[5836s] 1064/1919 questions, 1064 answers
+[5887s] 1072/1919 questions, 1072 answers
+[5939s] 1080/1919 questions, 1080 answers
+[5984s] 1088/1919 questions, 1088 answers
+[6016s] 1096/1919 questions, 1096 answers
+[6061s] 1104/1919 questions, 1104 answers
+[6112s] 1112/1919 questions, 1112 answers
+[6163s] 1120/1919 questions, 1120 answers
+[6208s] 1128/1919 questions, 1128 answers
+[6262s] 1136/1919 questions, 1136 answers
+[6319s] 1144/1919 questions, 1144 answers
+[6371s] 1152/1919 questions, 1152 answers
+[6419s] 1160/1919 questions, 1160 answers
+[6453s] 1168/1919 questions, 1168 answers
+[6508s] 1176/1919 questions, 1176 answers
+[6562s] 1184/1919 questions, 1184 answers
+[6613s] 1192/1919 questions, 1192 answers
+[6653s] 1200/1919 questions, 1200 answers
+[6690s] 1208/1919 questions, 1208 answers
+[6742s] 1216/1919 questions, 1216 answers
+[6795s] 1224/1919 questions, 1224 answers
+[6827s] 1232/1919 questions, 1232 answers
+[6852s] 1240/1919 questions, 1240 answers
+[6878s] 1248/1919 questions, 1248 answers
+[6903s] 1256/1919 questions, 1256 answers
+[6927s] 1264/1919 questions, 1264 answers
+[6953s] 1272/1919 questions, 1272 answers
+[6978s] 1280/1919 questions, 1280 answers
+[7004s] 1288/1919 questions, 1288 answers
+[7033s] 1296/1919 questions, 1296 answers
+[7060s] 1304/1919 questions, 1304 answers
+[7087s] 1312/1919 questions, 1312 answers
+[7130s] 1320/1919 questions, 1320 answers
+[7171s] 1328/1919 questions, 1328 answers
+[7219s] 1336/1919 questions, 1336 answers
+[7259s] 1344/1919 questions, 1344 answers
+[7286s] 1352/1919 questions, 1352 answers
+[7311s] 1360/1919 questions, 1360 answers
+[7341s] 1368/1919 questions, 1368 answers
+[7385s] 1376/1919 questions, 1376 answers
+[7433s] 1384/1919 questions, 1384 answers
+[7480s] 1392/1919 questions, 1392 answers
+[7523s] 1400/1919 questions, 1400 answers
+[7572s] 1408/1919 questions, 1408 answers
+[7616s] 1416/1919 questions, 1416 answers
+[7659s] 1424/1919 questions, 1424 answers
+[7705s] 1432/1919 questions, 1432 answers
+[7751s] 1440/1919 questions, 1440 answers
+[7797s] 1448/1919 questions, 1448 answers
+[7825s] 1456/1919 questions, 1456 answers
+[7853s] 1464/1919 questions, 1464 answers
+[7882s] 1472/1919 questions, 1472 answers
+[7910s] 1480/1919 questions, 1480 answers
+[7938s] 1488/1919 questions, 1488 answers
+[7965s] 1496/1919 questions, 1496 answers
+[7993s] 1504/1919 questions, 1504 answers
+[8017s] 1512/1919 questions, 1512 answers
+[8042s] 1520/1919 questions, 1520 answers
+[8067s] 1528/1919 questions, 1528 answers
+[8091s] 1536/1919 questions, 1536 answers
+[8116s] 1544/1919 questions, 1544 answers
+[8140s] 1552/1919 questions, 1552 answers
+[8165s] 1560/1919 questions, 1560 answers
+[8189s] 1568/1919 questions, 1568 answers
+[8214s] 1576/1919 questions, 1576 answers
+[8239s] 1584/1919 questions, 1584 answers
+[8263s] 1592/1919 questions, 1592 answers
+[8288s] 1600/1919 questions, 1600 answers
+[8313s] 1608/1919 questions, 1608 answers
+[8337s] 1616/1919 questions, 1616 answers
+[8362s] 1624/1919 questions, 1624 answers
+[8386s] 1632/1919 questions, 1632 answers
+[8411s] 1640/1919 questions, 1640 answers
+[8436s] 1648/1919 questions, 1648 answers
+[8460s] 1656/1919 questions, 1656 answers
+[8485s] 1664/1919 questions, 1664 answers
+[8510s] 1672/1919 questions, 1672 answers
+[8534s] 1680/1919 questions, 1680 answers
+[8559s] 1688/1919 questions, 1688 answers
+[8583s] 1696/1919 questions, 1696 answers
+[8608s] 1704/1919 questions, 1704 answers
+[8633s] 1712/1919 questions, 1712 answers
+[8658s] 1720/1919 questions, 1720 answers
+[8682s] 1728/1919 questions, 1728 answers
+[8709s] 1736/1919 questions, 1736 answers
+[8735s] 1744/1919 questions, 1744 answers
+[8762s] 1752/1919 questions, 1752 answers
+[8795s] 1760/1919 questions, 1760 answers
+[8820s] 1768/1919 questions, 1768 answers
+[8850s] 1776/1919 questions, 1776 answers
+[8875s] 1784/1919 questions, 1784 answers
+[8907s] 1792/1919 questions, 1792 answers
+[8935s] 1800/1919 questions, 1800 answers
+[8963s] 1808/1919 questions, 1808 answers
+[8994s] 1816/1919 questions, 1816 answers
+[9026s] 1824/1919 questions, 1824 answers
+[9059s] 1832/1919 questions, 1832 answers
+[9092s] 1840/1919 questions, 1840 answers
+[9119s] 1848/1919 questions, 1848 answers
+[9146s] 1856/1919 questions, 1856 answers
+[9174s] 1864/1919 questions, 1864 answers
+[9203s] 1872/1919 questions, 1872 answers
+[9231s] 1880/1919 questions, 1880 answers
+[9262s] 1888/1919 questions, 1888 answers
+[9290s] 1896/1919 questions, 1896 answers
+[9321s] 1904/1919 questions, 1904 answers
+[9350s] 1912/1919 questions, 1912 answers
+[9376s] 1919/1919 questions, 1919 answers
+/work3/monka/TTAugV2/.venv/lib/python3.12/site-packages/numpy/_core/fromnumeric.py:3860: RuntimeWarning: Mean of empty slice.
+  return _methods._mean(a, axis=axis, dtype=dtype,
+/work3/monka/TTAugV2/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:144: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+# Qwen/Qwen3-VL-8B-Instruct  V*Bench n=1919  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+imgup16    none    53.0    nan    nan   16292    0.0   +0.0  1.000   +nan    nan
+wall time 9376s
+(MainProcess pid=1643782) INFO 12-16 15:41:51 [utils.py:628] [shutdown] Process manager: send sigterm to process EngineCore
+(EngineCore pid=1644145) INFO 12-16 15:41:51 [core.py:1698] [shutdown] EngineCore: trigger received signal=SIGTERM
+(EngineCore pid=1644145) INFO 12-16 15:41:51 [core.py:1889] [shutdown] EngineCore: start mode=abort timeout=0s
+(EngineCore pid=1644145) INFO 12-16 15:41:51 [core.py:1920] [shutdown] EngineCore: request processing complete; starting resource teardown
+(EngineCore pid=1644145) INFO 12-16 15:41:51 [core.py:1746] [shutdown] EngineCore: exiting busy loop
+(MainProcess pid=1643782) WARNING 12-16 15:41:56 [core_client.py:869] [shutdown] MPClient: engine core exited unexpectedly; starting cleanup
+(MainProcess pid=1643782) INFO 12-16 15:41:56 [core_client.py:822] [shutdown] MPClient: start timeout=default
+(MainProcess pid=1643782) INFO 12-16 15:41:56 [core_client.py:824] [shutdown] MPClient: stopping engine manager
+(MainProcess pid=1643782) INFO 12-16 15:41:56 [core_client.py:826] [shutdown] MPClient: engine manager stopped
+(MainProcess pid=1643782) INFO 12-16 15:41:56 [core_client.py:827] [shutdown] MPClient: cleaning up background resources
+(MainProcess pid=1643782) INFO 12-16 15:41:56 [core_client.py:829] [shutdown] MPClient: complete
