@@ -14,7 +14,8 @@ its = {x["qid"]: x for x in map(json.loads, open("benchdata/mmerw/items.jsonl"))
 A, U = S.load(Q + "_askbig.jsonl"), S.load(Q + "_upsample.jsonl")
 Z = {r["qid"]: r for r in map(json.loads, open(Q + "_baselines.jsonl")) if r["method"] == "zoomrefine4"}
 tour, crop = A[("ask", "img4+vid")], A[("ask", "img4+crop")]
-assert len(tour) == len(crop) == len(Z) == len(its) and all(len(U[("none", k)]) == len(its) for k in ("img4", "imgfull", "imgup16"))
+assert len(tour) == len(crop) == len(Z) == len(its)
+ready = all(len(U.get(("none", k), {})) == len(its) for k in ("img4", "imgfull", "imgup16"))     # each test is reported once its data is complete
 by = collections.defaultdict(list)
 for q, it in its.items():
     by[hashlib.md5(open(it["path"], "rb").read()).hexdigest()].append(q)
@@ -30,10 +31,13 @@ def test(x, y):
 
 
 acc = lambda D: 100 * np.mean([r["correct"] for r in D.values()])  # noqa: E731
-plain = {k: acc(U[("none", k)]) for k in ("img4", "imgfull", "imgup16")}
-b = max(plain, key=plain.get)
+plain = {k: acc(U[("none", k)]) for k in ("img4", "imgfull", "imgup16")} if ready else {}
+b = max(plain, key=plain.get) if ready else None
 print(f"MME-RealWorld-Lite {M}: {len(its)} questions, {len(gs)} photos | plain " + "  ".join(f"{k} {v:.1f}" for k, v in plain.items()) + f" -> best {b}")
 print(f"answer, point, zoom {acc(tour):.1f} | close-ups {acc(crop):.1f} | Zoom-Refine {acc(Z):.1f}")
-for n, y in (("Test 1 (primary): minus the best plain photo", U[("none", b)]), ("Test 2: minus Zoom-Refine", Z), ("Test 3: tour minus close-ups", crop)):
+for n, y in (("Test 1 (primary): minus the best plain photo", U[("none", b)] if ready else None), ("Test 2: minus Zoom-Refine", Z), ("Test 3: tour minus close-ups", crop)):
+    if y is None:
+        print(f"  {n:46s} still running")
+        continue
     d, lo, hi = test(tour, y)
     print(f"  {n:46s} {d:+.1f} [{lo:+.1f}, {hi:+.1f}]  {'PASSED' if lo > 0 else 'not passed'}")

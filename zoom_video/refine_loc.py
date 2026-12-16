@@ -233,6 +233,58 @@ def ask(P, n=1):
     return out
 
 
+def blank(im, boxes):
+    """The photo with regions made unreadable (a few average colours stay), as the erase arm of vstar_zoom.py."""
+    from PIL import ImageFilter
+    im, (W, H) = im.copy(), im.size
+    for b in boxes:
+        mx, my = 0.1 * (b[2] - b[0]), 0.1 * (b[3] - b[1])
+        r = [int(max(0, b[0] - mx)), int(max(0, b[1] - my)), int(min(W, b[2] + mx + 1)), int(min(H, b[3] + my + 1))]
+        c = im.crop(r)
+        im.paste(c.resize((2, 2), Image.BOX).resize(c.size, Image.BICUBIC).filter(ImageFilter.GaussianBlur(3)), r[:2])
+    return im
+
+
+def look_elsewhere(P, K):
+    """Inhibition of return: K rounds of ask(); before each new round the regions already seen are erased from the photo, so the model has to
+    look somewhere else. Round k is kept under alts[k]."""
+    global imgs
+    orig, out = imgs, {}
+    seen = [[] for _ in items]
+    for _ in range(K):
+        imgs = [blank(im, b) for im, b in zip(orig, seen)]
+        r = ask(P)
+        for i, it in enumerate(items):
+            e = {k: v for k, v in r[it["qid"]].items() if k != "alts"}
+            out.setdefault(it["qid"], dict(e, alts=[]))["alts"].append(e)
+            seen[i] += e["boxes"] if e["found"] else []
+    imgs = orig
+    return out
+
+
+FILM = ('\nAnswer the question. Then say what should be filmed so that you can check your answer, in JSON: {"answer": "<option letter or number>", "film": "zoom" or "count", '
+        '"regions": [{"bbox_2d": [x1, y1, x2, y2], "label": "..."}]}. Use "zoom" to look closely: give the region(s) you need to see, at most 3. '
+        'Use "count" only when the question asks how many: give one box for every single object that has to be counted.')
+
+
+def film(P):
+    """One call for every kind of question: a first answer, what to film (zoom or count) and the boxes for it."""
+    reqs = [dict(prompt=chat(it["text"].rsplit("\n", 1)[0] + FILM), multi_modal_data={"image": [render_view(imgs[i], full_view(i), P)]}) for i, it in enumerate(items)]
+    out = {}
+    for i, (it, r) in enumerate(zip(items, gen(reqs, SamplingParams(temperature=0.0, max_tokens=4096), "film"))):
+        t, (W, H) = r.outputs[0].text, imgs[i].size
+        sx, sy = (1000, 1000) if a.coords == "1000" else render_view(imgs[i], full_view(i), P).size
+        mode = "count" if re.search(r'"film"\s*:\s*"count"', t) else "zoom"
+        bs = []
+        for x1, y1, x2, y2 in quads(t):
+            b = [max(0, min(x1, x2) / sx * W), max(0, min(y1, y2) / sy * H), min(W, max(x1, x2) / sx * W), min(H, max(y1, y2) / sy * H)]
+            if b[2] - b[0] >= 2 and b[3] - b[1] >= 2 and b not in bs:
+                bs.append(b)
+        m = re.search(r'"answer"\s*:\s*"?\(?([A-Za-z0-9]+)', t)
+        out[it["qid"]] = dict(objs=OBJS[i], boxes=(bs if mode == "count" else bs[:3]) or [[W * 0.25, H * 0.25, W * 0.75, H * 0.75]], found=bool(bs), first=m.group(1) if m else "", mode=mode, trace=[])
+    return out
+
+
 def seek(P, K, T, B=1):
     """Search by time: one scan video per question (every native-resolution tile held for two frames); for each object the model answers at which
     second it is visible, from the T most likely times; those tiles and the B best whole-photo boxes become stack entries, as in the tile search."""
@@ -515,6 +567,10 @@ print("objects, first 5:", OBJS[:5], flush=True)
 def run(kind, parts, P):
     if kind == "attn":   # attn@<T top peaks>:<B full-image seeds at 4 MP>:<refine rounds>   (needs --attn)
         return attn_search(T=int(parts[0]), B=int(parts[1]), K=int(parts[2]))
+    if kind == "ior":    # ior@<px>:<rounds>: ask, erase what was seen, ask again
+        return look_elsewhere(P, int(parts[1]))
+    if kind == "film":   # film@<px>: first answer, zoom or count, and the boxes, in one call
+        return film(P)
     if kind == "ask":    # ask@<px>[:<proposals>]: first answer + regions in one call
         return ask(P, int(parts[1]) if len(parts) > 1 else 1)
     if kind == "seek":   # seek@<px of the whole-photo boxes>:<refine rounds>:<times asked>[:<whole-photo boxes>]

@@ -166,6 +166,8 @@ for m in models:
             continue
         d = json.load(open(f"{HERE}/boxes/{m}/{f}"))
         tag = "_coarse" if f.endswith("_coarse.json") else ""
+        if "metrics" not in d:                          # per-round boxes of the look-elsewhere test
+            continue
         mt = d["metrics"]
         if d["spec"] not in ORDER or any(r["model"] == m and r["spec"] == d["spec"] + tag for r in gap["loc"]):
             continue                              # unknown spec, or a rerun of one already listed (first file wins)
@@ -425,7 +427,7 @@ for m in models:                                  # localization on benchmarks w
         dd = f"{HERE}/tbhf/boxes/{m}"
         for f in sorted(os.listdir(dd)) if os.path.isdir(dd) else []:
             d = json.load(open(f"{dd}/{f}"))
-            if d["metrics"]["all"]["view_hit"] == d["metrics"]["all"]["view_hit"]:     # not NaN
+            if "metrics" in d and d["metrics"]["all"]["view_hit"] == d["metrics"]["all"]["view_hit"]:     # not NaN
                 benches["loc"].append(dict(bench=bname, model=m, label=slabel(d["spec"]), view=d["metrics"]["all"]["view_hit"],
                                            dev=d["metrics"]["dev"]["view_hit"], held=d["metrics"]["held"]["view_hit"],
                                            iou=d["metrics"]["all"]["iou"], tok=sum(d["tokens"].values()) / max(1, len(d["res"]))))

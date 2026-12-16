@@ -14,6 +14,8 @@ Arms (all greedy, one pass; the box comes from the V* annotation (gt) or from th
   img+list    full image + the boxes as text (count tool)                    = is drawing them needed
   img+tell    full image + the regions' coordinates as text                  = telling where to look
   img+mark    full image with the regions outlined                           = showing where to look, no close-up
+  img+erase   full image with the regions blurred away                       = what the model says without the evidence
+  img+erand   the same, with equally large regions elsewhere                 = does erasing anything hurt
   hold        img+hold without the full image
   img+shuf    full image + zoom video with frames shuffled                  = does frame order matter
 usage: CUDA_VISIBLE_DEVICES=1 python vstar_zoom.py --model Qwen/Qwen3-VL-4B-Instruct
@@ -304,6 +306,29 @@ def req(arm, it, full, views, frames, desc=DESC, traj=None, dense=None):
         W_, H_ = it["_im"].size
         bl = "\n".join(f"{i + 1}: [{', '.join(str(round(v / s_ * 1000)) for v, s_ in zip(b, (W_, H_, W_, H_)))}]" for i, b in enumerate(it["_bx"]))
         return dict(prompt=prompt(1, 0, f"Objects that may need counting, found by a detector (x1, y1, x2, y2; 0-1000):\n{bl or 'none'}\n" + it["text"]), multi_modal_data={"image": [full]}), 0
+    if arm in ("img+erase", "img+erand"):                # counterfactual: the photo with the regions blurred away, plain question
+        from PIL import ImageFilter                      # (erand: equally large regions elsewhere, not touching the real ones, as control)
+        er, (W_, H_), (fw_, fh_) = full.copy(), it["_im"].size, full.size
+        bx_ = it["_bx"]
+        if arm == "img+erand":
+            rg_, bx_ = random.Random("er" + str(it["qid"])), []
+            for b in it["_bx"]:
+                w_, h_ = b[2] - b[0], b[3] - b[1]
+                best_ = None
+                for _ in range(200):                     # the try with the least overlap (none, unless the regions fill the photo)
+                    x_, y_ = rg_.uniform(0, max(0, W_ - w_)), rg_.uniform(0, max(0, H_ - h_))
+                    ov_ = sum(max(0, min(x_ + w_ * 1.1, c[2] * 1.0) - max(x_ - w_ * .1, c[0])) * max(0, min(y_ + h_ * 1.1, c[3]) - max(y_ - h_ * .1, c[1])) for c in it["_bx"])
+                    if best_ is None or ov_ < best_[0]:
+                        best_ = (ov_, [x_, y_, x_ + w_, y_ + h_])
+                    if ov_ == 0:
+                        break
+                bx_.append(best_[1])
+        for b in bx_:
+            mx_, my_ = 0.1 * (b[2] - b[0]), 0.1 * (b[3] - b[1])
+            r_ = [int(max(0, (b[0] - mx_) / W_ * fw_)), int(max(0, (b[1] - my_) / H_ * fh_)), int(min(fw_, (b[2] + mx_) / W_ * fw_ + 1)), int(min(fh_, (b[3] + my_) / H_ * fh_ + 1))]
+            pt_ = er.crop(r_)                             # shrink to a few pixels and back: nothing readable is left, the average colour stays
+            er.paste(pt_.resize((2, 2), Image.BOX).resize(pt_.size, Image.BICUBIC).filter(ImageFilter.GaussianBlur(3)), r_[:2])
+        return dict(prompt=prompt(1, 0, it["text"]), multi_modal_data={"image": [er]}), 0
     if arm in ("img+tell", "img+mark"):                  # the same regions written as text, or outlined in the photo: no close-up in either
         W_, H_ = it["_im"].size
         if arm == "img+tell":
@@ -366,7 +391,8 @@ for c0 in range(0, len(todo), a.chunk):
             boxes[(it["qid"], "gt")] = (it["gt"], True)
     for name, bf in BF.items():
         for it in chunk:
-            boxes[(it["qid"], name)] = (bf[it["qid"]]["boxes"][:None if name.startswith("cnt") else a.max_boxes], True)
+            cnt_ = name.startswith("cnt") or bf[it["qid"]].get("mode") == "count"
+            boxes[(it["qid"], name)] = (bf[it["qid"]]["boxes"][:None if cnt_ else a.max_boxes], True)
     for dsrc in [x for x in ("director", "directorw") if x in SRCS]:   # one tool call on a gridded view (directorw: word targets only)
         menu, gram = (MENU, DGRAMMAR) if dsrc == "director" else (MENU_W, DGRAMMAR_W)
         dr = [dict(prompt=prompt(1, 0, menu + "\n\nQuestion: " + it["text"].split("\n")[0]),
@@ -445,7 +471,7 @@ for c0 in range(0, len(todo), a.chunk):
                     tgt = [bs[0] for bs in D_["boxes"] if bs][:2]
                     frames = R.render(im, R.zoom_script(tgt), a.frame_px, max_frames=a.max_frames)
                     views = [R.final_view(im, b, a.frame_px) for b in tgt]
-            elif src == "inst" or src.startswith("cnt"):   # cnt*: instances from a --boxes_file (merge_count.py)
+            elif src == "inst" or src.startswith("cnt") or (src in BF and BF[src][it["qid"]].get("mode") == "count"):   # cnt*: instances from a --boxes_file (merge_count.py)
                 bx, ok = boxes[(it["qid"], src)]
                 frames = R.count_frames(im, bx)
                 views = [frames[-1]]                  # the numbered image (the video's last frame)
@@ -471,9 +497,9 @@ for c0 in range(0, len(todo), a.chunk):
                     big = im.resize(R.frame_size(*im.size, 16 * 1024 * 1024), Image.LANCZOS)
                     r, nf = req(arm.replace("img16+", "img+"), it, big, views, frames, DESC, traj, dense)
                 elif arm.startswith("img4+"):            # same arm with the full image at native resolution (<= 4 MP) instead of 1 MP
-                    r, nf = req(arm.replace("img4+", "img+"), it, fit(im, a.native_px), views, frames, DESC, traj, dense)
+                    r, nf = req(arm.replace("img4+", "img+"), it, fit(im, a.native_px), views, frames, DESC_CNT if src in BF and BF[src][it["qid"]].get("mode") == "count" else DESC, traj, dense)
                 else:
-                    r, nf = req(arm, it, full, views, frames, DESC_SCAN if src.startswith("snake") else DESC_CNT if src == "inst" or src.startswith("cnt") else DESC, traj, dense)
+                    r, nf = req(arm, it, full, views, frames, DESC_SCAN if src.startswith("snake") else DESC_CNT if src == "inst" or src.startswith("cnt") or (src in BF and BF[src][it["qid"]].get("mode") == "count") else DESC, traj, dense)
                 reqs.append(r)
                 sps.append(sp_for(it))
                 meta.append(dict(arm=arm, src=src, nf=nf, box_ok=ok, hit=hit(it["gt"], bx) if src == "pred" or src in BF else None, loc=locs.get(it["qid"]),

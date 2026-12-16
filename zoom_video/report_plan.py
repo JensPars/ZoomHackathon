@@ -36,6 +36,26 @@ def gains():
             ("The video format itself", "same views, as video or as pictures", *fmt, "Qwen3-VL, against labelled pictures", "#8a95c9")]
 
 
+def causal():
+    """The key experiment: erase the place the model points at, erase another place, show only the film of it."""
+    import analyze_causal as AC
+    T = AC.table()
+    v = next(v for M, n, k, v in T if (M, n) == ("8B", "vstar"))
+    pct = {k: 100 * x.mean() for k, x in v.items()}
+    blob = lambda x, y, w, h: f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="3" fill="#9c9aa5"/><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="3" fill="none" stroke="#e8452c" stroke-width="1.6" stroke-dasharray="4 3"/>'  # noqa: E731
+    cols = [("The photo", "what it normally sees", "photo", "", "0 0 160 120", "currentColor"), ("Random spot erased", "same size, somewhere else", "rand", blob(20, 14, 25, 34), "0 0 160 120", "currentColor"),
+            ("Its spot erased", "where the model pointed", "erase", blob(83, 61, 25, 34), "0 0 160 120", "#ff8d78"), ("Only the film of its spot", "no photo at all", "film", "", "76 52 44 33", "#7fd88f")]
+    o = ""
+    for i, (t, s_, k, ex, crop, c) in enumerate(cols):
+        x = 8 + i * 250
+        o += view(x, 8, 226, 168, crop, ex) + text(x + 113, 204, t, 16.5, 700) + text(x + 113, 224, s_, 13, 400, "#aab4e2") + text(x + 113, 272, f"{pct[k]:.0f}%", 40, 800, c)
+    d = S.boot(v["erase"] - v["rand"])
+    more = [f"{dict(vstar='V*', zoombench='ZoomBench', hrbench4k='HR-Bench 4K')[n]} {M}: photo {100 * w['photo'].mean():.0f}, random spot erased {100 * w['rand'].mean():.0f}, its spot erased {100 * w['erase'].mean():.0f}, film only {100 * w['film'].mean():.0f}" for M, n, k, w in T if (M, n) != ("8B", "vstar")]
+    return (svg(1000, 284, o, "Right answers: photo 84 percent, random spot erased 83, the spot the model points at erased 39, only the film of that spot 94") +
+            f'<p class="one">The model already knows where the answer is. <b>Take that spot away and it fails. Show it only that spot and it does better than with the whole photo.</b></p>'
+            f'<p class="cap">Right answers on V*, 191 questions, Qwen3-VL 8B. Erasing its own spot costs {-d[0]:.0f} points more than erasing a random spot of the same size (95% range {-d[2]:.0f} to {-d[1]:.0f}).' + (" The same test elsewhere: " + "; ".join(more) + "." if more else " The same test on other benchmarks and model sizes is running.") + "</p>")
+
+
 def build():
     g = gains()
     # figure 1: what each ingredient adds
@@ -55,13 +75,14 @@ def build():
              '<path d="M716 182H734Q756 182 756 160V114" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#ARR)"/>' + node(672, 46, 168, 60, "4. Looks again", "", "#4fc1c6", "#0b1433") + arrow(844, 76, 880, 76) + node(886, 50, 98, 52, "Answer", "", "#eef1ff", "#0b1433"), "The model looks and points, code films the evidence, the model looks again and answers", top=22)
     done = lambda f: os.path.exists(P + f)  # noqa: E731
     todo = [("Beats the closest rival we re-ran, over three benchmarks", "+3.8 points over Zoom-Refine, 1,011 questions (sets we also used while building it)", "Done", "ok"), ("Fair tests: biggest photo, equal tokens, same views as pictures", "", "Done", "ok"),
-            ("Holds on data never used before", "MME-RealWorld, 1,919 questions, plan fixed in advance", "Running", "mid"), ("Works on a second model family, against HiVES", "LLaVA-OneVision-2", "Running", "mid"),
-            ("Drawing the evidence beats describing it in words", "in counting: 8B +8.1, 4B +2.6, but 2B -6.3; zoom test", "Running", "mid"), ("One method for zooming and counting", "today these are two separate pipelines", "Missing", "bad"),
+            ("Proof that the pointed spot is what counts", "erase it: fails; show only it: better than the photo", "Done", "ok"), ("Holds on data never used before", "MME-RealWorld, 1,919 questions, plan fixed in advance", "Running", "mid"), ("Beats HiVES on a second model family", "LLaVA-OneVision-2 on V*: 92.7 against its published 96.3; a stronger search is queued", "Not yet", "bad"),
+            ("Drawing the evidence beats describing it in words", "in counting: 8B +8.1, 4B +2.6, but 2B -6.3; zoom test", "Running", "mid"), ("One method for zooming and counting", "the model now decides which one to film", "Running", "mid"),
             ("A clear win for real video encoders", "today a tie with pictures at equal tokens", "Missing", "bad")]
     li = "".join(f'<li><span class="vd {c}">{s}</span><div><b>{esc(t)}</b>{"<span>" + esc(n) + "</span>" if n else ""}</div></li>' for t, n, s, c in todo)
     return f'''<p class="q">What does turning a photo into a video give an AI model?</p>
 <p class="big"><b>Our hypothesis:</b> the model often fails because it never gets a clear look, not because it cannot think. Let it point, let code film what it pointed at, and it answers better, with no training. <b>What helps is the evidence in the video, not the video format.</b></p>
-<h3>The core finding: what each ingredient adds</h3>{f1}<p class="cap">Gain in right answers per 100 questions, each measured against its own control. Thin lines: 95% uncertainty. The bars come from different tests, so they do not add up.</p>
+<h3>The key experiment: take the evidence away</h3>{causal()}
+<h3>What each ingredient of the video adds</h3>{f1}<p class="cap">Gain in right answers per 100 questions, each measured against its own control. Thin lines: 95% uncertainty. The bars come from different tests, so they do not add up.</p>
 <h3>The core method: point and film</h3>{f2}
 <div class="four"><div><h4>What is new</h4><p>Filming a still photo with code for a model that is never trained. In our searches we found no earlier paper that does this.</p></div>
 <div><h4>What we contribute</h4><p>A two-call method, a count video, and a clean test that separates the evidence from the video format.</p></div>
