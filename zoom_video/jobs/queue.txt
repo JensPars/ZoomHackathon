@@ -1,4 +1,2 @@
-pft_mmerw | python pf.py --model Qwen/Qwen3-VL-8B-Instruct --lean 1 --think 256 --k 1 --gpu_util $GPU_UTIL --suffix _think --seqs 24 --chunk 16 --bench mmerw
-sharp_hrbench4k | python pf.py --model Qwen/Qwen3-VL-8B-Instruct --lean 1 --think 256 --k 1 --gpu_util $GPU_UTIL --photo_mp 16 --point_mp 16 --max_len 24576 --suffix _sharp --seqs 12 --chunk 12 --bench hrbench4k
 sharp_vstar | python pf.py --model Qwen/Qwen3-VL-8B-Instruct --lean 1 --think 256 --k 1 --gpu_util $GPU_UTIL --photo_mp 16 --point_mp 16 --max_len 24576 --suffix _sharp --seqs 12 --chunk 12 --bench vstar
 sharp_zoombench | python pf.py --model Qwen/Qwen3-VL-8B-Instruct --lean 1 --think 256 --k 1 --gpu_util $GPU_UTIL --photo_mp 16 --point_mp 16 --max_len 24576 --suffix _sharp --seqs 12 --chunk 12 --bench zoombench

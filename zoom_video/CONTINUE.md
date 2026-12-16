@@ -18,16 +18,16 @@ nohup jobs/worker.sh 0 > /dev/null 2>&1 &     # works through jobs/queue.txt on 
 
 | Job | Done | What it answers | Read it with |
 |---|---|---|---|
-| `pft_mmerw` | 784 of 1,919 | does the thinking step help on MME-RealWorld? | `final_numbers.py` (uses it automatically once complete) |
-| `sharp_hrbench4k` | 552 of 800 | does a 16 MP photo for pointing and answering help? | compare with `*_think` as in `route.py` |
-| `sharp_vstar` | 72 of 191 | same | |
-| `sharp_zoombench` | 60 of 620 | same | |
+| `pft_mmerw` | finished | helps a little with normal scoring (+1.3), not clearly with the stricter one (+0.9) | `final_numbers.py` |
+| `sharp_hrbench4k` | finished | a 16 MP photo for pointing and answering does not help here (-0.4 n.s.) | `sharp.py` |
+| `sharp_vstar` | 120 of 191 | same question | `sharp.py` (marks partial results) |
+| `sharp_zoombench` | 60 of 620 | same question | `sharp.py` |
 
 Never started or stopped early: `jobs/queue_postponed.txt` (4B and 2B versions, option orders, Qwen2.5-VL, InternVL, the 16 MP pointing test of `PREREG_point.md`, harder search of `PREREG_search.md`) and `jobs/queue_sizes.txt` (model sizes with the final method). Copy lines into `jobs/queue.txt` to run them.
 
 ## After a run finishes
 1. `python final_numbers.py` and `python route.py` for the numbers.
-2. `python onepage.py` rebuilds the page. Text lives in `onepage_template.html`, numbers fill in by themselves. When `pft_mmerw` is complete, remove the words "thinking step not run yet" by rebuilding, and check the section "Where it does not win": its text was written without that result.
+2. `python onepage.py` rebuilds the page. Text lives in `onepage_template.html`, numbers fill in by themselves.
 3. Update `FINDINGS.md`.
 
 ## Traps we fell into

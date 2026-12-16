@@ -15,16 +15,16 @@ Model: Qwen3-VL-8B unless stated. Scores are % right. Brackets are 95% bootstrap
 | Tile search + film (ours, slower) | **98.4** | 62.6 | 77.1 | 77.4 | not run |
 | LazyMCoT (published) | 91.1 | | 80.4 | 77.4 | |
 | Plan, score, loop (Marco, reported, better of two rules) | 95.3 | 60.8 | 83.1 | not run | not run |
-| **Point and Film** | 94.8 | **66.8** | **85.4** | **83.5** | **54.6** / 58.6 (no thinking step yet) |
+| **Point and Film** | 94.8 | **66.8** | **85.4** | **83.5** | **55.1** / 59.7 |
 
-Over the first four benchmarks (1,211 questions): +5.6 [+3.8, +7.5] over Zoom-Refine, +8.8 [+6.6, +11.0] over the sharpest photo, +3.9 [+2.0, +5.9] over tile search + film.
+Over the first four benchmarks (1,211 questions): +5.6 [+3.8, +7.5] over Zoom-Refine, +8.8 [+6.6, +11.0] over the sharpest photo, +3.9 [+2.0, +5.9] over tile search + film. Over all five, with the stricter scoring (3,130 questions): +3.7 [+2.5, +5.0] over Zoom-Refine, +3.0 [+1.7, +4.3] over the sharpest photo.
 
 ## 2. What we can claim
 
 1. **A film beats one image at the same cost.** About 1,000 visual tokens each, 1,011 questions: film minus the same views tiled in one image +5.8 [+3.9, +7.9] (significant on all three benchmarks); film minus whole photo +20.5 [+17.5, +23.5]. The test was fixed before the results. Tiling mixes up left and right: on V* position questions 66 (tiled) against 91 (film).
 2. **The model knows where to look but cannot see it.** V*: photo 84.3, random spot erased 82.7, the spot it points at erased 39.3, only the film of that spot 93.7. Repeats on ZoomBench (49.5 / 49.8 / 32.6 / 67.6), HR-Bench 4K (76.0 / 75.9 / 40.9 / 79.9), V* with 4B (81.7 / 82.2 / 42.4 / 91.6) and 2B (76.4 / 77.0 / 41.4 / 88.5).
 3. **Finding the place costs tokens, looking at it is cheap** (V*, film only). Photo used for pointing 0.5 / 1 / 2 / 4 MP: 74 / 76 / 85 / 93. Frames 2 / 4 / 8 / 16: 62 / 90 / 93 / 94. Frame size 0.06 / 0.25 / 1 MP: 92 / 93 / 95. Extra pointing rounds 0 / 1 / 2: 93 / 89 / 91. At about 8,000 tokens the film leads the photo by 4.2 [+0.5, +7.9]; below 4,000 they are equal. Hard questions gain (80 to 88), easy ones do not (96 to 98).
-4. **Think only when there are several places.** Rule written before the full runs: HR-Bench 4K +3.1 [+0.9, +5.6], HR-Bench 8K (not used to find it) +3.8 [+1.1, +6.6], V* +1.6 [0, +3.7], ZoomBench +0.3 n.s. Always thinking about the plain photo, without film: V* 88.5, ZoomBench 43.9, HR-Bench 4K 79.5.
+4. **Think only when there are several places.** Rule written before the full runs: HR-Bench 4K +3.1 [+0.9, +5.6], HR-Bench 8K (not used to find it) +3.8 [+1.1, +6.6], V* +1.6 [0, +3.7], ZoomBench +0.3 n.s., MME-RealWorld +1.3 [+0.3, +2.3] (stricter scoring +0.9 [-0.1, +1.9]). Always thinking about the plain photo, without film: V* 88.5, ZoomBench 43.9, HR-Bench 4K 79.5.
 5. **When the model gives up, ask a simpler question.** It points nowhere on 1% (ZoomBench) to 28% (MME-RealWorld) of questions. Asking only for the object: HR-Bench 4K +1.9 [+0.4, +3.8], HR-Bench 8K +2.1 [+0.4, +4.2], MME-RealWorld +2.8 [+1.9, +3.7] (+0.8 with stricter scoring).
 6. **Film against still close-ups** of the same places: +1.1 [+0.2, +1.9] over 2,930 questions; the film uses more tokens there.
 
@@ -32,7 +32,7 @@ Over the first four benchmarks (1,211 questions): +5.6 [+3.8, +7.5] over Zoom-Re
 
 - **Not "video beats images".** The same frames as separate images do as well (-0.1 [-0.8, +0.5]), and so does one good close-up at equal tokens (-1.1 [-3.0, +0.8]). In Qwen3-VL a held frame and an image give bit-identical features (`feat_check.py`). No video advantage over labelled images in Qwen3-VL, Qwen2.5-VL or InternVL3.5 either.
 - **Not best on V*.** Tile search + film 98.4 (it was developed on V*), Marco 95.3.
-- **MME-RealWorld is not a win.** Every question offers "not in the image", right for only 51 of 1,919, but picked 531 times with the photo, 522 by Zoom-Refine, 304 by us. Forbidding it for everyone: +1.4 [-0.1, +2.9] over Zoom-Refine, +0.3 n.s. over the normal photo, **-1.8 [-3.3, -0.2] against the sharpest photo**. Planned test 1 (beat the best plain photo) did not pass: +1.6 [-0.1, +3.2]. Tests 2 (Zoom-Refine, +2.0) and 3 (close-ups, +1.4) passed.
+- **MME-RealWorld is a tie with the sharpest photo, not a win.** Every question offers "not in the image", right for only 51 of 1,919, but picked 531 times with the photo and 522 by Zoom-Refine. With normal scoring the final method leads the sharpest photo by +2.1 [+0.5, +3.8] and Zoom-Refine by +5.4 [+3.7, +7.0]. Forbidding that answer for everyone (added after seeing results): +2.5 [+0.9, +4.1] over Zoom-Refine, +1.4 [-0.1, +2.9] over the normal photo, **-0.7 [-2.3, +1.0] against the sharpest photo**. The planned test 1 (beat the best plain photo) was set for the version without the thinking step and did not pass: +1.6 [-0.1, +3.2].
 - **The photo-only baseline must include the photo enlarged to 16 MP.** Our early V* gains were measured against a weaker one.
 - **TreeBench:** no significant gain, even with the true regions. Film cannot fix wrong pointing, and it visits at most two places.
 
@@ -70,16 +70,16 @@ Zoom-Refine 0.9 s, ZoomEye 1.1 s, **Point and Film 2.1 s**, sharpest photo 3.3 s
 
 ## 9. Unfinished, partial numbers only
 
-- **Thinking step on MME-RealWorld**, first 784 of 1,919 questions: normal scoring +1.9 [+0.3, +3.6] over the film alone and +2.7 [+0.1, +5.4] over the sharpest photo; stricter scoring +0.8 [-0.8, +2.4] and -1.1 [-4.0, +1.7].
-- **16 MP photo for pointing and answering**, early look: HR-Bench 4K (first 84 questions) -2.1 [-4.5, 0]; V* and ZoomBench only 24 questions each, both higher, too few to judge. This was the prediction in `PREREG_point.md`; HR-Bench does not support it so far.
+- ~~Thinking step on MME-RealWorld~~: finished, see the table and section 2, point 4.
+- **16 MP photo for pointing and answering** (`sharp.py`). HR-Bench 4K, finished: no help, -0.4 [-2.2, +1.5] for the final method. V* (first 120 of 191): +1.7 [-1.7, +5.0]. ZoomBench (first 60 of 620): +10.0 [+3.3, +18.3], promising but far too few, and the first questions are easier than the rest.
 - **Model size (32B):** weights are on disk, never run to the end.
 
 ## 10. Next steps, most useful first
 
-1. Finish the thinking step on MME-RealWorld.
+1. Finish the 16 MP runs on V* and ZoomBench (`python sharp.py`): on small photos a sharper first look may help.
 2. Combine tile search with the thinking rule, or use it only when pointing fails: V* shows the room (98.4 against 94.8).
 3. Let the film visit more than two places (the failure example on the page).
-4. Use the enlarged photo when the photo is small: it wins on MME-RealWorld.
+4. Use the enlarged photo when the photo is small: it is as good as our method on MME-RealWorld.
 5. Compare with plan, score, loop question by question (needs Marco's saved answers).
 6. Run the final method on a second model and time the thinking step.
 7. Find a task where a frame-linking video encoder beats still pictures at equal tokens.
