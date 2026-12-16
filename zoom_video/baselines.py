@@ -34,6 +34,7 @@ ap.add_argument("--model", default="Qwen/Qwen3-VL-8B-Instruct")
 ap.add_argument("--bench", default="vstar")
 ap.add_argument("--methods", default="zoomrefine,zoomeye")
 ap.add_argument("--n", type=int, default=0)
+ap.add_argument("--orders", type=int, default=1, help="Zoom-Refine only: final answer averaged over this many option orders")
 ap.add_argument("--out", default="/work3/monka/Hackt/results")
 ap.add_argument("--tau", type=float, default=0.6)
 ap.add_argument("--max_steps", type=int, default=12)
@@ -133,6 +134,17 @@ def zoomrefine(chunk, imgs, px1=1024 * 1024):
                                    f"for the question. An initial answer was {first}. Check the enlarged view and give the final answer.\n" + it["text"]),
                        multi_modal_data={"image": [f, cr]}))
         meta.append(dict(first=first, box=[round(v) for v in box]))
+    if a.orders > 1:                                     # the final question with the options in several orders, probabilities added up (orders.py)
+        import orders
+        ex = [orders.expand(r["prompt"], a.orders) for r in r2]
+        fl = [(j, p, mp) for j, e in enumerate(ex) for p, mp in e]
+        oo = gen([dict(r2[j], prompt=p) for j, p, _ in fl], [orders.sp(mp or list(chunk[j]["choices"])) for j, _, mp in fl], "zr_stage2")
+        res = []
+        for j, mt in enumerate(meta):
+            v = [(o, mp or {x: x for x in chunk[j]["choices"]}) for (k, _, mp), o in zip(fl, oo) if k == j]
+            p, c, _ = orders.combine([o for o, _ in v], [mp for _, mp in v])
+            res.append(dict(pred=p, conf=c, **mt))
+        return res
     o2 = gen(r2, [answer_sp(it) for it in chunk], "zr_stage2")
     return [dict(pred=o.outputs[0].text.strip(), conf=conf_of(o), **mt) for o, mt in zip(o2, meta)]
 
@@ -212,7 +224,7 @@ out_rows, t0 = [], time.time()
 for meth in a.methods.split(","):
     TOK.clear()
     t1 = time.time()
-    CK = ckpt.Ckpt(f"{a.out}/{mname}_{a.bench}_baseline_{meth}", dict(model=a.model, bench=a.bench, n=a.n, tau=a.tau, max_steps=a.max_steps, meth=meth))
+    CK = ckpt.Ckpt(f"{a.out}/{mname}_{a.bench}_baseline_{meth}", dict(model=a.model, bench=a.bench, n=a.n, tau=a.tau, max_steps=a.max_steps, meth=meth, **({"orders": a.orders} if a.orders > 1 else {})))
     TOK.update(CK.extra.get("tok", {}))
     todo = [it for it in items if it["qid"] not in CK.done]
     for c0 in range(0, len(todo), a.chunk):
@@ -225,6 +237,9 @@ for meth in a.methods.split(","):
                [it["qid"] for it in chunk], dict(tok=dict(TOK)))
         print(f"  [{time.time() - t1:.0f}s] {meth}: {len(CK.done)}/{len(items)}", flush=True)
     rows = CK.rows
+    if a.orders > 1:                                     # kept next to the normal run under its own name
+        meth = f"{meth}_o{a.orders}"
+        rows = [dict(r, method=meth) for r in rows]
     out_rows += rows
     calls = sum(v for k, v in TOK.items() if k.endswith("_calls")) / len(items)
     toks = sum(v for k, v in TOK.items() if not k.endswith("_calls")) / len(items)

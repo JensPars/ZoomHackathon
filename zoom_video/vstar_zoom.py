@@ -12,6 +12,8 @@ Arms (all greedy, one pass; the box comes from the V* annotation (gt) or from th
   img+keyst   img+keys plus the video pathway's timestamp text                = are timestamps what helps
   img+hold    full image + the video's last frame held for the whole video   = same tokens, no motion
   img+list    full image + the boxes as text (count tool)                    = is drawing them needed
+  img+tell    full image + the regions' coordinates as text                  = telling where to look
+  img+mark    full image with the regions outlined                           = showing where to look, no close-up
   hold        img+hold without the full image
   img+shuf    full image + zoom video with frames shuffled                  = does frame order matter
 usage: CUDA_VISIBLE_DEVICES=1 python vstar_zoom.py --model Qwen/Qwen3-VL-4B-Instruct
@@ -58,6 +60,7 @@ ap.add_argument("--chunk", type=int, default=16)
 ap.add_argument("--gpu_util", type=float, default=0.85)
 ap.add_argument("--max_num_seqs", type=int, default=0, help="cap on requests in flight (0 = vLLM default); lowers activation peaks")
 ap.add_argument("--dump", type=int, default=3, help="contact sheets of the first k videos")
+ap.add_argument("--orders", type=int, default=1, help="ask with the options in this many orders and add up the probabilities (orders.py)")
 ap.add_argument("--cot", type=int, default=0, help="every arm (baselines too) first writes up to this many tokens of reasoning, then the constrained answer")
 ap.add_argument("--out", default="/work3/monka/Hackt/results")
 a = ap.parse_args()
@@ -301,6 +304,17 @@ def req(arm, it, full, views, frames, desc=DESC, traj=None, dense=None):
         W_, H_ = it["_im"].size
         bl = "\n".join(f"{i + 1}: [{', '.join(str(round(v / s_ * 1000)) for v, s_ in zip(b, (W_, H_, W_, H_)))}]" for i, b in enumerate(it["_bx"]))
         return dict(prompt=prompt(1, 0, f"Objects that may need counting, found by a detector (x1, y1, x2, y2; 0-1000):\n{bl or 'none'}\n" + it["text"]), multi_modal_data={"image": [full]}), 0
+    if arm in ("img+tell", "img+mark"):                  # the same regions written as text, or outlined in the photo: no close-up in either
+        W_, H_ = it["_im"].size
+        if arm == "img+tell":
+            bl = ", ".join(f"[{', '.join(str(round(v / s_ * 1000)) for v, s_ in zip(b, (W_, H_, W_, H_)))}]" for b in it["_bx"])
+            return dict(prompt=prompt(1, 0, f"The part(s) of the photo that matter for the question are at {bl} (x1, y1, x2, y2; 0-1000). Look there.\n" + it["text"]), multi_modal_data={"image": [full]}), 0
+        from PIL import ImageDraw
+        mk, (fw_, fh_) = full.copy(), full.size
+        d_, lw_ = ImageDraw.Draw(mk), max(2, fw_ // 350)
+        for b in it["_bx"]:                              # a little outside the region, so that the line hides nothing
+            d_.rectangle([max(0, b[0] / W_ * fw_ - 2 * lw_), max(0, b[1] / H_ * fh_ - 2 * lw_), min(fw_ - 1, b[2] / W_ * fw_ + 2 * lw_), min(fh_ - 1, b[3] / H_ * fh_ + 2 * lw_)], outline=(255, 230, 0), width=lw_)
+        return dict(prompt=prompt(1, 0, "The part(s) of the photo that matter for the question are outlined in yellow. Look there.\n" + it["text"]), multi_modal_data={"image": [mk]}), 0
     if arm == "hold":                                    # img+hold without the photo
         fr = [frames[-1]] * len(frames)
         return dict(prompt=prompt(0, 1, desc["img+hold"].split("The image is the photo. ")[-1] + it["text"]), multi_modal_data={"video": [(np.stack([np.asarray(f) for f in fr]), vmeta(len(fr)))]}), len(fr)
@@ -338,7 +352,7 @@ def req(arm, it, full, views, frames, desc=DESC, traj=None, dense=None):
 
 items = load()
 BF = {kv.split("=")[0]: json.load(open(kv.split("=")[1]))["res"] for kv in a.boxes_file.split(",") if kv}
-CK = ckpt.Ckpt(f"{a.out}/{tag}", {k: v for k, v in vars(a).items() if k not in ("gpu_util", "max_num_seqs", "chunk", "dump") and (k, v) not in (("max_up", 2.0), ("max_boxes", 2))})
+CK = ckpt.Ckpt(f"{a.out}/{tag}", {k: v for k, v in vars(a).items() if k not in ("gpu_util", "max_num_seqs", "chunk", "dump") and (k, v) not in (("max_up", 2.0), ("max_boxes", 2), ("orders", 1))})
 rows, t0, dumped = CK.rows, time.time(), 0
 todo = [it for it in items if it["qid"] not in CK.done]
 for c0 in range(0, len(todo), a.chunk):
@@ -490,6 +504,18 @@ for c0 in range(0, len(todo), a.chunk):
             m["dist"] = {x: round(sum(math.exp(v.logprob) for v in lps[0].values() if (v.decoded_token or "").strip() == x), 5) for x in Ls}
         m.update(out=o.outputs[0].text, pred=p, correct=int(p == m["label"]), ptok=len(o.prompt_token_ids), conf=conf)
         new.append(m)
+    if a.orders > 1:                                     # every arm again with the options in other orders; the first order is kept as "pred1"
+        import orders
+        ex = [orders.expand(r["prompt"], a.orders) for r in reqs]
+        fl = [(j, p, mp) for j, e in enumerate(ex) for p, mp in e if mp]
+        oo = llm.generate([dict(reqs[j], prompt=p) for j, p, _ in fl], [orders.sp(mp) for _, _, mp in fl], use_tqdm=False)
+        by_ = {}
+        for (j, _, mp), o in zip(fl, oo):
+            by_.setdefault(j, []).append((o, mp))
+        for j, v in by_.items():
+            m = new[j]
+            p, c, ds = orders.combine([o for o, _ in v], [mp for _, mp in v])
+            m.update(pred1=m["pred"], correct1=m["correct"], conf1=m["conf"], pred=p, conf=c, dist=ds, correct=int(p == m["label"]), norders=len(v))
     CK.add(new, [it["qid"] for it in chunk])
     print(f"[{time.time() - t0:.0f}s] {len(CK.done)}/{len(items)} questions, {len(rows)} answers", flush=True)
 

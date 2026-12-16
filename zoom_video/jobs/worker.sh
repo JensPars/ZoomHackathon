@@ -8,7 +8,9 @@ export CUDA_VISIBLE_DEVICES=$G PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 RUN=jobs/running_gpu$G$SLOT.txt; touch jobs/queue.txt
 while true; do
   if [ ! -s $RUN ]; then
-    ( flock 9; grep -m1 '|' jobs/queue.txt > $RUN; [ -s $RUN ] && sed -i '0,/|/{/|/d}' jobs/queue.txt ) 9> jobs/queue.lock
+    until mkdir jobs/queue.lockdir 2>/dev/null; do sleep 1; done
+    grep -m1 '|' jobs/queue.txt > $RUN; [ -s $RUN ] && sed -i '0,/|/{/|/d}' jobs/queue.txt
+    rmdir jobs/queue.lockdir
   fi
   if [ ! -s $RUN ]; then sleep 10; continue; fi
   NAME=$(cut -d'|' -f1 $RUN | tr -d ' '); CMD=$(cut -d'|' -f2- $RUN)

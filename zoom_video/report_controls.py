@@ -123,20 +123,42 @@ def spacetime():
         f = P + f"{m}_spacetime.jsonl"
         if not os.path.exists(f):
             continue
-        Z = S.load(f)
+        Z = S.load(f, f.replace("_spacetime", "_spacetime_b"))
         g = lambda a: Z[("gt", a)]  # noqa: E731, B023
         al = sorted(g("flow"))
         tw = [q for q in al if g("flow")[q]["nbox"] > 1]
         v = lambda a, q_: np.array([g(a)[q]["correct"] for q in q_], float)  # noqa: E731, B023
         rows = []
-        for a, lab in (("photo", "Photo only"), ("crops", "Final close-ups as images"), ("stills", "Views along the zoom as images, equal tokens"), ("allstills", "Every frame as an image"), ("held", "Video of held views, nothing moves inside a group"), ("shuffled", "Video, frames shuffled"), ("flow", "<b>Smooth zoom video</b>")):
+        for a, lab in (("photo", "Photo only"), ("crops", "Final close-ups as images"), ("stills", "Views along the zoom as images, equal tokens"), ("allstills", "Every frame as an image"), ("held", "Video of held views, nothing moves inside a group"), ("shuffled", "Video, frames shuffled"), ("groups", "Video, smooth groups of four in random order"), ("flow", "<b>Smooth zoom video</b>")):
             if (m.startswith("Video-LLaVA") and a in ("held", "allstills")) or ("gt", a) not in Z:
                 continue
             rows.append([lab, f"{100 * v(a, al).mean():.1f}", f"{100 * v(a, tw).mean():.1f}", f"{np.mean([r['ptok'] for r in g(a).values()]):.0f}", "" if a == "flow" else ci(v("flow", al) - v(a, al))])
         h.append(table([n, f"V* all ({len(al)})", f"2+ objects ({len(tw)})", "Tokens", "Smooth video minus it"], rows))
     if not h:
         return ""
-    return f"<h3>Smooth zoom video on models with a real video encoder{new('spacetime')}</h3><p>V*, annotated boxes. One continuous zoom is given as a smooth video, with its frames shuffled, or as still images with the same number of tokens. If linking frames inside the encoder helps, the smooth video should beat both. Video-LLaVA's smooth video ties the stills; it beats shuffled frames, but that model processes frames one by one, so this comes from their order and not from linking them." + (" <b>VideoChat3 does link frames.</b> Its smooth video beats shuffled frames, so the flow between frames is used, but it ties the stills with equal tokens. Giving every frame as an image is best, at more than twice the tokens. A control that shuffles only the order of smooth groups is still running." if os.path.exists(P + "VideoChat3-4B_spacetime.jsonl") else " <b>VideoChat3, the model that does link frames, is still running.</b>") + "</p>" + "<div style='height:18px'></div>".join(h)
+    return f"<h3>Smooth zoom video on models with a real video encoder{new('spacetime')}</h3><p>V*, annotated boxes. One continuous zoom is given as a smooth video, with its frames shuffled, or as still images with the same number of tokens. If linking frames inside the encoder helps, the smooth video should beat both. Video-LLaVA's smooth video ties the stills; it beats shuffled frames, but that model processes frames one by one, so this comes from their order and not from linking them." + (" <b>VideoChat3 does link frames.</b> Its smooth video beats shuffled frames, so the flow between frames is used, but it ties the stills with equal tokens. Giving every frame as an image is best, at more than twice the tokens. Shuffling only the order of the groups costs nothing, breaking up the smooth frames inside them costs about 4 points: the gain comes from linking neighbouring frames." if os.path.exists(P + "VideoChat3-4B_spacetime.jsonl") else " <b>VideoChat3, the model that does link frames, is still running.</b>") + "</p>" + "<div style='height:18px'></div>".join(h)
+
+
+def pooled():
+    """Main method minus each rival over all three benchmarks; questions are resampled inside each benchmark."""
+    import json
+    rng, D = np.random.default_rng(0), {}
+    for b, n in (("_zoombench", "zoombench"), ("", "vstar"), ("_hrbench4k", "hrbench4k")):
+        A = S.load(P + Q("8B") + b + "_askbig.jsonl")[("ask", "img4+vid")]
+        U = S.load(P + Q("8B") + b + "_upsample.jsonl", P + Q("8B") + b + "_loc.jsonl") if b == "_zoombench" else S.load(P + Q("8B") + b + "_upsample.jsonl")
+        bl = {}
+        for r in map(json.loads, open(P + Q("8B") + b + "_baselines.jsonl")):
+            bl.setdefault(r["method"], {})[r["qid"]] = r
+        gs = S.groups(n, A)
+        g = lambda X: np.array([np.mean([X[q]["correct"] for q in x]) for x in gs])  # noqa: E731, B023
+        D[n] = {"Zoom-Refine": g(A) - g(bl["zoomrefine4"]), "ZoomEye": g(A) - g(bl["zoomeye_d1"]), "Plain photo, 16 MP": g(A) - g(U[("none", "imgup16")])}
+    tot, rows = sum(len(v["ZoomEye"]) for v in D.values()), []
+    for k in ("Zoom-Refine", "ZoomEye", "Plain photo, 16 MP"):
+        bs = [sum(rng.choice(v[k], len(v[k])).sum() for v in D.values()) / tot for _ in range(4000)]
+        d, lo, hi = 100 * sum(v[k].sum() for v in D.values()) / tot, *np.percentile(np.array(bs) * 100, [2.5, 97.5])
+        rows.append([k, f'<b class="{"ok" if lo > 0 else ""}">{d:+.1f}</b> [{lo:+.1f}, {hi:+.1f}]'])
+    return (f"<h3>All three benchmarks together{new('pooled')}</h3><p>Single benchmarks are small, so leads of 2 to 3 points cannot be told from luck. Over all {tot:,} questions the main method is clearly ahead of both rivals we re-ran. "
+            "The method was developed on these sets; the untouched test is planned in PREREG_mmerw.md.</p>" + table([f"Answer, point, zoom minus ... ({tot:,} questions, 8B)", "Lead"], rows))
 
 
 def new_results(hero):
@@ -159,6 +181,7 @@ def new_results(hero):
              "It clearly beats the plain photo on ZoomBench and Zoom-Refine on V*. Its lead over Zoom-Refine on ZoomBench is not significant, and neither are its small leads on HR-Bench 4K. On ZoomBench the gain comes from choosing regions from the whole question instead of from object names; HR-Bench 4K shows no such difference. "
              "On all three sets plain close-ups of the same regions do almost as well as the tour. This method was developed on ZoomBench, so it still needs a test on untouched data. Zoom-Refine and ZoomEye are our re-implementations on the same model.</p>" +
              table(["8B", "Plain 16 MP", "ZoomEye", "Zoom-Refine", "Ours", "vs plain", "vs Zoom-Refine", "Whole question vs object names", "Tour vs close-ups"], rows))
+    h.append(pooled())
     # cost
     rows = []
     for b, n in (("", "V*Bench"), ("_hrbench4k", "HR-Bench 4K"), ("_hrbench8k", "HR-Bench 8K"), ("_zoombench", "ZoomBench")):
@@ -183,15 +206,16 @@ def new_results(hero):
              "and removing the locations costs no significant accuracy, so we have no win for the video encoder yet. The zoom tour beats crops on this model too, as on Qwen3-VL.</p>" +
              table(["LLaVA-OneVision-2 8B, V*, annotated boxes", f"All ({len(al)})", f"2+ objects ({len(tw)})", "Tokens"], rows))
     W, M_, N_ = '<b class="ok">Worked</b>', "Partly", '<b class="bad">Did not work</b>'
-    T = [("Answer, point, zoom (two calls)", "ZoomBench 66.8 vs 55.8 plain; V* 95.3 vs 92.7 and HR-Bench 4K 79.8 vs 77.5 (neither significant)", W), ("Count video (number each object)", "PixMo-Count 79.2 vs 66.8; CountQA 41.3 vs 28.9; fails above 20 objects", W),
+    T = [("Answer, point, zoom (two calls)", "ZoomBench 66.8 vs 55.8 plain; V* 95.3 vs 92.7 and HR-Bench 4K 79.8 vs 77.5 (neither significant)", W), ("Count video (number each object)", "PixMo-Count 79.2 vs 66.8; CountQA 44.8 vs 28.9; weak above 20 objects", W),
          ("Confidence check between plain photo and zoom", "HR-Bench 8K 79.2 vs 74.5; also better on ZoomBench at all three model sizes", W), ("Zoom first, big photo only if unsure", "Higher accuracy with fewer tokens on four benchmarks", W),
-         ("Keeping the layout (tour or union view) instead of crops", "Questions about two objects on V*: 88.9 to 100 when the positions are given; no gain on TreeBench", M_), ("A smooth zoom video on a real video encoder", "VideoChat3 on V*: 3.7 points better than shuffled frames, equal to plain pictures with the same tokens", M_), ("Reasoning before answering", "Helps questions that compare objects, slightly hurts simple ones", M_),
+         ("Keeping the layout (tour or union view) instead of crops", "Questions about two objects on V*: 88.9 to 100 when the positions are given; no gain on TreeBench", M_), ("A smooth zoom video on a real video encoder", "VideoChat3 on V*: linking four smooth frames gives 4.2 points, but plain pictures with the same tokens do as well", M_), ("Drawing the boxes instead of listing them as text", "Counting: 8B +8.1, 4B +2.6, but 2B -6.3; the zoom test is running", M_), ("Reasoning before answering", "Helps questions that compare objects, slightly hurts simple ones", M_),
          ("Binary search for the object", "Finds 96.7% of objects; simply asking once on a sharper photo finds 96.3%", M_), ("Attention maps to find the object", "Finds 97.6% of objects (4B model), but needs extra work", M_),
          ("Trajectory speed and pauses", "Pausing on each target matters; moving without pausing is worst", M_), ("Coloured boxes to choose a region", "Finds only 70 to 86% of objects", N_), ("Video instead of the same views as images", "No difference in models that read images and video with the same encoder; see the real video encoder row above", N_),
          ("Still photo played as a video", "No accuracy change", N_), ("Model chooses the camera tool (director)", "V* 79.6, below the plain photo (84.3 at native size)", N_), ("Moving magnifier", "89 to 91, below the zoom video (97)", N_), ("Patch video for a codec encoder, first version", "Ties crops (94.2), below the tour (98.4)", N_), ("A leaner answer, point, zoom (shorter reply, photo read once)", "Less work, but ZoomBench drops from 66.8 to 64.0 and V* from 95.3 to 90.6", N_), ("Three camera paths from one look, keep the most confident", "ZoomBench 66.8 against 66.5 for one path, three times the work", N_), ("Searching overlapping parts of the photo to count more objects", "More double counts than new finds: 42.7% exact falls to 11 to 42%", N_)]
-    T += [(x, "No result yet", "Running or queued") for x in ("Search by time: at which second is the object visible?", "Count video with a longer list of boxes")]
+    T.insert(10, ("Search by time: at which second is the object visible?", "Finds 97.6% of objects in about 7 calls; asking once on a sharp photo finds 96.3% in about 2", M_))
+    T += [(x, "No result yet", "Running or queued") for x in ("The main method on 1,919 untouched questions (MME-RealWorld)", "The main method on LLaVA-OneVision-2, against HiVES")]
     T.insert(5, ("Show only what changed, through a codec video path", "Spot the change between two pictures: 3.2 points better than sending the same part as a picture", M_))
-    NEW_ROWS = {"A smooth zoom video on a real video encoder": "spacetime", "A leaner answer, point, zoom (shorter reply, photo read once)": "spacetime", "Show only what changed, through a codec video path": "blink", "Answer, point, zoom (two calls)": "ask", "Zoom first, big photo only if unsure": "cascade", "Patch video for a codec encoder, first version": "ov2", "Three camera paths from one look, keep the most confident": "paths3",
+    NEW_ROWS = {"Drawing the boxes instead of listing them as text": "plan", "Search by time: at which second is the object visible?": "seek", "Count video (number each object)": "pooled", "A smooth zoom video on a real video encoder": "spacetime", "A leaner answer, point, zoom (shorter reply, photo read once)": "spacetime", "Show only what changed, through a codec video path": "blink", "Answer, point, zoom (two calls)": "ask", "Zoom first, big photo only if unsure": "cascade", "Patch video for a codec encoder, first version": "ov2", "Three camera paths from one look, keep the most confident": "paths3",
                 "Searching overlapping parts of the photo to count more objects": "tiled"}
     T = [(a + new(NEW_ROWS[a]) if a in NEW_ROWS else a, b, c) for a, b, c in T]
     TRIED[:] = ['<div class="scroll"><table class="stack"><thead><tr><th>Idea</th><th style="text-align:left">Result (8B unless noted)</th><th style="text-align:left">Verdict</th></tr></thead><tbody>' + "".join(f"<tr><td>{a}</td><td>{b}</td><td>{c}</td></tr>" for a, b, c in T) + "</tbody></table></div>"]
@@ -299,7 +323,7 @@ def build():
     v = arr(C["8B"], ("inst", "vid"), qc)
     rev = S.boot(np.mean([arr(C[m], ("inst", "img+vid"), qc) - arr(C[m], ("inst", "img+hold"), qc) for m in SZ], 0))
     hero["PixMo-Count, Qwen3-VL 8B"] = [["Plain, 1 MP", "c0", 100 * arr(C["8B"], ("none", "img"), qc).mean()], ["Plain, 4 MP", "c4", 100 * best.mean()], ["Count video", "c2", 100 * v.mean()]]
-    out.append(f"<h3>Counting is the largest gain</h3><p>The model boxes every instance it would count, code draws running numbers one at a time, and the model answers from that video. At 8B it beats the best plain setting by {ci(v - best)} points, and giving the same boxes as a text list instead of drawing them by {ci(txt)}. "
+    out.append(f"<h3>Counting is the largest gain</h3><p>The model boxes every instance it would count, code draws running numbers one at a time, and the model answers from that video. At 8B it beats the best plain setting by {ci(v - best)} points, and giving the same boxes as a text list instead of drawing them by {ci(txt)} (at 2B it is the other way round: the text list scores 75.4, the video 69.1). "
                f"Revealing the numbers one by one instead of holding the finished frame adds {rev[0]:+.1f} [{rev[1]:+.1f}, {rev[2]:+.1f}] averaged over the three sizes, almost all of it at 4B. "
                "Timestamps matter a lot for the small model: the same frames as plain images cost 2B more than 20 points. PixMo-Count images come from a re-encoded mirror (11 of 1,080 questions have no image there).</p>" +
                table([f"PixMo-Count, {len(qc):,} questions", "2B", "4B", "8B"], rows))

@@ -96,7 +96,7 @@ def build():
                (mp4(fr, "i_door.mp4", 480), "Code zooms there", "It films a zoom into that spot.", ""), (jpg(fr[-1], "i_door_zoom.jpg", 620), "We ask again", "Now it answers: vertical pull handle. Right!", "good")])
     pz, our = acc(Zb[("none", "imgup16")]), acc(AB[("ask", "img4+vid")])
     res = bars("Right answers on ZoomBench (620 questions)", [("Just the big photo", pz, "c4", ""), ("Best rival we re-ran (Zoom-Refine)", acc(zr), "c3", ""), ("Answer, point, zoom", our, "c2", "")])
-    tk = f"{our - pz:.0f} more right answers per 100 questions than the big photo" + (f", in {sec('ask_find', 'ask_small'):.1f} instead of {sec('plain_16'):.1f} seconds" if T else "") + f". The {our - acc(zr):.0f}-point lead over the rival is too small to be certain."
+    tk = f"{our - pz:.0f} more right answers per 100 questions than the big photo" + (f", in {sec('ask_find', 'ask_small'):.1f} instead of {sec('plain_16'):.1f} seconds" if T else "") + ". Over three benchmarks together (1,011 questions) it beats the rival by 3.8 points, more than luck can explain."
     opts = it["text"].rsplit("\n", 1)[0]
     h.append(card("yes", "Ask the model where to look, then zoom in there", "Like a person: take a first look, decide what needs a closer look, go closer, then answer.", f, res, tk,
                   prompts([("First call, with the photo", opts + '\nAnswer the question, and give the bounding box of every image region you need to look at to be sure (one per object, at most 3), in JSON: {"answer": "<option letter or number>", "regions": [{"bbox_2d": [x1, y1, x2, y2], "label": "..."}]}'),
@@ -129,7 +129,7 @@ def build():
     pc, pu = E.pc, E.pu
     det = 100 * np.mean([str(x["nviews"]) == x["label"] for x in pc[("inst", "vid")].values()])
     res = bars("Exactly right counts on PixMo-Count (1,069 questions)", [("Just the photo (best size)", acc(pu), "c4", ""), ("Only counting the boxes", det, "c0", ""), ("One picture with all numbers", acc(pc[("inst", "crop")]), "c3", ""), ("Count video", acc(pc[("inst", "vid")]), "c2", "")])
-    h.append(card("yes", "Number the objects, then ask how many", "Counting is easier when somebody points at each object and says the number out loud.", f, res, "The biggest gain of the project. It stops working above about 20 objects, because the model does not find them all.",
+    h.append(card("yes", "Number the objects, then ask how many", "Counting is easier when somebody points at each object and says the number out loud.", f, res, "The biggest gain of the project. Above about 20 objects it becomes weak, because the model does not find them all.",
                   prompts([("First call, with the photo", it["q"] + '\n\nDo not answer the question. Locate every object instance that has to be counted to answer it. Output one bounding box per instance in JSON: [{"bbox_2d": [x1, y1, x2, y2], "label": "..."}]'),
                            ("Second call, with the count video", "The video was made from one photo: each object that may need counting is outlined one at a time with a running number.\n" + it["text"])])))
 
@@ -198,8 +198,13 @@ def build():
         d = S.boot(v3("flow") - v3("stills"))
         ds = S.boot(v3("flow") - v3("shuffled"))
         res += bars("Smooth zoom video on V* (191 questions, VideoChat3)", [("Video, frames shuffled", 100 * v3("shuffled").mean(), "c3", ""), ("Same views as pictures", 100 * v3("stills").mean(), "c4", ""), ("Smooth video", 100 * v3("flow").mean(), "c2", "")])
-        tk = (f"The smooth camera move matters: mixing up the frames costs {ds[0]:.1f} points. But the same number of tokens spent on plain pictures does just as well ({d[0]:+.1f}, too small to count). "
-              "The clearest gain so far is in spotting a change between two pictures (+3.2).")
+        fb, lk = "/work3/monka/Hackt/results/VideoChat3-4B_spacetime_b.jsonl", ""
+        if os.path.exists(fb):
+            Vb = S.load(fb)
+            q2 = sorted(Vb[("gt", "flow")])
+            w = lambda k: np.array([Vb[("gt", k)][x]["correct"] for x in q2], float)  # noqa: E731
+            lk = f"Yes, it links neighbouring frames: breaking up the smooth groups of four costs {S.boot(w('groups') - w('shuffled'))[0]:.1f} points, while the order of the whole video does not matter. "
+        tk = (lk or f"The smooth camera move matters: mixing up the frames costs {ds[0]:.1f} points. ") + f"But plain pictures with the same number of tokens do just as well ({d[0]:+.1f}, too small to count), so video is not ahead yet."
     h.append(card("part" if os.path.exists(f3) else "run", "Does a real video encoder do better?", "Some models link neighbouring frames while reading them. A smooth camera move should suit them better than loose pictures.", svg(1000, 228, o, "Left: four frames are read one by one into four separate notes. Right: four linked frames are read together into one note"), res, tk,
                   prompts([("Two pictures, video version", "Picture 1 is shown first, then only the part of picture 2 of the same scene that changed.\nWhat is the difference between picture 1 and picture 2?\n(A) ... (B) ... (C) ... (D) ...")]), "spacetime"))
 
