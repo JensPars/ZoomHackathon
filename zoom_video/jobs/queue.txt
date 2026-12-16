@@ -1,2 +1,1 @@
-sharp_vstar | python pf.py --model Qwen/Qwen3-VL-8B-Instruct --lean 1 --think 256 --k 1 --gpu_util $GPU_UTIL --photo_mp 16 --point_mp 16 --max_len 24576 --suffix _sharp --seqs 12 --chunk 12 --bench vstar
-sharp_zoombench | python pf.py --model Qwen/Qwen3-VL-8B-Instruct --lean 1 --think 256 --k 1 --gpu_util $GPU_UTIL --photo_mp 16 --point_mp 16 --max_len 24576 --suffix _sharp --seqs 12 --chunk 12 --bench zoombench
+# every job here is finished; see queue_postponed.txt and queue_sizes.txt

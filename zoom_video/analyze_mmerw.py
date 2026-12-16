@@ -1,6 +1,5 @@
 """The three tests fixed in PREREG_mmerw.md. Questions about the same photo (equal image bytes) are resampled together. usage: python analyze_mmerw.py 8B"""
 import collections
-import hashlib
 import json
 import sys
 
@@ -17,8 +16,8 @@ tour, crop = A[("ask", "img4+vid")], A[("ask", "img4+crop")]
 assert len(tour) == len(crop) == len(Z) == len(its)
 ready = all(len(U.get(("none", k), {})) == len(its) for k in ("img4", "imgfull", "imgup16"))     # each test is reported once its data is complete
 by = collections.defaultdict(list)
-for q, it in its.items():
-    by[hashlib.md5(open(it["path"], "rb").read()).hexdigest()].append(q)
+for q, h in json.load(open("results/mmerw_photo_md5.json")).items():
+    by[h].append(q)
 gs = list(by.values())
 rng = np.random.default_rng(0)
 

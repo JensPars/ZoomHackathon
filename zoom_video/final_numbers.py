@@ -1,6 +1,5 @@
 """All numbers of the one-method page. Method = point (whole question); if no region comes back, ask for the object names and locate them; film; answer from photo + film."""
 import collections
-import hashlib
 import json
 import os
 
@@ -62,8 +61,8 @@ def load(n):
         D["several"] = {q: dict(r, correct=int(len(box[q]) >= 2)) for q, r in W["A"].items()}
     if n == "mmerw":
         by = collections.defaultdict(list)
-        for x in map(json.loads, open("benchdata/mmerw/items.jsonl")):
-            by[hashlib.md5(open(x["path"], "rb").read()).hexdigest()].append(x["qid"])
+        for q, h in json.load(open("results/mmerw_photo_md5.json")).items():      # questions about the same photo belong together
+            by[h].append(q)
         gs = list(by.values())
     else:
         gs = S.groups(n, film)

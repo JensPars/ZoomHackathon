@@ -71,12 +71,12 @@ Zoom-Refine 0.9 s, ZoomEye 1.1 s, **Point and Film 2.1 s**, sharpest photo 3.3 s
 ## 9. Unfinished, partial numbers only
 
 - ~~Thinking step on MME-RealWorld~~: finished, see the table and section 2, point 4.
-- **16 MP photo for pointing and answering** (`sharp.py`). HR-Bench 4K, finished: no help, -0.4 [-2.2, +1.5] for the final method. V* (first 120 of 191): +1.7 [-1.7, +5.0]. ZoomBench (first 60 of 620): +10.0 [+3.3, +18.3], promising but far too few, and the first questions are easier than the rest.
+- **16 MP photo for pointing and answering** (`sharp.py`), finished on all three: final method HR-Bench 4K 85.0 (-0.4 [-2.2, +1.5]), V* 96.9 (+2.1 [-1.0, +5.2]), ZoomBench 68.5 (+1.8 [-0.5, +4.0]). Higher on two of three, none significant, and it costs more tokens. The early +10 on ZoomBench was only its first questions.
 - **Model size (32B):** weights are on disk, never run to the end.
 
 ## 10. Next steps, most useful first
 
-1. Finish the 16 MP runs on V* and ZoomBench (`python sharp.py`): on small photos a sharper first look may help.
+1. Test the 16 MP first look on new questions: it looks a little better on small photos (V*, ZoomBench), but that is not proven.
 2. Combine tile search with the thinking rule, or use it only when pointing fails: V* shows the room (98.4 against 94.8).
 3. Let the film visit more than two places (the failure example on the page).
 4. Use the enlarged photo when the photo is small: it is as good as our method on MME-RealWorld.

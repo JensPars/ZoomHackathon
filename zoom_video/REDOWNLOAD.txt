@@ -1,0 +1,115 @@
+HOW TO GET THE BENCHMARKS AND MODELS BACK
+=========================================
+Project: Point and Film (folder /work3/monka/Hackt). Cleaned on 2026-12-16.
+Photos and models were deleted to free disk space. All results, boxes, code and pages were kept.
+Continue the project with: FINDINGS.md (what we know), CONTINUE.md (what is open), this file (data).
+
+
+0. WHAT STILL WORKS WITHOUT DOWNLOADING ANYTHING
+------------------------------------------------
+The question files (benchdata/<name>/items.jsonl) are still here, so the analysis scripts run:
+    python final_numbers.py      python route.py      python sharp.py      python analyze_*.py
+
+You need the photos again for: new model runs (pf.py, jobs/*.sh), and for rebuilding the pages.
+WARNING: do NOT run onepage.py or make_report.py without the photos. They delete their output
+folder first. The finished pages are in onepage/ and report/, and on GitHub.
+
+
+1. START
+--------
+    cd /work3/monka/Hackt
+    . /work3/monka/TTAugV2/.venv/bin/activate
+    export HF_HOME=/work3/monka/.CACHE
+    H=https://huggingface.co/datasets
+
+On another machine: clone GitHub JensPars/ZoomHackathon, branch zoom-video-vstar, folder zoom_video,
+and run "bash setup.sh". It fixes the paths, installs the packages and downloads the main benchmarks.
+
+
+2. BENCHMARKS
+-------------
+Each script writes benchdata/<name>/img/ and the same items.jsonl again.
+
+These raw files were NOT deleted (they belong to TTAugV2):
+    /work3/monka/TTAugV2/data/tsv/HRBench4K.tsv            HR-Bench 4K
+    /work3/monka/TTAugV2/data/tsv/MME-RealWorld-Lite.tsv   MME-RealWorld-Lite
+    /work3/monka/TTAugV2/data/tsv/TreeBench.tsv            TreeBench (an older file than the one online)
+    /work3/monka/TTAugV2/data/tsv/CountBenchQA.tsv         CountBenchQA
+    /work3/monka/TTAugV2/data/vstar_raw                    V* (used directly, no script needed)
+
+a) HR-Bench 4K, MME-RealWorld, TreeBench, CountBench: no download needed while those files exist
+    python prep_bench.py hrbench4k mmerw treebench countbench
+
+b) HR-Bench 8K (4.6 GB)
+    mkdir -p data_dl
+    curl -L -o data_dl/hr_bench_8k.tsv $H/DreamMr/HR-Bench/resolve/main/hr_bench_8k.tsv
+    python prep_bench.py hrbench8k
+
+c) ZoomBench                                   python prep_zoombench.py
+d) PixMo-Count and CountQA                     python prep_pixmo.py
+e) VDiff-Bench (pairs of pictures, blink.py)   python prep_vdiff.py
+   c, d and e download from Hugging Face by themselves.
+
+f) TreeBench in the V* folder layout (for --data runs)
+    mkdir -p data_dl/treebench_hf
+    curl -L -o data_dl/treebench_hf/TreeBench.tsv $H/HaochenWang/TreeBench/resolve/main/TreeBench.tsv
+    python prep_treebench.py --tsv data_dl/treebench_hf/TreeBench.tsv --out benchdata/treebench_vstar
+
+g) mmerwe, mmerwgu, mmerwz are only question lists for parts of MME-RealWorld. They use the photos of mmerw.
+
+If a TTAugV2 raw file is gone:
+    T=/work3/monka/TTAugV2/data
+    curl -L -o $T/tsv/HRBench4K.tsv          $H/DreamMr/HR-Bench/resolve/main/hr_bench_4k.tsv
+    curl -L -o $T/tsv/MME-RealWorld-Lite.tsv $H/yifanzhang114/MME-RealWorld-Base64/resolve/main/mme_realworld_lite.tsv
+    curl -L -o $T/tsv/TreeBench.tsv          $H/HaochenWang/TreeBench/resolve/main/TreeBench.tsv
+    hf download craigwu/vstar_bench --repo-type dataset --local-dir $T/vstar_raw
+    CountBenchQA: look for vikhyatk/CountBenchQA on Hugging Face, or "CountBenchQA" in VLMEvalKit.
+    (Not tested. The file format may differ from what prep_bench.py expects.)
+
+Check that everything is there (number of photos in each folder):
+    hrbench4k 800 | hrbench8k 800 | mmerw 1919 | zoombench 620 | treebench 405 | treebench_vstar 405
+    countbench 487 | pixmocount 1069 | countqa 1001 | vdiff 3512 (1756 pairs)
+    for d in benchdata/*/; do echo "$d $(find $d -iname '*.jpg' -o -iname '*.png' | wc -l)"; done
+
+Exact versions we used (if a dataset changes online, add revision="..." to load_dataset in the prep script):
+    inclusionAI/ZoomBench            b788097e57d30510c6877824833234a73bf80d25
+    kcz358/pixmo-count (photos)      6bc9d5d01a0e4b90c487f11283a21877c789d0a6
+    allenai/pixmo-count (labels)     ebf51cf70e45d12374e64d475862e4f8d21d31d0
+    Jayant-Sravan/CountQA            f92cc6fe46542c61e2916e3d2ae9a911e2216b1a
+    elaine1wan/image_diff_data       4f20ff5f3875f90b2a375e905d40a01c96a46565   (VDiff-Bench)
+sha256 of the raw files (on 2026-12-16 the files online were identical):
+    hr_bench_8k.tsv                  f8a4334abca018dbf0fbd188f319a7638bb5ca2936c695ab9a39e0652693f676
+    hr_bench_4k.tsv                  a2147a5525fd6c7246e1891b738e1987d16d6ce2df2ee0c4f96946a959e76e18
+    mme_realworld_lite.tsv           d66abee0758232d75d1586c27a39a19059d7e9bb4c855d3ecceab283a7488065
+    TreeBench.tsv (online)           128b4d82dfeafad45b1576c9eef83e3faced8c08b00c87f58ed9207bda5ff80d
+    TreeBench.tsv (TTAugV2, older)   86854537d14827b1ff36309f75ec9bc1db59aafe1934fa0cc11d3ca8ff976408
+
+
+3. MODELS
+---------
+Kept, because they were there before this project and TTAugV2 may use them:
+    Qwen/Qwen3-VL-8B-Instruct (the main model), Qwen3-VL-4B / 2B-Instruct, Qwen3-VL-32B-Instruct-FP8,
+    OpenGVLab/InternVL3_5-*-HF
+
+Deleted. You only need them to repeat the tests with other models, not for Point and Film itself.
+(--revision gives exactly the version we used)
+  hf download lmms-lab-encoder/LLaVA-OneVision-2-8B-Instruct --revision 878cde7e04fd962a6082951d8f83083a73fea588
+      17 GB. blink.py, present.py, fov.py, codec_canvas.py, frames_or_image.py, jobs named *ov2*
+  hf download Qwen/Qwen2.5-VL-7B-Instruct --revision cc594898137f460bfe9f0759e9844b3ce807cfb5
+      17 GB. many_views.py, jobs named *q25*
+  hf download MCG-NJU/VideoChat3-4B --revision 9f6107bdfee9686dfe493444022f5cf79a1a6acf
+      9 GB. spacetime.py, phases.py (also needs the folder .overlay_tf on PYTHONPATH, it is still here)
+  hf download LanguageBind/Video-LLaVA-7B-hf --revision 4cf9d8cfc76a54f46a4cb43be5368b46b7f0d736
+      15 GB. spacetime.py, jobs/st.sh. Only a small test was run
+  hf download allenai/Molmo2-8B --revision e28fa28597e5ec5e0cca2201dd8ab33d48bc4a1b
+      35 GB. fam.py. Never finished, no results
+  hf download allenai/Molmo2-4B --revision 042abfa7a38879a376cec03d949eff0aefaa0600
+      19 GB. fam.py. Never finished, no results
+  hf download nvidia/NVIDIA-Nemotron-Nano-12B-v2-VL-BF16 --revision ca9543b126e8bf3176916d3d305ccc415f89fd4d
+      26 GB. Never used, no results
+
+
+4. QUICK TEST AFTER DOWNLOADING
+-------------------------------
+    python pf.py --help                 shows the options; the exact commands of all runs are in jobs/history.txt
+    python final_numbers.py             must still print the numbers of FINDINGS.md

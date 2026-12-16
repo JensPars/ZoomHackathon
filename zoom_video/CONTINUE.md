@@ -6,6 +6,8 @@ Read in this order: `FINDINGS.md` (what we know), `REPRODUCE.md` (how to set up 
 - Final method: **Point and Film** (`pf.py` runs it, `route.py` applies the last rule, `final_numbers.py` prints the main table, `onepage.py` builds the page).
 - Pages: `onepage/index.html` (present this one), `report/index.html` (long version), `plan/index.html` (original plan). On claude.ai: https://claude.ai/artifact/R6zN7WALeknVQsAhLAutS7 and https://claude.ai/artifact/ATZTFguS3wJPc6zpegcHWt. The first is private until its owner shares it.
 
+**Photos and extra models were deleted on 2026-12-16. `REDOWNLOAD.txt` explains how to get them back.**
+
 ## Pick up the unfinished runs
 They continue from `results/*.partial.jsonl`; use exactly the same command, because a run only resumes with the same settings.
 
@@ -20,8 +22,8 @@ nohup jobs/worker.sh 0 > /dev/null 2>&1 &     # works through jobs/queue.txt on 
 |---|---|---|---|
 | `pft_mmerw` | finished | helps a little with normal scoring (+1.3), not clearly with the stricter one (+0.9) | `final_numbers.py` |
 | `sharp_hrbench4k` | finished | a 16 MP photo for pointing and answering does not help here (-0.4 n.s.) | `sharp.py` |
-| `sharp_vstar` | 120 of 191 | same question | `sharp.py` (marks partial results) |
-| `sharp_zoombench` | 60 of 620 | same question | `sharp.py` |
+| `sharp_vstar` | finished | 96.9 against 94.8, not significant | `sharp.py` |
+| `sharp_zoombench` | finished | 68.5 against 66.8, not significant | `sharp.py` |
 
 Never started or stopped early: `jobs/queue_postponed.txt` (4B and 2B versions, option orders, Qwen2.5-VL, InternVL, the 16 MP pointing test of `PREREG_point.md`, harder search of `PREREG_search.md`) and `jobs/queue_sizes.txt` (model sizes with the final method). Copy lines into `jobs/queue.txt` to run them.
 
