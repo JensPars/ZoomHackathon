@@ -1,0 +1,48 @@
+point_hrbench4k | python scale.py --bench hrbench4k --model Qwen/Qwen3-VL-8B-Instruct --point 4,8,16 --rounds 0 --frames 8 --photo 16 --suffix _point --gpu_util $GPU_UTIL
+point_zoombench | python scale.py --bench zoombench --model Qwen/Qwen3-VL-8B-Instruct --point 4,8,16 --rounds 0 --frames 8 --photo 16 --suffix _point --gpu_util $GPU_UTIL
+scale_vstar_2B | python scale.py --bench vstar --model Qwen/Qwen3-VL-2B-Instruct --gpu_util $GPU_UTIL
+foi_vstar_ov2 | python frames_or_image.py --bench vstar --model lmms-lab-encoder/LLaVA-OneVision-2-8B-Instruct --gpu_util $GPU_UTIL
+multi_zoombench | python multi.py --bench zoombench --gpu_util $GPU_UTIL
+point_vstar | python scale.py --bench vstar --model Qwen/Qwen3-VL-8B-Instruct --point 4,8,16 --rounds 0 --frames 8 --photo 16 --suffix _point --gpu_util $GPU_UTIL
+foi_zoombench_ov2 | python frames_or_image.py --bench zoombench --model lmms-lab-encoder/LLaVA-OneVision-2-8B-Instruct --gpu_util $GPU_UTIL
+foi_vstar_2B | python frames_or_image.py --bench vstar --model Qwen/Qwen3-VL-2B-Instruct --gpu_util $GPU_UTIL
+scale_zoombench_2B | python scale.py --bench zoombench --model Qwen/Qwen3-VL-2B-Instruct --gpu_util $GPU_UTIL
+scale_vstar_4B | python scale.py --bench vstar --model Qwen/Qwen3-VL-4B-Instruct --gpu_util $GPU_UTIL
+scale_zoombench_4B | python scale.py --bench zoombench --model Qwen/Qwen3-VL-4B-Instruct --gpu_util $GPU_UTIL
+scale_hrbench4k_8B | python scale.py --bench hrbench4k --model Qwen/Qwen3-VL-8B-Instruct --gpu_util $GPU_UTIL
+plain4_mmerw_8B | python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench mmerw --src gt --arms img4,imgfull --suffix _upsample2 --gpu_util $GPU_UTIL --max_num_seqs 8 --dump 0 --chunk 8
+causal_zoombench_4B | ([ -f boxes/Qwen3-VL-4B-Instruct/zoombench/ask_4m.json ] || python refine_loc.py --model Qwen/Qwen3-VL-4B-Instruct --bench zoombench --strategies ask@4m --chunk_q 32 --gpu_util $GPU_UTIL) && python vstar_zoom.py --model Qwen/Qwen3-VL-4B-Instruct --bench zoombench --src ask --boxes_file ask=boxes/Qwen3-VL-4B-Instruct/zoombench/ask_4m.json --max_up 4 --frame_px 1048576 --max_frames 8 --arms img4,img4+erase,img4+erand,vid,crop,img4+vid --suffix _causal --gpu_util $GPU_UTIL --max_num_seqs 16 --dump 0 --chunk 12
+tell_zoombench_8B | python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench zoombench --src ask --boxes_file ask=boxes/Qwen3-VL-8B-Instruct/zoombench/ask_4m.json --max_up 4 --arms img4,img4+tell,img4+mark --suffix _tell --gpu_util $GPU_UTIL --max_num_seqs 16 --dump 0 --chunk 12
+ord_ask_zoombench | python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench zoombench --src ask,one4m --boxes_file ask=boxes/Qwen3-VL-8B-Instruct/zoombench/ask_4m.json,one4m=boxes/Qwen3-VL-8B-Instruct/zoombench/one_4m.json --max_up 4 --orders 4 --arms img4,imgup16,img4+vid,img4+crop --suffix _ord4 --gpu_util $GPU_UTIL --max_num_seqs 12 --dump 0 --chunk 8
+ord_zr_zoombench | python baselines.py --model Qwen/Qwen3-VL-8B-Instruct --bench zoombench --methods zoomrefine4 --orders 4 --gpu_util $GPU_UTIL
+ord_ask_hrbench4k | python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench hrbench4k --src ask,one4m --boxes_file ask=boxes/Qwen3-VL-8B-Instruct/hrbench4k/ask_4m.json,one4m=boxes/Qwen3-VL-8B-Instruct/hrbench4k/one_4m.json --max_up 4 --orders 4 --arms img4,imgup16,img4+vid,img4+crop --suffix _ord4 --gpu_util $GPU_UTIL --max_num_seqs 12 --dump 0 --chunk 8
+ord_zr_hrbench4k | python baselines.py --model Qwen/Qwen3-VL-8B-Instruct --bench hrbench4k --methods zoomrefine4 --orders 4 --gpu_util $GPU_UTIL
+film_vstar | jobs/film.sh vstar $GPU_UTIL
+ior_zoombench | jobs/ior.sh zoombench $GPU_UTIL
+causal_zoombench_2B | ([ -f boxes/Qwen3-VL-2B-Instruct/zoombench/ask_4m.json ] || python refine_loc.py --model Qwen/Qwen3-VL-2B-Instruct --bench zoombench --strategies ask@4m --chunk_q 32 --gpu_util $GPU_UTIL) && python vstar_zoom.py --model Qwen/Qwen3-VL-2B-Instruct --bench zoombench --src ask --boxes_file ask=boxes/Qwen3-VL-2B-Instruct/zoombench/ask_4m.json --max_up 4 --frame_px 1048576 --max_frames 8 --arms img4,img4+erase,img4+erand,vid,crop,img4+vid --suffix _causal --gpu_util $GPU_UTIL --max_num_seqs 16 --dump 0 --chunk 12
+tell_vstar_8B | python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench vstar --src ask --boxes_file ask=boxes/Qwen3-VL-8B-Instruct/ask_4m.json --max_up 4 --arms img4,img4+tell,img4+mark --suffix _tell --gpu_util $GPU_UTIL --max_num_seqs 16 --dump 0 --chunk 12
+tell_hrbench4k_8B | python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench hrbench4k --src ask --boxes_file ask=boxes/Qwen3-VL-8B-Instruct/hrbench4k/ask_4m.json --max_up 4 --arms img4,img4+tell,img4+mark --suffix _tell --gpu_util $GPU_UTIL --max_num_seqs 16 --dump 0 --chunk 12
+ord_ask_vstar | python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench vstar --src ask,one4m --boxes_file ask=boxes/Qwen3-VL-8B-Instruct/ask_4m.json,one4m=boxes/Qwen3-VL-8B-Instruct/one_4m.json --max_up 4 --orders 4 --arms img4,imgup16,img4+vid,img4+crop --suffix _ord4 --gpu_util $GPU_UTIL --max_num_seqs 12 --dump 0 --chunk 8
+ord_zr_vstar | python baselines.py --model Qwen/Qwen3-VL-8B-Instruct --bench vstar --methods zoomrefine4 --orders 4 --gpu_util $GPU_UTIL
+ask_hrbench4k_ov2 | jobs/ask.sh hrbench4k $GPU_UTIL lmms-lab-encoder/LLaVA-OneVision-2-8B-Instruct
+ask_hrbench8k_8B | jobs/ask.sh hrbench8k $GPU_UTIL
+ask_zoombench_4B | jobs/ask.sh zoombench $GPU_UTIL 4B
+ask_vstar_4B | jobs/ask.sh vstar $GPU_UTIL 4B
+ask_hrbench4k_4B | jobs/ask.sh hrbench4k $GPU_UTIL 4B
+fam_q25_vstar | jobs/pipe2.sh Qwen/Qwen2.5-VL-7B-Instruct vstar one@4m one4m=one_4m "img,img4,imgup16,img+crop,img+vid" _loc $GPU_UTIL --coords abs
+fam_q25_zoombench | jobs/pipe2.sh Qwen/Qwen2.5-VL-7B-Instruct zoombench one@4m one4m=one_4m "img,img4,imgup16,img+crop,img+vid" _loc $GPU_UTIL --coords abs
+fam_ivl_vstar | jobs/pipe2.sh OpenGVLab/InternVL3_5-8B-HF vstar one@4m one4m=one_4m "img,img4,imgup16,img+crop,img+vid" _loc $GPU_UTIL 
+scale_zoombench_8B | python scale.py --bench zoombench --model Qwen/Qwen3-VL-8B-Instruct --gpu_util $GPU_UTIL
+search_mmerw | ([ -f boxes/Qwen3-VL-8B-Instruct/mmerwe/tiles_1m_0.5_2_2.json ] || python refine_loc.py --model Qwen/Qwen3-VL-8B-Instruct --bench mmerwe --strategies tiles@1m:0.5:2:2 --chunk_q 16 --gpu_util $GPU_UTIL) && python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench mmerwe --src tiles --boxes_file tiles=boxes/Qwen3-VL-8B-Instruct/mmerwe/tiles_1m_0.5_2_2.json --gpu_util $GPU_UTIL --max_num_seqs 16 --dump 0 --chunk 12 --max_up 4 --frame_px 1048576 --max_frames 8 --arms img4+vid --suffix _search
+plain4_mmerw_8B | python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench mmerw --src gt --arms img4,imgfull --suffix _upsample2 --gpu_util $GPU_UTIL --max_num_seqs 8 --dump 0 --chunk 8
+pf_vstar_2B | python pf.py --gpu_util $GPU_UTIL --model Qwen/Qwen3-VL-2B-Instruct --bench vstar --think 0 --seqs 24 --chunk 24
+pf_vstar_4B | python pf.py --gpu_util $GPU_UTIL --model Qwen/Qwen3-VL-4B-Instruct --bench vstar --think 0 --seqs 24 --chunk 24
+pf_vstar_8B | python pf.py --gpu_util $GPU_UTIL --model Qwen/Qwen3-VL-8B-Instruct --bench vstar
+pf_zoombench_2B | python pf.py --gpu_util $GPU_UTIL --model Qwen/Qwen3-VL-2B-Instruct --bench zoombench --think 0 --seqs 24 --chunk 24
+pf_zoombench_4B | python pf.py --gpu_util $GPU_UTIL --model Qwen/Qwen3-VL-4B-Instruct --bench zoombench --think 0 --seqs 24 --chunk 24
+pf_zoombench_8B | python pf.py --gpu_util $GPU_UTIL --model Qwen/Qwen3-VL-8B-Instruct --bench zoombench
+pf_hrbench4k_8B | python pf.py --gpu_util $GPU_UTIL --model Qwen/Qwen3-VL-8B-Instruct --bench hrbench4k
+pf_hrbench4k_2B | python pf.py --gpu_util $GPU_UTIL --model Qwen/Qwen3-VL-2B-Instruct --bench hrbench4k --think 0 --seqs 24 --chunk 24
+pf_hrbench4k_4B | python pf.py --gpu_util $GPU_UTIL --model Qwen/Qwen3-VL-4B-Instruct --bench hrbench4k --think 0 --seqs 24 --chunk 24
+pf_hrbench4k_8B_p16 | python pf.py --gpu_util $GPU_UTIL --model Qwen/Qwen3-VL-8B-Instruct --bench hrbench4k --point_mp 16 --think 0 --suffix _p16
+pf_zoombench_8B_p16 | python pf.py --gpu_util $GPU_UTIL --model Qwen/Qwen3-VL-8B-Instruct --bench zoombench --point_mp 16 --think 0 --suffix _p16

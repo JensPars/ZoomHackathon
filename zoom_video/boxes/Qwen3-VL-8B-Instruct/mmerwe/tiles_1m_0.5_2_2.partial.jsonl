@@ -1,0 +1,1 @@
+{"_cfg": {"spec": "tiles@1m:0.5:2:2", "model": "Qwen/Qwen3-VL-8B-Instruct", "bench": "mmerwe", "data": "", "out": "/work3/monka/Hackt", "chunk_q": 16, "n": 0, "view_px": 1048576, "max_up": 3.0, "margin": 3.0, "min_side": 160.0, "tile_mag": 1.0, "tile_px": 262144, "tile_max": 0, "tag": "", "attn": ""}}

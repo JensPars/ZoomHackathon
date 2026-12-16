@@ -1,0 +1,1 @@
+{"_cfg": {"model": "Qwen/Qwen3-VL-32B-Instruct-FP8", "bench": "vstar", "n": 0, "photo_mp": 4, "point_mp": 4, "p16": 0, "think": 300, "frame_mp": 1, "suffix": "", "out": "/work3/monka/Hackt/results"}}

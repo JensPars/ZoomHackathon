@@ -1,0 +1,54 @@
+# 1. places found by object name, tile search, plain photos
+loc_vstar | jobs/pipe.sh 8B vstar "one@4m,tiles@1m:0.5:2:2" "one4m=one_4m,tiles=tiles_1m_0.5_2_2" "img,img4,imgfull,img+crop,img+vid" _loc $GPU_UTIL
+zoombench_8B | jobs/pipe.sh 8B zoombench "one@4m,tiles@1m:0.5:2:2" "one4m=one_4m,tiles=tiles_1m_0.5_2_2" "img,img4,imgfull,imgup16,img+crop,img+vid" _loc $GPU_UTIL
+loc_hrbench4k | jobs/pipe.sh 8B hrbench4k "one@4m,tiles@1m:0.5:2:2" "one4m=one_4m,tiles=tiles_1m_0.5_2_2" "img,img4,imgfull,img+crop,img+vid" _loc $GPU_UTIL
+loc_hrbench8k | jobs/pipe.sh 8B hrbench8k "one@4m" "one4m=one_4m" "img,img4,imgfull,img+crop,img+vid" _loc $GPU_UTIL
+hr8k_tiles_8B | jobs/pipe.sh 8B hrbench8k "tiles@1m:0.5:2:2" "tiles=tiles_1m_0.5_2_2" "img4,imgfull,img+vid" _loctiles $GPU_UTIL
+upsample_8B | python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --src gt --arms img,imgup4,imgup8,imgup16,img4 --suffix _upsample --gpu_util $GPU_UTIL --max_num_seqs 8 --dump 0 --chunk 8
+upsample_hr4k_8B | python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench hrbench4k --src gt --arms imgfull,imgup16 --suffix _upsample --gpu_util $GPU_UTIL --max_num_seqs 8 --dump 0 --chunk 8
+# 2. other methods
+base_vstar | python baselines.py --model Qwen/Qwen3-VL-8B-Instruct --bench vstar --methods zoomrefine4,zoomrefine,zoomeye_d1,zoomeye --max_steps 8 --gpu_util $GPU_UTIL
+base_hr4k_8B | python baselines.py --model Qwen/Qwen3-VL-8B-Instruct --bench hrbench4k --methods zoomrefine,zoomrefine4,zoomeye_d1 --max_steps 8 --gpu_util $GPU_UTIL
+base_zoombench_8B | python baselines.py --model Qwen/Qwen3-VL-8B-Instruct --bench zoombench --methods zoomrefine4,zoomrefine,zoomeye_d1,zoomeye --max_steps 8 --gpu_util $GPU_UTIL
+zr_hrbench8k | python baselines.py --model Qwen/Qwen3-VL-8B-Instruct --bench hrbench8k --methods zoomrefine4 --gpu_util $GPU_UTIL
+zr_mmerw_8B | python baselines.py --model Qwen/Qwen3-VL-8B-Instruct --bench mmerw --methods zoomrefine4 --gpu_util $GPU_UTIL
+# 3. Point and Film, first version (point on the whole question, film, answer)
+ask_vstar_8B | jobs/ask.sh vstar $GPU_UTIL
+ask_zoombench_8B | jobs/ask.sh zoombench $GPU_UTIL
+ask_hrbench4k_8B | jobs/ask.sh hrbench4k $GPU_UTIL
+film_hrbench8k | ([ -f boxes/Qwen3-VL-8B-Instruct/hrbench8k/ask_4m.json ] || python refine_loc.py --model Qwen/Qwen3-VL-8B-Instruct --bench hrbench8k --strategies ask@4m --chunk_q 32 --gpu_util $GPU_UTIL) && python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench hrbench8k --src ask,one4m --boxes_file ask=boxes/Qwen3-VL-8B-Instruct/hrbench8k/ask_4m.json,one4m=boxes/Qwen3-VL-8B-Instruct/hrbench8k/one_4m.json --gpu_util $GPU_UTIL --max_num_seqs 16 --dump 0 --chunk 8 --max_up 4 --frame_px 1048576 --max_frames 8 --arms img4+vid --suffix _askbig
+point_mmerw | python refine_loc.py --model Qwen/Qwen3-VL-8B-Instruct --bench mmerw --strategies ask@4m --chunk_q 32 --gpu_util $GPU_UTIL
+ask_mmerw_8B | python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench mmerw --src ask --boxes_file ask=boxes/Qwen3-VL-8B-Instruct/mmerw/ask_4m.json --gpu_util $GPU_UTIL --max_num_seqs 16 --dump 0 --chunk 12 --max_up 4 --frame_px 1048576 --max_frames 8 --arms img4+vid,img4+crop --suffix _askbig
+# 4. simpler question where it points nowhere; stricter MME-RealWorld scoring
+subsets | python prep_subsets.py
+fallback_mmerw | ([ -f boxes/Qwen3-VL-8B-Instruct/mmerwgu/one_4m.json ] || python refine_loc.py --model Qwen/Qwen3-VL-8B-Instruct --bench mmerwgu --strategies one@4m --chunk_q 32 --gpu_util $GPU_UTIL) && python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench mmerwgu --src one4m --boxes_file one4m=boxes/Qwen3-VL-8B-Instruct/mmerwgu/one_4m.json --gpu_util $GPU_UTIL --max_num_seqs 16 --dump 0 --chunk 12 --max_up 4 --frame_px 1048576 --max_frames 8 --arms img4+vid --suffix _fallback
+zr_ban_mmerw | python baselines.py --model Qwen/Qwen3-VL-8B-Instruct --bench mmerwz --methods zoomrefine4 --gpu_util $GPU_UTIL
+plainimg4_mmerw | python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench mmerw --src gt --arms img4 --suffix _loc --gpu_util $GPU_UTIL --max_num_seqs 16 --dump 0 --chunk 16
+plain16_mmerw_8B | python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench mmerw --src gt --arms imgup16 --suffix _upsample --gpu_util $GPU_UTIL --max_num_seqs 8 --dump 0 --chunk 8
+# 5. final version: think first when there are several places
+pft_vstar | python pf.py --model Qwen/Qwen3-VL-8B-Instruct --lean 1 --think 256 --suffix _think --seqs 24 --chunk 16 --gpu_util $GPU_UTIL --bench vstar --k 2
+pft_hrbench4k | python pf.py --model Qwen/Qwen3-VL-8B-Instruct --lean 1 --think 256 --suffix _think --seqs 24 --chunk 16 --gpu_util $GPU_UTIL --bench hrbench4k --k 2
+pft_zoombench | python pf.py --model Qwen/Qwen3-VL-8B-Instruct --lean 1 --think 256 --suffix _think --seqs 24 --chunk 16 --gpu_util $GPU_UTIL --bench zoombench --k 1
+pft_hrbench8k | python pf.py --model Qwen/Qwen3-VL-8B-Instruct --lean 1 --think 256 --suffix _think --seqs 24 --chunk 16 --gpu_util $GPU_UTIL --bench hrbench8k --k 1
+# 6. why it works: erase the place, film only
+erase_vstar | python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench vstar --src ask --boxes_file ask=boxes/Qwen3-VL-8B-Instruct/ask_4m.json --max_up 4 --frame_px 1048576 --max_frames 8 --arms img4,img4+vid,img4+erase --suffix _erase --gpu_util $GPU_UTIL --max_num_seqs 16 --dump 0 --chunk 12
+erase_zoombench | python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench zoombench --src ask --boxes_file ask=boxes/Qwen3-VL-8B-Instruct/zoombench/ask_4m.json --max_up 4 --frame_px 1048576 --max_frames 8 --arms img4,img4+vid,img4+erase --suffix _erase --gpu_util $GPU_UTIL --max_num_seqs 16 --dump 0 --chunk 12
+erase_hrbench4k | python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench hrbench4k --src ask --boxes_file ask=boxes/Qwen3-VL-8B-Instruct/hrbench4k/ask_4m.json --max_up 4 --frame_px 1048576 --max_frames 8 --arms img4,img4+vid,img4+erase --suffix _erase --gpu_util $GPU_UTIL --max_num_seqs 16 --dump 0 --chunk 12
+erand_vstar | python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench vstar --src ask --boxes_file ask=boxes/Qwen3-VL-8B-Instruct/ask_4m.json --max_up 4 --frame_px 1048576 --max_frames 8 --arms img4+erand,vid,crop --suffix _erand --gpu_util $GPU_UTIL --max_num_seqs 16 --dump 0 --chunk 12
+erand_zoombench | python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench zoombench --src ask --boxes_file ask=boxes/Qwen3-VL-8B-Instruct/zoombench/ask_4m.json --max_up 4 --frame_px 1048576 --max_frames 8 --arms img4+erand,vid,crop --suffix _erand --gpu_util $GPU_UTIL --max_num_seqs 16 --dump 0 --chunk 12
+erand_hrbench4k | python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --bench hrbench4k --src ask --boxes_file ask=boxes/Qwen3-VL-8B-Instruct/hrbench4k/ask_4m.json --max_up 4 --frame_px 1048576 --max_frames 8 --arms img4+erand,vid,crop --suffix _erand --gpu_util $GPU_UTIL --max_num_seqs 16 --dump 0 --chunk 12
+causal_vstar_4B | ([ -f boxes/Qwen3-VL-4B-Instruct/ask_4m.json ] || python refine_loc.py --model Qwen/Qwen3-VL-4B-Instruct --bench vstar --strategies ask@4m --chunk_q 32 --gpu_util $GPU_UTIL) && python vstar_zoom.py --model Qwen/Qwen3-VL-4B-Instruct --bench vstar --src ask --boxes_file ask=boxes/Qwen3-VL-4B-Instruct/ask_4m.json --max_up 4 --frame_px 1048576 --max_frames 8 --arms img4,img4+erase,img4+erand,vid,crop,img4+vid --suffix _causal --gpu_util $GPU_UTIL --max_num_seqs 16 --dump 0 --chunk 12
+causal_vstar_2B | ([ -f boxes/Qwen3-VL-2B-Instruct/ask_4m.json ] || python refine_loc.py --model Qwen/Qwen3-VL-2B-Instruct --bench vstar --strategies ask@4m --chunk_q 32 --gpu_util $GPU_UTIL) && python vstar_zoom.py --model Qwen/Qwen3-VL-2B-Instruct --bench vstar --src ask --boxes_file ask=boxes/Qwen3-VL-2B-Instruct/ask_4m.json --max_up 4 --frame_px 1048576 --max_frames 8 --arms img4,img4+erase,img4+erand,vid,crop,img4+vid --suffix _causal --gpu_util $GPU_UTIL --max_num_seqs 16 --dump 0 --chunk 12
+# 7. same tokens: film against one image; scaling
+foi_vstar_8B | python frames_or_image.py --bench vstar --model Qwen/Qwen3-VL-8B-Instruct --gpu_util $GPU_UTIL
+foi_zoombench_8B | python frames_or_image.py --bench zoombench --model Qwen/Qwen3-VL-8B-Instruct --gpu_util $GPU_UTIL
+foi_hrbench4k_8B | python frames_or_image.py --bench hrbench4k --model Qwen/Qwen3-VL-8B-Instruct --gpu_util $GPU_UTIL
+scale_vstar_8B | python scale.py --bench vstar --model Qwen/Qwen3-VL-8B-Instruct --gpu_util $GPU_UTIL
+multi_hrbench4k | python multi.py --bench hrbench4k --gpu_util $GPU_UTIL
+multi_vstar | python multi.py --bench vstar --gpu_util $GPU_UTIL
+# 8. speed (needs an otherwise idle GPU), literal replies for the examples, the page
+latency | python latency.py --out results/latency_8B.json
+raw_replies | U=$GPU_UTIL python raw_replies.py
+think_text | python think_text.py hrbench4k/411 hrbench4k/392 hrbench4k/676
+numbers | python final_numbers.py
+page | python onepage.py

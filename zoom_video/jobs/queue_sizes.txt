@@ -1,0 +1,9 @@
+lean_vstar_2B | python pf.py --gpu_util $GPU_UTIL --lean 1 --think 0 --suffix _lean --seqs 24 --chunk 24 --model Qwen/Qwen3-VL-2B-Instruct --bench vstar
+lean_vstar_4B | python pf.py --gpu_util $GPU_UTIL --lean 1 --think 0 --suffix _lean --seqs 24 --chunk 24 --model Qwen/Qwen3-VL-4B-Instruct --bench vstar
+lean_vstar_8B | python pf.py --gpu_util $GPU_UTIL --lean 1 --think 0 --suffix _lean --seqs 24 --chunk 24 --model Qwen/Qwen3-VL-8B-Instruct --bench vstar
+lean_zoombench_2B | python pf.py --gpu_util $GPU_UTIL --lean 1 --think 0 --suffix _lean --seqs 24 --chunk 24 --model Qwen/Qwen3-VL-2B-Instruct --bench zoombench
+lean_zoombench_4B | python pf.py --gpu_util $GPU_UTIL --lean 1 --think 0 --suffix _lean --seqs 24 --chunk 24 --model Qwen/Qwen3-VL-4B-Instruct --bench zoombench
+lean_zoombench_8B | python pf.py --gpu_util $GPU_UTIL --lean 1 --think 0 --suffix _lean --seqs 24 --chunk 24 --model Qwen/Qwen3-VL-8B-Instruct --bench zoombench
+lean_hrbench4k_2B | python pf.py --gpu_util $GPU_UTIL --lean 1 --think 0 --suffix _lean --seqs 24 --chunk 24 --model Qwen/Qwen3-VL-2B-Instruct --bench hrbench4k
+lean_hrbench4k_4B | python pf.py --gpu_util $GPU_UTIL --lean 1 --think 0 --suffix _lean --seqs 24 --chunk 24 --model Qwen/Qwen3-VL-4B-Instruct --bench hrbench4k
+lean_hrbench4k_8B | python pf.py --gpu_util $GPU_UTIL --lean 1 --think 0 --suffix _lean --seqs 24 --chunk 24 --model Qwen/Qwen3-VL-8B-Instruct --bench hrbench4k

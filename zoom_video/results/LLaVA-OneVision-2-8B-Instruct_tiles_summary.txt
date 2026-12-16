@@ -1,0 +1,6 @@
+# lmms-lab-encoder/LLaVA-OneVision-2-8B-Instruct  V*Bench n=191  frame_px=262144 full_px=1048576 max_frames=16
+arm        box      all   attr    pos  tokens frames  d_img  p_img d_crop p_crop
+img4       none    85.9   87.0   84.2    4407    0.0   +0.0  1.000   +nan    nan
+img+vid    tiles   97.9   99.1   96.1    6839   15.4   +0.0  1.000   +nan    nan
+img4+vid   tiles   97.9   99.1   96.1    9842   15.4   +0.0  1.000   +nan    nan
+wall time 398s

@@ -1,0 +1,1 @@
+{"_cfg": {"model": "Qwen/Qwen3-VL-8B-Instruct", "bench": "hrbench4k", "n": 0, "photo": "16", "point": "4,8,16", "rounds": 0, "frames": "8", "px": "0.0625,0.25,1", "suffix": "_point", "out": "/work3/monka/Hackt/results"}}
