@@ -8,7 +8,8 @@ if [ $W = all ] || [ $W = paths ]; then            # the scripts were written wi
   mkdir -p logs results boxes benchdata data/tsv data_dl .cache_hf
 fi
 if [ $W = all ] || [ $W = env ]; then              # Python 3.12
-  python3.12 -m venv .venv; . .venv/bin/activate; pip install -U pip; pip install -r requirements.txt
+  if command -v uv >/dev/null; then uv venv --python 3.12 .venv; uv pip install --python .venv/bin/python -r requirements.txt      # uv also fetches Python 3.12
+  else python3.12 -m venv .venv; .venv/bin/pip install -U pip; .venv/bin/pip install -r requirements.txt; fi
   # only for VideoChat3 (spacetime.py, phases.py): pip install --target .overlay_tf transformers==4.57.1
 fi
 if [ $W = all ] || [ $W = data ]; then
