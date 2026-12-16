@@ -4,7 +4,7 @@ set -e
 ROOT=$(cd "$(dirname "$0")" && pwd); cd "$ROOT"; W=${1:-all}
 if [ $W = all ] || [ $W = paths ]; then            # the scripts were written with absolute paths of our cluster; point them at this folder
   F=$(grep -rlE '/work3/monka' --include='*.py' --include='*.sh' --include='*.txt' . --exclude-dir=.venv --exclude=setup.sh || true)
-  [ -n "$F" ] && sed -i "s#/work3/monka/Hackt#$ROOT#g; s#/work3/monka/TTAugV2/.venv#$ROOT/.venv#g; s#/work3/monka/TTAugV2/data#$ROOT/data#g; s#/work3/monka/.CACHE#$ROOT/.cache_hf#g" $F
+  [ -n "$F" ] && sed -i "s#/work3/monka/Hackt#@ROOT@#g; s#/work3/monka/TTAugV2/.venv#@ROOT@/.venv#g; s#/work3/monka/TTAugV2/data#@ROOT@/data#g; s#/work3/monka/.CACHE#@ROOT@/.cache_hf#g; s#@ROOT@#$ROOT#g" $F
   mkdir -p logs results boxes benchdata data/tsv data_dl .cache_hf
 fi
 if [ $W = all ] || [ $W = env ]; then              # Python 3.12
