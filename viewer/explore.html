@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Exploration Trace Viewer</title>
+<style>
+  :root { --bg:#f7f7f5; --panel:#fff; --text:#1f1f1f; --muted:#6b6b6b; --line:#e3e3e0; --accent:#2f6fde;
+          --good:#1f8a4c; --good-bg:#e7f5ec; --bad:#c0392b; --bad-bg:#fbeae8; --gt:#1f8a4c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:var(--bg); color:var(--text);
+         height:100vh; display:flex; flex-direction:column; }
+  header { display:flex; gap:10px; align-items:center; padding:8px 14px; background:var(--panel); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:15px; margin:0 6px 0 0; font-weight:600; }
+  select, input, button { font:inherit; padding:4px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--text); }
+  button { cursor:pointer; } button:disabled { opacity:.4; cursor:default; }
+  .muted { color:var(--muted); } .spacer { flex:1; }
+  main { flex:1; display:grid; grid-template-columns:minmax(0,1fr) 430px; min-height:0; }
+  .left { overflow-y:auto; padding:14px; min-width:0; }
+  .imgwrap { position:relative; display:inline-block; max-width:100%; background:#ecebe8; line-height:0; }
+  .imgwrap img { display:block; max-width:100%; max-height:52vh; }
+  .imgwrap svg { position:absolute; inset:0; width:100%; height:100%; }
+  svg rect { fill:none; vector-effect:non-scaling-stroke; }
+  svg rect.gt { stroke:var(--gt); stroke-width:2.5; stroke-dasharray:6 4; }
+  svg rect.seed { stroke:#888; stroke-width:1.5; stroke-dasharray:2 3; }
+  svg rect.stop { stroke-width:2.5; cursor:pointer; pointer-events:all; }
+  svg rect.stop.sel { stroke-width:5; }
+  svg polyline { fill:none; stroke:#fff; stroke-width:1.5; stroke-opacity:.8; vector-effect:non-scaling-stroke; }
+  svg text { font:600 13px sans-serif; paint-order:stroke; stroke:#000; stroke-width:3px; }
+  .legend { font-size:12px; color:var(--muted); margin:6px 0 12px; display:flex; gap:14px; flex-wrap:wrap; }
+  .legend i { display:inline-block; width:18px; height:0; border-top:3px solid; vertical-align:middle; margin-right:4px; }
+  h2 { font-size:13px; font-weight:600; margin:14px 0 6px; }
+  .strip { display:flex; gap:6px; flex-wrap:wrap; align-items:flex-end; }
+  .frame { text-align:center; font-size:11px; color:var(--muted); }
+  .frame canvas { display:block; border:3px solid transparent; border-radius:3px; height:120px; width:auto; }
+  .frame.transit canvas { height:84px; opacity:.85; }
+  .frame.sel canvas { outline:2px solid #000; }
+  .frame.now canvas { box-shadow:0 0 0 3px var(--accent); }
+  .player { display:flex; gap:14px; align-items:flex-start; flex-wrap:wrap; margin-bottom:10px; }
+  .player canvas { width:460px; max-width:100%; height:auto; background:#000; border-radius:4px; }
+  @media (max-width: 900px) { body { height:auto; } main { display:block; } aside { border-left:0; border-top:1px solid var(--line); } }
+  .pctl { display:flex; flex-direction:column; gap:8px; font-size:13px; }
+  svg rect.now { stroke:var(--accent); stroke-width:3; fill:rgba(47,111,222,.12); pointer-events:none; }
+  aside { background:var(--panel); border-left:1px solid var(--line); padding:16px; overflow-y:auto; }
+  .tags { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .tag { font-size:12px; padding:2px 8px; border-radius:99px; background:#f0f0ee; color:var(--muted); }
+  .tag.good { background:var(--good-bg); color:var(--good); } .tag.bad { background:var(--bad-bg); color:var(--bad); }
+  .question { font-size:15px; font-weight:500; white-space:pre-wrap; margin:0 0 12px; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  td, th { padding:3px 6px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+  th { font-weight:600; color:var(--muted); font-size:12px; }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  tr.label td:first-child { color:var(--good); font-weight:700; }
+  .bar { display:inline-block; height:9px; background:var(--accent); border-radius:2px; vertical-align:middle; margin-right:5px; }
+  .bar.base { background:#b9b9b4; }
+  .step { border:1px solid var(--line); border-left-width:5px; border-radius:6px; padding:7px 9px; margin-bottom:6px; cursor:pointer; }
+  .step.sel { background:#f4f4f1; }
+  .step .head { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; }
+  .step .k { font-weight:600; }
+  .step .note { font-size:12.5px; margin-top:4px; white-space:pre-wrap; }
+  .hint { font-size:12px; color:var(--muted); margin-top:16px; border-top:1px solid var(--line); padding-top:8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Exploration traces</h1>
+  <select id="bench"></select>
+  <select id="mode"><option value="opt">opt: confidence optimiser</option><option value="vla">vla: model moves the camera</option></select>
+  <select id="outcome">
+    <option value="">all outcomes</option><option value="fixed">fixed (wrong → right)</option><option value="broke">broke (right → wrong)</option>
+    <option value="ww">wrong → wrong</option><option value="rr">right → right</option>
+  </select>
+  <select id="seen"><option value="">target seen or not</option><option value="1">all targets seen</option><option value="0">a target never seen</option></select>
+  <select id="cat"></select>
+  <span class="spacer"></span>
+  <button id="prev">←</button><span id="pos" class="muted"></span><button id="next">→</button>
+</header>
+<main>
+  <div class="left">
+    <div class="imgwrap"><img id="img"><svg id="svg" preserveAspectRatio="none"></svg></div>
+    <div class="legend">
+      <span><i style="border-color:var(--gt);border-top-style:dashed"></i>annotated target</span>
+      <span><i style="border-color:#888;border-top-style:dotted"></i>box the model grounded up front (opt candidates)</span>
+      <span>numbered boxes: views the camera stopped on, in order</span>
+    </div>
+    <h2>The video the model saw <span class="muted" id="vinfo" style="font-weight:400"></span></h2>
+    <div class="player" id="player">
+      <canvas id="video"></canvas>
+      <div class="pctl">
+        <div><button id="play">Pause</button> <button id="back">◀ frame</button> <button id="fwd">frame ▶</button></div>
+        <label>speed <select id="fps"><option value="2">2 frames/s (as given to the model)</option><option value="4">4 frames/s</option><option value="1">1 frame/s</option></select></label>
+        <div class="muted" id="fpos"></div>
+        <div class="muted" style="max-width:260px">The blue box on the photo shows where the camera is in the current frame.</div>
+      </div>
+    </div>
+    <div class="strip" id="strip"></div>
+  </div>
+  <aside id="side"></aside>
+</main>
+<script>
+const BENCH = {
+  "V*": { data: "../data/vstar_bench", res: "../results/explore/Qwen3-VL-8B-Instruct_vstar_bench_explore.jsonl" },
+  "TreeBench": { data: "../data/treebench_vstar", res: "../results/explore/Qwen3-VL-8B-Instruct_treebench_vstar_explore.jsonl" },
+};
+const COLORS = ["#ffffff", "#ff3b30", "#ff9500", "#2f6fde", "#af52de", "#00c7be"];
+const TRANSIT = 2, HOLD = 2;
+const $ = id => document.getElementById(id);
+const cache = {};
+let rows = [], qs = {}, list = [], idx = 0, sel = -1, imgEl = $("img");
+let seq = [], fi = 0, playing = true, timer = null;   // seq: every frame of the video, in order: {c: camera, el: strip element, label}
+function paint() {
+  if (!seq.length) return;
+  const f = seq[fi], cv = $("video"), h = 600;
+  cv.height = h; cv.width = Math.round(h * f.c.w / f.c.h);
+  cv.getContext("2d").drawImage(imgEl, f.c.cx - f.c.w / 2, f.c.cy - f.c.h / 2, f.c.w, f.c.h, 0, 0, cv.width, cv.height);
+  $("fpos").textContent = `frame ${fi + 1} of ${seq.length} · ${f.label}`;
+  document.querySelectorAll(".frame.now").forEach(e => e.classList.remove("now")); f.el.classList.add("now");
+  let n = $("svg").querySelector("rect.now");
+  if (!n) { n = document.createElementNS("http://www.w3.org/2000/svg", "rect"); n.setAttribute("class", "now"); $("svg").append(n); }
+  n.setAttribute("x", f.c.cx - f.c.w / 2); n.setAttribute("y", f.c.cy - f.c.h / 2); n.setAttribute("width", f.c.w); n.setAttribute("height", f.c.h);
+}
+function tick() { clearInterval(timer); if (playing && seq.length > 1) timer = setInterval(() => { fi = (fi + 1) % seq.length; paint(); }, 1000 / +$("fps").value); }
+function stepFrame(d) { playing = false; $("play").textContent = "Play"; tick(); fi = (fi + d + seq.length) % seq.length; paint(); }
+
+const jsonl = async u => (await (await fetch(u)).text()).trim().split("\n").map(l => JSON.parse(l));
+async function loadBench(name) {
+  if (!cache[name]) {
+    const b = BENCH[name], q = {};
+    for (const d of await jsonl(b.data + "/test_questions.jsonl")) q[d.question_id] = d;
+    cache[name] = { rows: await jsonl(b.res), qs: q, data: b.data };
+  }
+  return cache[name];
+}
+const outcome = r => r.base_correct ? (r.correct ? "rr" : "broke") : (r.correct ? "fixed" : "ww");
+const OUT = { fixed: ["fixed: wrong → right", "good"], broke: ["broke: right → wrong", "bad"], ww: ["wrong → wrong", "bad"], rr: ["right → right", "good"] };
+
+async function refresh(keep) {
+  const c = await loadBench($("bench").value);
+  rows = c.rows; qs = c.qs;
+  const cats = [...new Set(rows.map(r => r.cat))].sort(), cur = $("cat").value;
+  $("cat").innerHTML = '<option value="">all categories</option>' + cats.map(x => `<option>${x}</option>`).join("");
+  if (cats.includes(cur)) $("cat").value = cur;
+  const qid = keep && list[idx] ? list[idx].qid : null;
+  list = rows.filter(r => r.mode === $("mode").value && (!$("outcome").value || outcome(r) === $("outcome").value)
+    && (!$("cat").value || r.cat === $("cat").value)
+    && (!$("seen").value || (r.hit.length > 0 && r.hit.every(Boolean)) === ($("seen").value === "1")));
+  idx = Math.max(0, list.findIndex(r => r.qid === qid));
+  show();
+}
+
+// same camera maths as render.py / explore.py
+const cam = v => ({ cx: (v[0] + v[2]) / 2, cy: (v[1] + v[3]) / 2, w: v[2] - v[0], h: v[3] - v[1] });
+const ease = t => t * t * (3 - 2 * t);
+function interp(a, b, s) {
+  const r = b.w / a.w, k = Math.pow(r, s), t = Math.abs(r - 1) < 1e-6 ? s : (1 - k) / (1 - r);
+  return { cx: a.cx + t * (b.cx - a.cx), cy: a.cy + t * (b.cy - a.cy), w: a.w * k, h: a.h * k };
+}
+function draw(c, height) {
+  const cv = document.createElement("canvas");
+  cv.height = height * 2; cv.width = Math.round(height * 2 * c.w / c.h);
+  cv.getContext("2d").drawImage(imgEl, c.cx - c.w / 2, c.cy - c.h / 2, c.w, c.h, 0, 0, cv.width, cv.height);
+  return cv;
+}
+
+function show() {
+  $("pos").textContent = list.length ? `${idx + 1} / ${list.length}` : "0 / 0";
+  $("prev").disabled = idx <= 0; $("next").disabled = idx >= list.length - 1;
+  if (!list.length) { $("side").innerHTML = '<p class="muted">No questions match these filters.</p>'; $("strip").innerHTML = ""; $("svg").innerHTML = ""; imgEl.removeAttribute("src"); return; }
+  const r = list[idx], q = qs[r.qid], data = cache[$("bench").value].data;
+  sel = -1; fi = 0;
+  imgEl.onload = async () => {
+    let gt = [];
+    try { gt = (await (await fetch(`${data}/${q.image.replace(".jpg", ".json")}`)).json()).bbox.map(([x, y, w, h]) => [x, y, x + w, y + h]); } catch (e) {}
+    render(r, q, gt);
+  };
+  imgEl.src = `${data}/${q.image}`;
+}
+
+function stopsOf(r) {   // the views the camera stopped on: start + every step that moved it
+  const s = [{ step: 0, view: r.trace[0].view }];
+  r.trace.slice(1).forEach((t, i) => { if (["move", "zoom_out", "seed", "in", "pan", "out"].includes(t.kind)) s.push({ step: i + 1, view: t.view }); });
+  return s;
+}
+
+function render(r, q, gt) {
+  const W = imgEl.naturalWidth, H = imgEl.naturalHeight, stops = stopsOf(r);
+  const col = i => COLORS[Math.min(i, COLORS.length - 1)];
+  const rect = (b, cls, extra = "") => `<rect class="${cls}" x="${b[0]}" y="${b[1]}" width="${b[2] - b[0]}" height="${b[3] - b[1]}" ${extra}/>`;
+  $("svg").setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const fs = Math.max(13, W / 55);
+  $("svg").innerHTML = gt.map(b => rect(b, "gt")).join("") + (r.seeds || []).map(b => rect(b, "seed")).join("")
+    + `<polyline points="${stops.map(s => { const c = cam(s.view); return c.cx + "," + c.cy; }).join(" ")}"/>`
+    + stops.slice(1).map((s, i) => rect(s.view, "stop" + (sel === s.step ? " sel" : ""), `stroke="${col(i + 1)}" data-step="${s.step}"`)
+      + `<text x="${s.view[0] + fs * .3}" y="${s.view[1] + fs * 1.1}" fill="${col(i + 1)}" style="font-size:${fs}px">${i + 1}</text>`).join("");
+  $("svg").querySelectorAll("rect.stop").forEach(e => e.onclick = () => { sel = +e.dataset.step; render(r, q, gt); });
+
+  // film strip: exactly the frames explore.py rendered (hold frames shown once)
+  const strip = $("strip"); strip.innerHTML = "";
+  const add = (c, cls, label, color, step) => {
+    const d = document.createElement("div"); d.className = "frame " + cls + (step === sel && cls !== "transit" ? " sel" : "");
+    const cv = draw(c, cls === "transit" ? 84 : 120); if (color) cv.style.borderColor = color;
+    d.append(cv, label); if (step != null) d.onclick = () => { sel = step; render(r, q, gt); };
+    strip.append(d);
+    for (let k = 0; k < (cls === "transit" ? 1 : HOLD); k++) seq.push({ c, el: d, label: cls === "transit" ? "moving" : label.replace(/ ×\d+/, "") });
+  };
+  seq = [];
+  let n = HOLD; add(cam(stops[0].view), "", `whole photo ×${HOLD}`, "#999", 0);
+  for (let i = 1; i < stops.length; i++) {
+    const a = cam(stops[i - 1].view), b = cam(stops[i].view);
+    for (let j = 1; j <= TRANSIT; j++) add(interp(a, b, ease(j / (TRANSIT + 1))), "transit", "transit");
+    add(b, "", `stop ${i} ×${HOLD} · ${(W / b.w).toFixed(1)}× zoom`, col(i), stops[i].step);
+    n += TRANSIT + HOLD;
+  }
+  fi = Math.min(fi, seq.length - 1); $("player").style.display = stops.length > 1 ? "" : "none"; paint(); tick();
+  $("vinfo").textContent = stops.length > 1 ? `· ${n} frames at 512², plus the full photo as an image` : "· no move: answered from the full photo alone";
+
+  const letters = Object.keys(r.probs), base = r.trace[0].probs, [ot, oc] = OUT[outcome(r)];
+  const seen = r.hit.length ? `${r.hit.filter(Boolean).length} of ${r.hit.length} targets seen` : "no target annotated";
+  const bar = (p, cls) => `<span class="bar ${cls}" style="width:${Math.round(p * 70)}px"></span>${(100 * p).toFixed(0)}%`;
+  let h = `<div class="tags"><span class="tag">${$("bench").value} · q${r.qid}</span><span class="tag">${r.cat}</span>
+    <span class="tag ${oc}">${ot}</span><span class="tag ${r.hit.length && r.hit.every(Boolean) ? "good" : "bad"}">${seen}</span></div>
+    <p class="question">${esc(q.text.split("\nAnswer with")[0])}</p>
+    <table><tr><th>option</th><th>full photo only</th><th>after exploring</th></tr>`
+    + letters.map(L => `<tr class="${L === r.label ? "label" : ""}"><td>${L}${L === r.label ? " ✓" : ""}</td><td>${bar(base[L], "base")}${L === r.base_pred ? " ◀" : ""}</td><td>${bar(r.probs[L], "")}${L === r.pred ? " ◀" : ""}</td></tr>`).join("")
+    + `</table><p class="muted" style="font-size:12px;margin:6px 0 0">✓ correct answer · ◀ the model's answer · confidence ${r.base_conf.toFixed(2)} → ${r.conf.toFixed(2)}</p><h2>Steps</h2>`;
+  let si = 0;
+  r.trace.slice(1).forEach((t, i) => {
+    const moved = stops.some(s => s.step === i + 1); if (moved) si++;
+    const c = moved ? col(si) : "#ccc";
+    h += `<div class="step ${sel === i + 1 ? "sel" : ""}" data-step="${i + 1}" style="border-left-color:${c}"><div class="head">
+      <span class="k">${moved ? si + ". " : ""}${KIND[t.kind] || t.kind}</span>`
+      + (t.frame && t.kind === "move" ? `<span class="muted">box given in the ${t.frame === "current" ? "current view" : "full photo"}</span>` : "")
+      + (t.probs ? `<span class="muted">answer ${t.pred} · confidence ${t.conf.toFixed(2)} · novelty ${t.novelty} · best of ${t.ncand} candidates</span>` : "")
+      + `</div>` + (t.notes ? `<div class="note"><b>notes:</b> ${esc(t.notes)}</div>` : "") + (t.todo ? `<div class="note"><b>to do:</b> ${esc(t.todo)}</div>` : "") + `</div>`;
+  });
+  if (r.trace.length === 1) h += `<p class="muted">The camera never moved.</p>`;
+  h += `<p class="hint">← → keys step through questions. Click a numbered box, a frame or a step to highlight it.</p>`;
+  $("side").innerHTML = h;
+  $("side").querySelectorAll(".step").forEach(e => e.onclick = () => { sel = +e.dataset.step; render(r, q, gt); });
+}
+const KIND = { seed: "jump to a grounded box", in: "zoom in", pan: "pan", out: "zoom out", move: "move", zoom_out: "zoom out to the whole photo", answer: "answer" };
+const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+$("bench").innerHTML = Object.keys(BENCH).map(b => `<option>${b}</option>`).join("");
+for (const id of ["bench", "mode", "outcome", "cat", "seen"]) $(id).onchange = () => refresh(id === "mode");
+$("prev").onclick = () => { if (idx > 0) { idx--; show(); } };
+$("next").onclick = () => { if (idx < list.length - 1) { idx++; show(); } };
+document.addEventListener("keydown", e => { if (e.target.tagName === "SELECT") return; if (e.key === "ArrowLeft") $("prev").click(); if (e.key === "ArrowRight") $("next").click(); });
+$("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "Pause" : "Play"; tick(); };
+$("back").onclick = () => stepFrame(-1); $("fwd").onclick = () => stepFrame(1); $("fps").onchange = tick;
+refresh();
+</script>
+</body>
+</html>

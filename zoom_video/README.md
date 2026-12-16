@@ -108,3 +108,7 @@ Instead of finding a box first and zooming once, a camera explores the photo ste
 Outputs per benchmark: `<model>_<bench>_explore.jsonl` (full trace per question and mode: views, letter probabilities, scores, the model's notes), `..._explore_summary.txt` (accuracy against the plain image on the same questions, questions fixed / broken, moves, whether a view covered the annotated target, calls and prompt tokens per question) and `..._explore_rows.jsonl` for `score_treebench.py`. `jobs/explore.sh` runs V* then TreeBench as one LSF job.
 
 Confidence is not correctness: check the `fixed` / `broke` columns and the accuracy-after-k-moves line before trusting the optimiser's gains.
+
+## Answer, point at many regions, zoom on each, average (`multizoom.py`)
+
+A variant of answer-point-zoom (`apz.py` on `zoom-video-vstar`). The pointing call asks for up to `--k` regions (default 6) instead of the two that fit in one tour; each region gets its own call with the 4 MP photo and a zoom video onto that region alone; the final answer is the option with the highest probability averaged over the regions. The same run also answers from the photo alone (`base`) and with the original two-region tour (`tour`), and saves every region's probabilities, so the summary compares the average with the tour (paired McNemar), with other ways of combining the regions (first n only, most confident region, product, vote, with the base answer) and by whether a zoom view covered the annotated target. `jobs/multizoom.sh` runs V* then TreeBench as one LSF job.
