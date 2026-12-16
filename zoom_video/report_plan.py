@@ -94,10 +94,19 @@ def same_tokens():
     a, w, e, z = (S.boot(c("video4:1", s_) - c(k, s_)) for k, s_ in (("grid4:1", qs), ("grid4:1", wh), ("imgs4:1", qs), ("close:1", qs)))
     ex = ('<h3>See it happen</h3><p class="cap">Two real questions, picked to show the effect. In 18 of the ' + str(len(wh)) + ' position questions the video is right and the tiled image is wrong.</p>' + T.tiles("165", "In the tiled image, the close-up of the bucket sits to the right of the tent. The likely reason for the mistake: the model reads the sheet as if it were one picture, so it answers 'right'. In the video the same close-up is a frame of its own.") +
           T.tiles("118", "The same mistake again: the close-up of the motorcycle is in the right half of the sheet, and the model says it is on the right."))
+    tb = ""
+    for b, nm in (("zoombench", "ZoomBench"), ("hrbench4k", "HR-Bench 4K")):
+        if os.path.exists(Q8 + f"_foi_{b}.jsonl") or os.path.exists(Q8 + f"_foi_{b}.partial.jsonl"):
+            E, pt = rows_of(Q8 + "_foi_" + b)
+            gs = [x for x in S.groups(b, [q for q in E["photo:1"] if all(q in y for y in E.values())]) if b != "hrbench4k" or len(x) == 4]
+            mm = {k: np.array([np.mean([E[k][q]["correct"] for q in x]) for x in gs]) for k in ("photo:1", "close:1", "grid4:1", "imgs4:1", "video4:1")}
+            dd = S.boot(mm["video4:1"] - mm["grid4:1"])
+            tb += f"<tr><td>{nm}, {'first ' if pt else ''}{len(gs)} questions</td>" + "".join(f"<td>{100 * x.mean():.0f}%</td>" for x in mm.values()) + f"<td>{dd[0]:+.1f} ({dd[1]:+.1f} to {dd[2]:+.1f})</td></tr>"
+    tb = tb and '<div class="scroll"><table><thead><tr><th>Other benchmarks</th><th>Whole photo</th><th>One close-up</th><th>Tiled image</th><th>Separate images</th><th>Video</th><th>Video minus tiled</th></tr></thead><tbody>' + tb + "</tbody></table></div>"
     return (svg(1000, 300, o, "Right answers at equal tokens for the whole photo, one close-up, four views tiled in one image, four separate images and a video") +
             f'<p class="one"><b>Frames keep "where" intact. Tile the same views in one image and the model mixes up left and right.</b></p>'
             f'<p class="cap">V*, {"first " if part else ""}{len(qs)} of 191 questions{", still running" if part else ""}, Qwen3-VL 8B, about 1,000 visual tokens in every column; all but the photo also need one pointing step. Video minus tiled image: {a[0]:+.1f} points ({a[1]:+.1f} to {a[2]:+.1f}); on position questions, most of them \"left or right?\", {w[0]:+.1f} ({w[1]:+.1f} to {w[2]:+.1f}). '
-            f'Video minus separate images: {e[0]:+.1f} ({e[1]:+.1f} to {e[2]:+.1f}). Video minus one close-up: {z[0]:+.1f} ({z[1]:+.1f} to {z[2]:+.1f}), so one good close-up is still enough on V*. More benchmarks and a second model are queued.</p>' +
+            f'Video minus separate images: {e[0]:+.1f} ({e[1]:+.1f} to {e[2]:+.1f}). Video minus one close-up: {z[0]:+.1f} ({z[1]:+.1f} to {z[2]:+.1f}), so one good close-up is still enough on V*. A second model is queued.</p>' + tb +
             prompts([("One tiled image", "The image shows 4 views of one still photo side by side, in reading order: first the whole photo, then closer and closer to the part(s) that matter for the question.\n<question and options>"),
                      ("Video", "The video shows 4 views of one still photo, in order: first the whole photo, then closer and closer to the part(s) that matter for the question.\n<question and options>")]) + ex)
 
@@ -151,7 +160,7 @@ def gave_up():
     miss = [q for q in A if not B[q]["found"]]
     d = S.boot(b - a)
     o = node(0, 20, 190, 60, "Asks the model", "the whole question", "#4fc1c6", "#0b1433") + arrow(194, 50, 250, 50) + node(256, 20, 190, 60, "Does it point?", "", "#1f2c66") + arrow(450, 50, 560, 50, "yes") + node(566, 20, 190, 60, "Film that place", "", "#f7e463", "#0b1433")
-    o += '<path d="M351 84V128Q351 140 363 140H418" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#ARR)"/>' + text(372, 112, "no, it gives up", 13, 400, "currentColor", "start") + node(424, 110, 250, 60, "Ask only for the object", "\"Locate the boat\"", "#4fc1c6", "#0b1433") + '<path d="M678 140Q700 140 700 120V88" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#ARR)"/>' + arrow(760, 50, 806, 50) + node(812, 20, 120, 60, "Answer", "", "#eef1ff", "#0b1433")
+    o += '<path d="M351 84V128Q351 140 363 140H418" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#ARR)"/>' + text(364, 103, "no, it gives up", 13, 400, "currentColor", "start") + node(424, 110, 250, 60, "Ask only for the object", "\"Locate the boat\"", "#4fc1c6", "#0b1433") + '<path d="M678 140Q700 140 700 120V88" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#ARR)"/>' + arrow(760, 50, 806, 50) + node(812, 20, 120, 60, "Answer", "", "#eef1ff", "#0b1433")
     return (f'<h3>What these replies taught us{new("foi")}</h3><p class="one"><b>When the model gives up, ask a simpler question.</b> In Example 1 it wrote "cannot be determined" and pointed nowhere. Asked only to find the boat, it found it at once.</p>' + svg(1000, 178, o, "If the model points nowhere, ask it only to locate the object, then film that place") +
             f'<p class="one"><b>HR-Bench 4K: {100 * a.mean():.1f} becomes {100 * b.mean():.1f}.</b></p><p class="cap">Gain {d[0]:+.1f} points (95% range {d[1]:+.1f} to {d[2]:+.1f}). The model gave up on {len(miss)} of {len(A)} questions there; the extra step runs only for those. On V* and ZoomBench it rarely gives up (9 of 191 and 5 of 620), and the change is too small to matter. Found while reading results on these same benchmarks, so it still needs a test on fresh data: on MME-RealWorld the model gave up on 531 of 1,919 questions, and that test is queued.</p>')
 
@@ -166,7 +175,38 @@ def budget():
     for n, (t, f) in enumerate(ax):
         x = 166 + n * 168
         o += f(x) + text(x + 62, 168, t, 15, 700)
-    return svg(1000, 196, o, "A fixed token budget can buy a sharper photo, more frames, bigger frames, another look or more films") + '<p class="one"><b>Same number of tokens: what is the best way to spend them?</b> And does the answer change for easy and hard questions, or for a smaller model?</p><p class="cap">Being measured now for the 2B, 4B and 8B models. The best setting for each budget is chosen on one half of the questions and scored on the other half. The idea follows Snell et al., "Scaling LLM Test-Time Compute Optimally".</p>'
+    import analyze_scale as Z
+    R = Z.load("vstar", "8B")
+    C, T = R["C"], R["T"]
+    v = lambda k: 100 * C[k].mean()  # noqa: E731
+    # one dial at a time
+    dials = [("Sharpness of the photo", "when deciding where to look", [(f"{p} MP", f"film {p},0,8,0.25") for p in ("0.5", "1", "2", "4")]), ("Number of frames", "in the film", [(str(f), f"film 4,0,{f},0.25") for f in (2, 4, 8, 16)]),
+             ("Size of each frame", "in the film", [(n, f"film 4,0,8,{x}") for n, x in (("tiny", "0.0625"), ("small", "0.25"), ("big", "1"))]), ("Looking again", "extra rounds of pointing", [(n, f"film 4,{r},8,0.25") for n, r in (("none", 0), ("1", 1), ("2", 2))])]
+    d = ""
+    for n, (t, sub, ks) in enumerate(dials):
+        x0 = n * 256
+        d += text(x0, 18, t, 16, 700, a="start") + text(x0, 37, sub, 12.5, 400, "#aab4e2", "start") + f'<line x1="{x0}" x2="{x0 + 224}" y1="196" y2="196" stroke="#aab4e2" stroke-opacity=".5"/>'
+        for m, (l, k) in enumerate(ks):
+            h = (v(k) - 50) * 2.7
+            d += f'<rect x="{x0 + 4 + m * 56}" y="{196 - h:.0f}" width="44" height="{h:.0f}" rx="4" fill="{"#4fc1c6" if n == 0 else "#8a95c9"}"/>' + text(x0 + 26 + m * 56, 190 - h, f"{v(k):.0f}", 14, 800) + text(x0 + 26 + m * 56, 214, l, 12.5, 400, "#aab4e2")
+    # accuracy against tokens
+    X = lambda t: 60 + (np.log2(t) - 8) / (14.2 - 8) * 800  # noqa: E731
+    Y = lambda a: 250 - (a - 55) * 5.4  # noqa: E731
+    g = "".join(f'<line x1="60" x2="860" y1="{Y(a):.0f}" y2="{Y(a):.0f}" stroke="#aab4e2" stroke-opacity=".18"/>' + text(50, Y(a) + 5, f"{a}%", 12.5, 400, "#aab4e2", "end") for a in (60, 70, 80, 90, 100)) + "".join(text(X(t), 272, f"{t:,}", 12.5, 400, "#aab4e2") for t in (500, 1000, 2000, 4000, 8000, 16000)) + text(460, 294, "tokens per question (finding + watching)", 13, 400, "#aab4e2")
+    for nm, c, ks, dy in (("Plain photo, sharper and sharper", "#8a95c9", [f"photo@{p}" for p in ("0.25", "1", "2", "4", "8", "16")], 34), ("Point and film", "#4fc1c6", [f"film {p},0,8,0.25" for p in ("0.5", "1", "2", "4")] + ["film 4,0,8,1"], -14)):
+        pts = [(X(T[k]), Y(v(k))) for k in ks]
+        g += f'<polyline points="{" ".join(f"{a:.0f},{b:.0f}" for a, b in pts)}" fill="none" stroke="{c}" stroke-width="2.5"/>' + "".join(f'<circle cx="{a:.0f}" cy="{b:.0f}" r="5" fill="{c}" stroke="#0b1433" stroke-width="2"><title>{k}: {v(k):.1f}% at {T[k]:,.0f} tokens</title></circle>' for (a, b), k in zip(pts, ks))
+        g += text(pts[-1][0] + (12 if dy < 0 else 0), pts[-1][1] + dy, nm, 14.5, 700, "currentColor", "start" if dy < 0 else "end")
+    e, f = S.boot(C["film 4,0,8,1"] - C["photo@8"]), S.boot(C["film 4,0,8,0.25"] - C["photo@16"])
+    hard = R["sure"] < np.median(R["sure"])
+    hv = lambda k, m: 100 * C[k][m].mean()  # noqa: E731
+    return (svg(1000, 196, o, "A fixed token budget can buy a sharper photo, more frames, bigger frames, another look or more films") +
+            '<p class="one"><b>Finding the place costs tokens. Looking at it is cheap.</b></p>' + svg(1000, 222, d, "V* accuracy when one setting changes: photo sharpness for pointing, number of frames, frame size, extra rounds") +
+            f'<p class="cap">V*, 191 questions, Qwen3-VL 8B. Each group changes one setting and keeps the others (4 MP photo for pointing, 8 small frames, no extra round). Bars start at 50%. With only 2 frames, a question about two objects shows just one of them. 1 MP is about 1,000 tokens; a tiny frame is 0.06 MP, a small one 0.25 MP.</p>'
+            '<h4 style="margin:26px 0 6px;font-size:18px">Same tokens, who wins?</h4>' + svg(1000, 300, g, "Accuracy against tokens for the plain photo and for point and film on V*") +
+            f'<p class="cap">Below about 4,000 tokens the two are close. At about 8,000 tokens the film leads by {e[0]:.1f} points ({e[1]:+.1f} to {e[2]:+.1f}). Point and film with 5,400 tokens does as well as the plain photo with 16,300 ({v("film 4,0,8,0.25"):.1f} against {v("photo@16"):.1f}). '
+            f'Hard questions, the half where the model is least sure, gain the most: photo {hv("photo@4", hard):.0f}, film {hv("film 4,0,8,0.25", hard):.0f}. Easy ones hardly change: {hv("photo@4", ~hard):.0f} and {hv("film 4,0,8,0.25", ~hard):.0f}. '
+            f'Next test, written down in advance: if finding is the bottleneck, pointing on a 16 MP photo should help more. The smaller models and two more benchmarks are running. The idea follows Snell et al., "Scaling LLM Test-Time Compute Optimally".</p>')
 
 
 def build():
@@ -189,7 +229,7 @@ def build():
     done = lambda f: os.path.exists(P + f)  # noqa: E731
     todo = [("Beats the closest rival we re-ran", "+3.8 points over Zoom-Refine, 1,011 questions (sets we also used while building it)", "Done", "ok"), ("Fair tests: biggest photo, equal tokens, same views as pictures", "", "Done", "ok"),
             ("Proof that the pointed spot is what counts", "erase it: fails; show only it: better than the photo. Holds on three benchmarks and three model sizes", "Done", "ok"), ("Holds on data never used before", "MME-RealWorld, 1,919 questions, tests fixed in advance: +2.0 over Zoom-Refine and +1.4 for the film over still close-ups, both significant; the test against the plain photo is running", "2 of 3", "ok"), ("Against HiVES, on its own model", "LLaVA-OneVision-2: V* 97.9 against its published 96.3, HR-Bench 4K 80.9 against 80.4, HR-Bench 8K 75.5 against 77.6. All too close to be certain", "Even", "mid"),
-            ("Drawing the evidence beats describing it in words", "in counting: 8B +8.1, 4B +2.6, but 2B -6.3; zoom test", "Running", "mid"), ("One method for zooming and counting", "the model decides what to film. ZoomBench 69.0: +5.2 over Zoom-Refine. PixMo-Count 74.5: +7.7 over the photo, but 4.8 below the version made only for counting", "Works", "mid"), ("Several films, answers merged", "HR-Bench 4K 81.2 with 8 films: +3.5 over Zoom-Refine, significant; +2.0 over one film, not significant", "Promising", "mid"), ("Frames beat the same views in one image", "V*: the gain comes from left-or-right questions. Separate images do as well as a video. ZoomBench, HR-Bench 4K and a second model are next", "On V*", "ok"), ("How to spend a token budget", "frames, resolution, refinement rounds, number of films, model size", "Running", "mid"),
+            ("Drawing the evidence beats describing it in words", "in counting: 8B +8.1, 4B +2.6, but 2B -6.3; zoom test", "Running", "mid"), ("One method for zooming and counting", "the model decides what to film. ZoomBench 69.0: +5.2 over Zoom-Refine. PixMo-Count 74.5: +7.7 over the photo, but 4.8 below the version made only for counting", "Works", "mid"), ("Several films, answers merged", "HR-Bench 4K 81.2 with 8 films: +3.5 over Zoom-Refine, significant; +2.0 over one film, not significant", "Promising", "mid"), ("Frames beat the same views in one image", "V*: the gain comes from left-or-right questions. Separate images do as well as a video. ZoomBench, HR-Bench 4K and a second model are next", "On V*", "ok"), ("How to spend a token budget", "V*, 8B: pointing on a sharper photo matters most, the film itself can be tiny. Two more benchmarks and smaller models are running", "First result", "ok"),
             ("A clear win for real video encoders", "today a tie with pictures at equal tokens", "Missing", "bad")]
     li = "".join(f'<li><span class="vd {c}">{s}</span><div><b>{esc(t)}</b>{"<span>" + esc(n) + "</span>" if n else ""}</div></li>' for t, n, s, c in todo)
     return f'''{T.CSS}<p class="q">What does turning a photo into a video give an AI model?</p>

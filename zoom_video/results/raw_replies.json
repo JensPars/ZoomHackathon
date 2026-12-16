@@ -1,0 +1,398 @@
+{
+ "hrbench4k/180": {
+  "ask_prompt": "What's the number written on the boat?\n(A) 15\n(B) 5\n(C) 10\n(D) 25\nAnswer the question, and give the bounding box of every image region you need to look at to be sure (one per object, at most 3), in JSON: {\"answer\": \"<option letter or number>\", \"regions\": [{\"bbox_2d\": [x1, y1, x2, y2], \"label\": \"...\"}]}",
+  "ask": "The number on the boat is not clearly visible in the image. The boat is very small in the frame and appears to be a red canoe or kayak with people in it. Due to the distance and resolution, any markings or numbers on the boat are indistinct and cannot be read. Therefore, it is impossible to determine the number from the image.\n\n{\"answer\": \"Cannot be determined\", \"regions\": []}",
+  "names_prompt": "Question about an image: What's the number written on the boat?\nWhich objects must be found in the image to answer this question? Reply only with a JSON list of short object names, e.g. [\"red car\"] or [\"cup\", \"table\"].",
+  "names": "[\"boat\", \"number\"]",
+  "locate": [
+   {
+    "obj": "boat",
+    "prompt": "Locate the boat in the image. Output its bounding box in JSON format: [{\"bbox_2d\": [x1, y1, x2, y2], \"label\": \"boat\"}]. If there are several, output all of them.",
+    "reply": "```json\n[\n\t{\"bbox_2d\": [421, 496, 459, 507], \"label\": \"boat\"}\n]\n```"
+   },
+   {
+    "obj": "number",
+    "prompt": "Locate the number in the image. Output its bounding box in JSON format: [{\"bbox_2d\": [x1, y1, x2, y2], \"label\": \"number\"}]. If there are several, output all of them.",
+    "reply": "There are none."
+   }
+  ],
+  "old": {
+   "ask_4m": {
+    "boxes": [
+     [
+      1008.0,
+      1008.0,
+      3024.0,
+      3024.0
+     ]
+    ],
+    "objs": [
+     "boat",
+     "number"
+    ],
+    "first": "Cannot",
+    "size": [
+     4032,
+     4032
+    ]
+   },
+   "one_4m": {
+    "boxes": [
+     [
+      1697.472,
+      1999.872,
+      1850.688,
+      2044.224
+     ]
+    ],
+    "objs": [
+     "boat",
+     "number"
+    ],
+    "first": null,
+    "size": [
+     4032,
+     4032
+    ]
+   }
+  }
+ },
+ "hrbench4k/335": {
+  "ask_prompt": "What is the direction indicated on the sign pointing towards Zaragoza?\n(A) Downward\n(B) Left\n(C) Right\n(D) Straight\nAnswer the question, and give the bounding box of every image region you need to look at to be sure (one per object, at most 3), in JSON: {\"answer\": \"<option letter or number>\", \"regions\": [{\"bbox_2d\": [x1, y1, x2, y2], \"label\": \"...\"}]}",
+  "ask": "The sign in the image is not clearly visible or legible enough to determine the direction it points towards Zaragoza. The image shows a bridge over water with hills in the background, but the sign itself is too small and distant to read any text or arrows on it. Therefore, it is impossible to determine the direction indicated on the sign based on the provided image.\n\n{\"answer\": \"Cannot be determined\", \"regions\": []}",
+  "names_prompt": "Question about an image: What is the direction indicated on the sign pointing towards Zaragoza?\nWhich objects must be found in the image to answer this question? Reply only with a JSON list of short object names, e.g. [\"red car\"] or [\"cup\", \"table\"].",
+  "names": "[\"sign\", \"arrow\", \"Zaragoza\"]",
+  "locate": [
+   {
+    "obj": "sign",
+    "prompt": "Locate the sign in the image. Output its bounding box in JSON format: [{\"bbox_2d\": [x1, y1, x2, y2], \"label\": \"sign\"}]. If there are several, output all of them.",
+    "reply": "```json\n[\n\t{\"bbox_2d\": [492, 368, 505, 382], \"label\": \"sign\"}\n]\n```"
+   },
+   {
+    "obj": "arrow",
+    "prompt": "Locate the arrow in the image. Output its bounding box in JSON format: [{\"bbox_2d\": [x1, y1, x2, y2], \"label\": \"arrow\"}]. If there are several, output all of them.",
+    "reply": "```json\n[\n\t{\"bbox_2d\": [493, 369, 503, 376], \"label\": \"arrow\"}\n]\n```"
+   }
+  ],
+  "old": {
+   "ask_4m": {
+    "boxes": [
+     [
+      1008.0,
+      1008.0,
+      3024.0,
+      3024.0
+     ]
+    ],
+    "objs": [
+     "sign",
+     "arrow"
+    ],
+    "first": "Cannot",
+    "size": [
+     4032,
+     4032
+    ]
+   },
+   "one_4m": {
+    "boxes": [
+     [
+      1987.776,
+      1483.776,
+      2040.192,
+      1540.224
+     ],
+     [
+      1987.776,
+      1487.808,
+      2028.096,
+      1520.064
+     ]
+    ],
+    "objs": [
+     "sign",
+     "arrow"
+    ],
+    "first": null,
+    "size": [
+     4032,
+     4032
+    ]
+   }
+  }
+ },
+ "hrbench4k/140": {
+  "ask_prompt": "What are the hazard numbers displayed on the left side storage container's label?\n(A) 1,3\n(B) 1\n(C) 1,2\n(D) 2,3\nAnswer the question, and give the bounding box of every image region you need to look at to be sure (one per object, at most 3), in JSON: {\"answer\": \"<option letter or number>\", \"regions\": [{\"bbox_2d\": [x1, y1, x2, y2], \"label\": \"...\"}]}",
+  "ask": "{\n  \"answer\": \"B\",\n  \"regions\": [\n    {\n      \"bbox_2d\": [56, 815, 98, 883],\n      \"label\": \"hazard label on storage container\"\n    }\n  ]\n}",
+  "names_prompt": "Question about an image: What are the hazard numbers displayed on the left side storage container's label?\nWhich objects must be found in the image to answer this question? Reply only with a JSON list of short object names, e.g. [\"red car\"] or [\"cup\", \"table\"].",
+  "names": "[\"storage container\", \"label\", \"hazard number\"]",
+  "locate": [
+   {
+    "obj": "storage container",
+    "prompt": "Locate the storage container in the image. Output its bounding box in JSON format: [{\"bbox_2d\": [x1, y1, x2, y2], \"label\": \"storage container\"}]. If there are several, output all of them.",
+    "reply": "```json\n[\n\t{\"bbox_2d\": [572, 467, 983, 647], \"label\": \"storage container\"}\n]\n```"
+   },
+   {
+    "obj": "label",
+    "prompt": "Locate the label in the image. Output its bounding box in JSON format: [{\"bbox_2d\": [x1, y1, x2, y2], \"label\": \"label\"}]. If there are several, output all of them.",
+    "reply": "```json\n[\n\t{\"bbox_2d\": [333, 259, 439, 335], \"label\": \"label\"}\n]\n```"
+   }
+  ],
+  "old": {
+   "ask_4m": {
+    "boxes": [
+     [
+      225.792,
+      3286.08,
+      395.136,
+      3560.256
+     ]
+    ],
+    "objs": [
+     "storage container",
+     "label"
+    ],
+    "first": "B",
+    "size": [
+     4032,
+     4032
+    ]
+   },
+   "one_4m": {
+    "boxes": [
+     [
+      2306.3039999999996,
+      1886.976,
+      3963.456,
+      2612.736
+     ],
+     [
+      1342.6560000000002,
+      1044.288,
+      1770.048,
+      1350.72
+     ]
+    ],
+    "objs": [
+     "storage container",
+     "label"
+    ],
+    "first": null,
+    "size": [
+     4032,
+     4032
+    ]
+   }
+  }
+ },
+ "vstar/118": {
+  "ask_prompt": "Is the motorcycle on the left or right side of the dog?\n(A) left\n(B) right\nAnswer the question, and give the bounding box of every image region you need to look at to be sure (one per object, at most 3), in JSON: {\"answer\": \"<option letter or number>\", \"regions\": [{\"bbox_2d\": [x1, y1, x2, y2], \"label\": \"...\"}]}",
+  "ask": "{\"answer\": \"A\", \"regions\": [{\"bbox_2d\": [305, 637, 370, 707], \"label\": \"motorcycle\"}, {\"bbox_2d\": [649, 871, 695, 925], \"label\": \"dog\"}]}",
+  "names_prompt": "Question about an image: Is the motorcycle on the left or right side of the dog?\nWhich objects must be found in the image to answer this question? Reply only with a JSON list of short object names, e.g. [\"red car\"] or [\"cup\", \"table\"].",
+  "names": "[\"motorcycle\", \"dog\"]",
+  "locate": [
+   {
+    "obj": "motorcycle",
+    "prompt": "Locate the motorcycle in the image. Output its bounding box in JSON format: [{\"bbox_2d\": [x1, y1, x2, y2], \"label\": \"motorcycle\"}]. If there are several, output all of them.",
+    "reply": "```json\n[\n\t{\"bbox_2d\": [305, 637, 370, 706], \"label\": \"motorcycle\"}\n]\n```"
+   },
+   {
+    "obj": "dog",
+    "prompt": "Locate the dog in the image. Output its bounding box in JSON format: [{\"bbox_2d\": [x1, y1, x2, y2], \"label\": \"dog\"}]. If there are several, output all of them.",
+    "reply": "```json\n[\n\t{\"bbox_2d\": [649, 871, 695, 925], \"label\": \"dog\"}\n]\n```"
+   }
+  ],
+  "old": {
+   "ask_4m": {
+    "boxes": [
+     [
+      685.64,
+      955.5,
+      831.76,
+      1060.5
+     ],
+     [
+      1458.952,
+      1306.5,
+      1562.36,
+      1387.5
+     ]
+    ],
+    "objs": [
+     "motorcycle",
+     "dog"
+    ],
+    "first": "A",
+    "size": [
+     2248,
+     1500
+    ]
+   },
+   "one_4m": {
+    "boxes": [
+     [
+      685.64,
+      955.5,
+      831.76,
+      1059.0
+     ],
+     [
+      1458.952,
+      1306.5,
+      1562.36,
+      1387.5
+     ]
+    ],
+    "objs": [
+     "motorcycle",
+     "dog"
+    ],
+    "first": null,
+    "size": [
+     2248,
+     1500
+    ]
+   }
+  }
+ },
+ "vstar/165": {
+  "ask_prompt": "Is the green bucket on the left or right side of the red tent?\n(A) right\n(B) left\nAnswer the question, and give the bounding box of every image region you need to look at to be sure (one per object, at most 3), in JSON: {\"answer\": \"<option letter or number>\", \"regions\": [{\"bbox_2d\": [x1, y1, x2, y2], \"label\": \"...\"}]}",
+  "ask": "{\"answer\": \"B\", \"regions\": [{\"bbox_2d\": [20, 692, 44, 723], \"label\": \"green bucket\"}, {\"bbox_2d\": [207, 267, 591, 799], \"label\": \"red tent\"}]}",
+  "names_prompt": "Question about an image: Is the green bucket on the left or right side of the red tent?\nWhich objects must be found in the image to answer this question? Reply only with a JSON list of short object names, e.g. [\"red car\"] or [\"cup\", \"table\"].",
+  "names": "[\"green bucket\", \"red tent\"]",
+  "locate": [
+   {
+    "obj": "green bucket",
+    "prompt": "Locate the green bucket in the image. Output its bounding box in JSON format: [{\"bbox_2d\": [x1, y1, x2, y2], \"label\": \"green bucket\"}]. If there are several, output all of them.",
+    "reply": "```json\n[\n\t{\"bbox_2d\": [22, 693, 44, 723], \"label\": \"green bucket\"}\n]\n```"
+   },
+   {
+    "obj": "red tent",
+    "prompt": "Locate the red tent in the image. Output its bounding box in JSON format: [{\"bbox_2d\": [x1, y1, x2, y2], \"label\": \"red tent\"}]. If there are several, output all of them.",
+    "reply": "```json\n[\n\t{\"bbox_2d\": [208, 268, 590, 799], \"label\": \"red tent\"}\n]\n```"
+   }
+  ],
+  "old": {
+   "ask_4m": {
+    "boxes": [
+     [
+      45.0,
+      1038.0,
+      99.0,
+      1084.5
+     ],
+     [
+      465.75,
+      400.5,
+      1329.75,
+      1198.5
+     ]
+    ],
+    "objs": [
+     "green bucket",
+     "red tent"
+    ],
+    "first": "B",
+    "size": [
+     2250,
+     1500
+    ]
+   },
+   "one_4m": {
+    "boxes": [
+     [
+      49.5,
+      1039.5,
+      99.0,
+      1084.5
+     ],
+     [
+      468.0,
+      402.0,
+      1327.5,
+      1198.5
+     ]
+    ],
+    "objs": [
+     "green bucket",
+     "red tent"
+    ],
+    "first": null,
+    "size": [
+     2250,
+     1500
+    ]
+   }
+  }
+ },
+ "vstar/116": {
+  "ask_prompt": "Is the red car on the left or right side of the police car?\n(A) left\n(B) right\nAnswer the question, and give the bounding box of every image region you need to look at to be sure (one per object, at most 3), in JSON: {\"answer\": \"<option letter or number>\", \"regions\": [{\"bbox_2d\": [x1, y1, x2, y2], \"label\": \"...\"}]}",
+  "ask": "{\"answer\": \"A\", \"regions\": [{\"bbox_2d\": [601, 712, 612, 723], \"label\": \"red car\"}, {\"bbox_2d\": [719, 720, 759, 745], \"label\": \"police car\"}]}",
+  "names_prompt": "Question about an image: Is the red car on the left or right side of the police car?\nWhich objects must be found in the image to answer this question? Reply only with a JSON list of short object names, e.g. [\"red car\"] or [\"cup\", \"table\"].",
+  "names": "[\"red car\", \"police car\"]",
+  "locate": [
+   {
+    "obj": "red car",
+    "prompt": "Locate the red car in the image. Output its bounding box in JSON format: [{\"bbox_2d\": [x1, y1, x2, y2], \"label\": \"red car\"}]. If there are several, output all of them.",
+    "reply": "```json\n[\n\t{\"bbox_2d\": [602, 713, 612, 723], \"label\": \"red car\"}\n]\n```"
+   },
+   {
+    "obj": "police car",
+    "prompt": "Locate the police car in the image. Output its bounding box in JSON format: [{\"bbox_2d\": [x1, y1, x2, y2], \"label\": \"police car\"}]. If there are several, output all of them.",
+    "reply": "```json\n[\n\t{\"bbox_2d\": [717, 720, 759, 744], \"label\": \"police car\"}\n]\n```"
+   }
+  ],
+  "old": {
+   "ask_4m": {
+    "boxes": [
+     [
+      1352.25,
+      1068.0,
+      1377.0,
+      1084.5
+     ],
+     [
+      1617.75,
+      1080.0,
+      1707.75,
+      1116.0
+     ]
+    ],
+    "objs": [
+     "red car",
+     "police car"
+    ],
+    "first": "A",
+    "size": [
+     2250,
+     1500
+    ]
+   },
+   "one_4m": {
+    "boxes": [
+     [
+      1354.5,
+      1069.5,
+      1377.0,
+      1084.5
+     ],
+     [
+      1613.25,
+      1080.0,
+      1707.75,
+      1116.0
+     ]
+    ],
+    "objs": [
+     "red car",
+     "police car"
+    ],
+    "first": null,
+    "size": [
+     2250,
+     1500
+    ]
+   }
+  }
+ }
+}

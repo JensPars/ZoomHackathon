@@ -112,7 +112,7 @@ for c0 in range(0, len(items), a.chunk):
         L = list(it.get("choices") or re.findall(r"^\(([A-K])\)", it["text"], re.M))
         for P in F(a.photo):
             J.append((it, f"photo@{P:g}", L, 0, dict(prompt=chat([{"type": "image"}, {"type": "text", "text": it["text"]}]), multi_modal_data={"image": [size(im, P)]})))
-        cf = {(4.0, 0, f, x) for f in F(a.frames) for x in F(a.px)} | {(p, r_, 8.0, 0.25) for p in F(a.point) for r_ in range(a.rounds + 1)} | {(p, 0, f, x) for p in F(a.point) if p <= 1 for f in F(a.frames) if f <= 8 for x in F(a.px) if x <= 0.25}
+        cf = {(4.0, 0, f, x) for f in F(a.frames) for x in F(a.px)} | {(p, r_, 8.0, 0.25) for p in F(a.point) for r_ in range(a.rounds + 1)} | {(p, 0, f, x) for p in F(a.point) if p <= 1 for f in F(a.frames) if f <= 8 for x in F(a.px) if x <= 0.25} | {(p, 0, 8.0, x) for p in F(a.point) if p > 4 for x in F(a.px)}
         for p, r_, f, x in sorted(cf):
             J.append((it, f"film {p:g},{r_},{f:g},{x:g}", L, spent[(q, p, r_)], dict(prompt=chat([{"type": "video"}, {"type": "text", "text": DESC + it["text"]}]), multi_modal_data={"video": [film(im, bx[(q, p, r_)], f, x)]})))
     o = llm.generate([j[4] for j in J], [SamplingParams(temperature=0.0, max_tokens=2, logprobs=20, structured_outputs=StructuredOutputsParams(choice=j[2])) for j in J], use_tqdm=False)

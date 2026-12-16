@@ -82,3 +82,31 @@ if __name__ == "__main__":
                 lp = max((k for k in RS[l]["C"] if k.startswith("photo")), key=lambda k: RS[l]["C"][k].mean())
                 k = "film 4,0,8,0.25"
                 print(f"  {b}: {s} with the default film ({100 * RS[s]['C'][k].mean():.1f}) against {l} with its best plain photo ({lp}, {100 * RS[l]['C'][lp].mean():.1f}): %+.1f [%+.1f, %+.1f]" % S.boot(RS[s]["C"][k] - RS[l]["C"][lp]))
+
+
+def point_test():
+    """The two tests fixed in PREREG_point.md."""
+    P = []
+    for b in ("vstar", "zoombench", "hrbench4k"):
+        f = f"results/Qwen3-VL-8B-Instruct_scale_{b}_point.jsonl"
+        if not os.path.exists(f):
+            continue
+        D = {}
+        for r in map(json.loads, open(f)):
+            if "arm" in r:
+                D.setdefault(r["arm"], {})[r["qid"]] = r
+        gs = S.groups(b, list(D["photo@16"]))
+        C = {k: np.array([np.mean([x[q]["correct"] for q in g]) for g in gs]) for k, x in D.items()}
+        P.append(C)
+        print(f"\n{b} ({len(gs)}): " + "  ".join(f"{k} {100 * C[k].mean():.1f} ({np.mean([r['tokens'] for r in D[k].values()]) / 1000:.1f}k)" for k in C))
+    rng = np.random.default_rng(0)
+    for t, x, y in (("A: point at 16 MP - point at 4 MP", "film 16,0,8,0.25", "film 4,0,8,0.25"), ("B: point at 16 MP, tiny frames - plain 16 MP photo", "film 16,0,8,0.0625", "photo@16")):
+        if P:
+            d = [C[x] - C[y] for C in P]
+            N = sum(map(len, d))
+            bs = [100 * sum(rng.choice(v, len(v)).sum() for v in d) / N for _ in range(10000)]
+            print(f"  Test {t} over {len(P)} benchmarks: %+.1f [%+.1f, %+.1f]" % (100 * sum(v.sum() for v in d) / N, *np.percentile(bs, [2.5, 97.5])))
+
+
+if __name__ == "__main__":
+    point_test()
