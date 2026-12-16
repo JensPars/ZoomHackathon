@@ -7,7 +7,7 @@ import numpy as np
 
 import stats as S
 from report_new import new
-from report_ideas import arrow, node, svg, text, view
+from report_ideas import arrow, node, prompts, svg, text, view
 
 P = "/work3/monka/Hackt/results/"
 Q8 = P + "Qwen3-VL-8B-Instruct"
@@ -57,27 +57,95 @@ def causal():
             f'<p class="cap">Right answers on V*, 191 questions, Qwen3-VL 8B. Erasing its own spot costs {-d[0]:.0f} points more than erasing a random spot of the same size (95% range {-d[2]:.0f} to {-d[1]:.0f}).' + "</p>" + tab)
 
 
-def same_tokens():
-    """One image or many frames, at the same number of tokens (frames_or_image.py). Reads the saved part while the run is going."""
-    f = Q8 + "_foi_vstar.jsonl"
-    part = not os.path.exists(f)
+def rows_of(stem):
+    """Saved answers {arm: {question: row}} and whether the run is still going."""
+    part = not os.path.exists(stem + ".jsonl")
     D = {}
-    for line in open(f if not part else Q8 + "_foi_vstar.partial.jsonl"):
+    for line in open(stem + (".partial.jsonl" if part else ".jsonl")):
         try:
             r = json.loads(line)
         except json.JSONDecodeError:
             break
         if "arm" in r:
-            D.setdefault(r["arm"], {})[r["qid"]] = r["correct"]
+            D.setdefault(r["arm"], {})[r["qid"]] = r
+    return D, part
+
+
+WHOLE, DOOR, BOTH, TREE = "0 0 160 120", "76 52 44 33", "0 30 120 90", "2 42 48 36"       # the camera stops of the drawings
+
+
+def same_tokens():
+    """One image or many frames, at the same number of tokens (frames_or_image.py)."""
+    D, part = rows_of(Q8 + "_foi_vstar")
     qs = [q for q in D["photo:1"] if all(q in x for x in D.values())]
-    m = lambda k: 100 * np.mean([D[k][q] for q in qs])  # noqa: E731
-    o = ""
-    for i, (n, k, c) in enumerate((("The whole photo, one image", "photo:1", "#8a95c9"), ("One close-up, one image", "close:1", "#f7e463"), ("4 views tiled in one image", "grid4:1", "#f7e463"), ("The same 4 views, separate images", "imgs4:1", "#f7e463"), ("The same 4 views, as a video", "video4:1", "#4fc1c6"))):
-        y = 10 + i * 40
-        o += text(0, y + 19, n, 16, 700, a="start") + f'<rect x="330" y="{y}" width="{5.6 * m(k):.0f}" height="26" rx="5" fill="{c}"/>' + text(342 + 5.6 * m(k), y + 19, f"{m(k):.0f}%", 17, 800, a="start")
-    d = S.boot(np.array([D["video4:1"][q] - D["grid4:1"][q] for q in qs], float))
-    return svg(1000, 212, o, "Right answers at equal tokens: photo, close-up, tiled views, separate views, video") + (f'<p class="one"><b>At the same cost, every way of showing the close look beats the whole photo by a wide margin. So far it makes no difference whether it comes as one image, several images or a video.</b></p>'
-            f'<p class="cap">Right answers on V*, {"first " if part else ""}{len(qs)} of 191 questions{", still running" if part else ""}, Qwen3-VL 8B, about 1,000 visual tokens each, plus one pointing step for all but the photo. Video minus tiled image: {d[0]:+.1f} points (95% range {d[1]:+.1f} to {d[2]:+.1f}). ZoomBench, HR-Bench 4K and LLaVA-OneVision-2 come next.</p>')
+    wh = [q for q in qs if D["photo:1"][q]["cat"] == "relative_position"]
+    c = lambda k, s: np.array([D[k][q]["correct"] for q in s], float)  # noqa: E731
+    sheet = lambda x: view(x, 8, 84, 62, WHOLE, rx=0) + view(x + 84, 8, 84, 62, TREE, rx=0) + view(x, 70, 84, 62, BOTH, rx=0) + view(x + 84, 70, 84, 62, DOOR, rx=0)  # noqa: E731
+    cards = lambda x: "".join(view(x + dx, y, 78, 56, v) for dx, y, v in ((0, 8, WHOLE), (90, 8, TREE), (0, 76, BOTH), (90, 76, DOOR)))  # noqa: E731
+    film = lambda x: f'<rect x="{x - 4}" y="34" width="176" height="72" rx="5" fill="#05080f"/>' + "".join(f'<rect x="{x + 2 + n * 12}" y="{y}" width="6" height="5" rx="1" fill="#eef1ff" opacity=".8"/>' for n in range(14) for y in (38, 97)) + "".join(view(x + n * 42.5, 48, 40, 44, v, rx=2) for n, v in enumerate((WHOLE, TREE, BOTH, DOOR)))  # noqa: E731
+    o = text(0, 226, "All questions", 15, 700, a="start") + text(0, 276, "Left or right of?", 15, 700, a="start") + text(0, 294, f"{len(wh)} questions", 12, 400, "#aab4e2", "start")
+    for n, (t, sub, k, f) in enumerate((("The whole photo", "one image", "photo:1", lambda x: view(x, 8, 168, 124)), ("One close-up", "one image", "close:1", lambda x: view(x, 8, 168, 124, BOTH)), ("4 views in one image", "tiled", "grid4:1", sheet),
+                                        ("The same 4 views", "separate images", "imgs4:1", cards), ("The same 4 views", "video", "video4:1", film))):
+        x = 132 + n * 176
+        bad = c(k, wh).mean() < .75
+        o += f'<g transform="translate({x} 0) scale(.94 1)">{f(0)}</g>' + text(x + 80, 160, t, 15, 700) + text(x + 80, 179, sub, 13, 400, "#aab4e2")
+        o += text(x + 80, 230, f"{100 * c(k, qs).mean():.0f}%", 25, 800, "#ff8d78" if c(k, qs).mean() < .75 else "currentColor") + text(x + 80, 284, f"{100 * c(k, wh).mean():.0f}%", 25, 800, "#ff8d78" if bad else "#7fd88f")
+    a, w, e, z = (S.boot(c("video4:1", s_) - c(k, s_)) for k, s_ in (("grid4:1", qs), ("grid4:1", wh), ("imgs4:1", qs), ("close:1", qs)))
+    return (svg(1000, 300, o, "Right answers at equal tokens for the whole photo, one close-up, four views tiled in one image, four separate images and a video") +
+            f'<p class="one"><b>Frames keep "where" intact. Tile the same views in one image and the model mixes up left and right.</b></p>'
+            f'<p class="cap">V*, {"first " if part else ""}{len(qs)} of 191 questions{", still running" if part else ""}, Qwen3-VL 8B, about 1,000 visual tokens in every column; all but the photo also need one pointing step. Video minus tiled image: {a[0]:+.1f} points ({a[1]:+.1f} to {a[2]:+.1f}); on left-or-right questions {w[0]:+.1f} ({w[1]:+.1f} to {w[2]:+.1f}). '
+            f'Video minus separate images: {e[0]:+.1f} ({e[1]:+.1f} to {e[2]:+.1f}). Video minus one close-up: {z[0]:+.1f} ({z[1]:+.1f} to {z[2]:+.1f}), so one good close-up is still enough on V*. More benchmarks and a second model are queued.</p>' +
+            prompts([("One tiled image", "The image shows 4 views of one still photo side by side, in reading order: first the whole photo, then closer and closer to the part(s) that matter for the question.\n<question and options>"),
+                     ("Video", "The video shows 4 views of one still photo, in order: first the whole photo, then closer and closer to the part(s) that matter for the question.\n<question and options>")]))
+
+
+def merged():
+    """Several films of one photo, read in parallel, scores averaged (multi.py)."""
+    D, _ = rows_of(Q8 + "_hrbench4k_multi")
+    z = {r["qid"]: r for r in map(json.loads, open(Q8 + "_hrbench4k_baselines.jsonl")) if r["method"] == "zoomrefine4"}
+    gs = S.groups("hrbench4k", list(D["photo"]))
+
+    def m(ks):
+        def one(q):
+            L = list(D[ks[0]][q]["dist"])
+            p = np.array([[max(D[k][q]["dist"][x], 1e-5) for x in L] for k in ks])
+            return float(L[int(np.log(p / p.sum(1, keepdims=True)).mean(0).argmax())] == D[ks[0]][q]["label"])
+        return np.array([np.mean([one(q) for q in g]) for g in gs])
+    R = {"The photo": m(["photo"]), "Zoom-Refine": np.array([np.mean([z[q]["correct"] for q in g]) for g in gs]), "One film": m(["ask@1.6"]), "Photo, 4 reasonings": m([f"think:photo#{k}" for k in range(4)]), "8 films merged": m([f"{s}@{x}" for s in ("ask", "names") for x in ("1.2", "1.6", "3", "6")])}
+    o = view(0, 62, 150, 112) + text(75, 198, "One photo", 15, 700) + arrow(156, 118, 196, 118)
+    for r, (cx, cy, nm) in enumerate(((98, 78, "Place 1"), (24, 66, "Place 2"))):
+        y = 28 + r * 100
+        o += text(206, y + 38, nm, 13.5, 700, a="start")
+        for n, w in enumerate((76, 54, 38, 26)):
+            h = w * .75
+            x0, y0 = min(max(0, cx - w / 2), 160 - w), min(max(0, cy - h / 2), 120 - h)
+            o += f'<rect x="{268 + n * 78}" y="{y - 5}" width="70" height="72" rx="4" fill="#05080f"/>' + view(272 + n * 78, y + 6, 62, 50, f"{x0:.0f} {y0:.0f} {w} {h:.0f}", rx=2)
+    o += text(424, 222, "8 films: 2 places, 4 zoom levels", 14, 700) + text(424, 241, "each one is read on its own", 13, 400, "#aab4e2") + arrow(590, 118, 634, 118)
+    for n, (l, v) in enumerate((("A", .16), ("B", .82), ("C", .28), ("D", .1))):
+        y = 58 + n * 32
+        o += text(654, y + 15, l, 15, 700) + f'<rect x="672" y="{y}" width="{150 * v:.0f}" height="20" rx="4" fill="{"#7fd88f" if l == "B" else "#8a95c9"}"/>'
+    o += text(742, 222, "Average the scores", 14, 700) + text(742, 241, "of every answer option", 13, 400, "#aab4e2") + arrow(836, 118, 880, 118) + node(886, 92, 104, 52, "Answer B", "", "#eef1ff", "#0b1433")
+    d, d1 = S.boot(R["8 films merged"] - R["Zoom-Refine"]), S.boot(R["8 films merged"] - R["One film"])
+    d2 = S.boot(R["8 films merged"] - R["Photo, 4 reasonings"])
+    b = ""
+    for n, (k, v) in enumerate(R.items()):
+        y = 8 + n * 34
+        b += text(0, y + 17, k, 15, 700, a="start") + f'<rect x="200" y="{y}" width="{7 * 100 * v.mean():.0f}" height="22" rx="4" fill="{"#7fd88f" if k.startswith("8") else "#8a95c9"}"/>' + text(212 + 700 * v.mean(), y + 17, f"{100 * v.mean():.1f}", 15, 800, a="start")
+    return (svg(1000, 254, o, "One photo becomes eight films, each film gives a score for every option, the scores are averaged") + svg(1000, 180, b, "HR-Bench 4K accuracy of the photo, Zoom-Refine, one film, four merged reasonings and eight merged films") +
+            f'<p class="one"><b>Better than Zoom-Refine, but not clearly better than one film, and it costs about 4 times the tokens.</b></p><p class="cap">HR-Bench 4K, 200 questions asked 4 times each, Qwen3-VL 8B. 8 films minus Zoom-Refine: {d[0]:+.1f} ({d[1]:+.1f} to {d[2]:+.1f}); minus one film: {d1[0]:+.1f} ({d1[1]:+.1f} to {d1[2]:+.1f}); minus 4 merged reasonings on the plain photo (ThinkMerge without films): {d2[0]:+.1f} ({d2[1]:+.1f} to {d2[2]:+.1f}). V* and ZoomBench are running.</p>')
+
+
+def budget():
+    """The compute study, as a picture (scale.py, multi.py)."""
+    coin = lambda x, y, n: "".join(f'<ellipse cx="{x}" cy="{y - 7 * t}" rx="21" ry="7.5" fill="#f7e463" stroke="#0b1433" stroke-width="1.4"/>' for t in range(n))  # noqa: E731
+    o = coin(70, 128, 10) + text(70, 168, "A fixed budget", 15, 700) + text(70, 187, "of tokens", 13, 400, "#aab4e2") + arrow(108, 96, 150, 96)
+    ax = [("Sharper photo", lambda x: view(x, 52, 124, 92)), ("More frames", lambda x: "".join(view(x + t * 21, 68 - t * 4, 60, 48, v, rx=2) for t, v in enumerate((WHOLE, BOTH, DOOR, DOOR)))), ("Bigger frames", lambda x: view(x + 4, 84, 44, 34, DOOR) + view(x + 54, 60, 78, 60, DOOR)),
+          ("Look again", lambda x: view(x, 52, 124, 92) + f'<rect x="{x + 54}" y="84" width="50" height="46" fill="none" stroke="#f7e463" stroke-width="2.5"/><rect x="{x + 67}" y="98" width="20" height="26" fill="none" stroke="#ff8d78" stroke-width="2.5"/>'),
+          ("More films", lambda x: "".join(f'<rect x="{x + 2}" y="{50 + t * 33}" width="122" height="30" rx="3" fill="#05080f"/>' + "".join(view(x + 6 + n * 39, 54 + t * 33, 36, 22, v, rx=1) for n, v in enumerate(q)) for t, q in enumerate(((WHOLE, BOTH, DOOR), (WHOLE, BOTH, TREE), (WHOLE, TREE, DOOR)))))]
+    for n, (t, f) in enumerate(ax):
+        x = 166 + n * 168
+        o += f(x) + text(x + 62, 168, t, 15, 700)
+    return svg(1000, 196, o, "A fixed token budget can buy a sharper photo, more frames, bigger frames, another look or more films") + '<p class="one"><b>Same number of tokens: what is the best way to spend them?</b> And does the answer change for easy and hard questions, or for a smaller model?</p><p class="cap">Being measured now for the 2B, 4B and 8B models. The best setting for each budget is chosen on one half of the questions and scored on the other half. The idea follows Snell et al., "Scaling LLM Test-Time Compute Optimally".</p>'
 
 
 def build():
@@ -99,14 +167,16 @@ def build():
              '<path d="M716 182H734Q756 182 756 160V114" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#ARR)"/>' + node(672, 46, 168, 60, "4. Looks again", "", "#4fc1c6", "#0b1433") + arrow(844, 76, 880, 76) + node(886, 50, 98, 52, "Answer", "", "#eef1ff", "#0b1433"), "The model looks and points, code films the evidence, the model looks again and answers", top=22)
     done = lambda f: os.path.exists(P + f)  # noqa: E731
     todo = [("Beats the closest rival we re-ran", "+3.8 points over Zoom-Refine, 1,011 questions (sets we also used while building it)", "Done", "ok"), ("Fair tests: biggest photo, equal tokens, same views as pictures", "", "Done", "ok"),
-            ("Proof that the pointed spot is what counts", "erase it: fails; show only it: better than the photo. Holds on three benchmarks and three model sizes", "Done", "ok"), ("Holds on data never used before", "MME-RealWorld, 1,919 questions, tests fixed in advance: +2.0 over Zoom-Refine and +1.4 for the film over still close-ups, both significant; the test against the plain photo is running", "2 of 3", "ok"), ("Ahead of HiVES on a second model family", "LLaVA-OneVision-2 on V*: 97.9 with tile search against its published 96.3 (187 and 184 of 191 right, too close to be certain)", "Ahead", "mid"),
-            ("Drawing the evidence beats describing it in words", "in counting: 8B +8.1, 4B +2.6, but 2B -6.3; zoom test", "Running", "mid"), ("One method for zooming and counting", "the model decides what to film. ZoomBench 69.0: +5.2 over Zoom-Refine. PixMo-Count 74.5: +7.7 over the photo, but 4.8 below the version made only for counting", "Works", "mid"), ("Several films, answers merged", "HR-Bench 4K 81.2 with 8 films: +3.5 over Zoom-Refine, significant; +2.0 over one film, not significant", "Promising", "mid"), ("Video beats the same views as images", "the test above; so far a tie", "Running", "mid"), ("How to spend a token budget", "frames, resolution, refinement rounds, number of films, model size", "Running", "mid"),
+            ("Proof that the pointed spot is what counts", "erase it: fails; show only it: better than the photo. Holds on three benchmarks and three model sizes", "Done", "ok"), ("Holds on data never used before", "MME-RealWorld, 1,919 questions, tests fixed in advance: +2.0 over Zoom-Refine and +1.4 for the film over still close-ups, both significant; the test against the plain photo is running", "2 of 3", "ok"), ("Against HiVES, on its own model", "LLaVA-OneVision-2: V* 97.9 against its published 96.3, HR-Bench 4K 80.9 against 80.4, HR-Bench 8K 75.5 against 77.6. All too close to be certain", "Even", "mid"),
+            ("Drawing the evidence beats describing it in words", "in counting: 8B +8.1, 4B +2.6, but 2B -6.3; zoom test", "Running", "mid"), ("One method for zooming and counting", "the model decides what to film. ZoomBench 69.0: +5.2 over Zoom-Refine. PixMo-Count 74.5: +7.7 over the photo, but 4.8 below the version made only for counting", "Works", "mid"), ("Several films, answers merged", "HR-Bench 4K 81.2 with 8 films: +3.5 over Zoom-Refine, significant; +2.0 over one film, not significant", "Promising", "mid"), ("Frames beat the same views in one image", "V*: the gain comes from left-or-right questions. Separate images do as well as a video. ZoomBench, HR-Bench 4K and a second model are next", "On V*", "ok"), ("How to spend a token budget", "frames, resolution, refinement rounds, number of films, model size", "Running", "mid"),
             ("A clear win for real video encoders", "today a tie with pictures at equal tokens", "Missing", "bad")]
     li = "".join(f'<li><span class="vd {c}">{s}</span><div><b>{esc(t)}</b>{"<span>" + esc(n) + "</span>" if n else ""}</div></li>' for t, n, s, c in todo)
     return f'''<p class="q">What does turning a photo into a video give an AI model?</p>
 <p class="big"><b>Our hypothesis:</b> the model often fails because it never gets a clear look, not because it cannot think. Let it point, let code film what it pointed at, and it answers better, with no training. <b>What helps is the evidence in the video, not the video format.</b></p>
 <h3>The key experiment: take the evidence away</h3>{causal()}
 <h3>One image or many frames, at the same cost{new('foi')}</h3>{same_tokens()}
+<h3>Many films, one answer{new('foi')}</h3>{merged()}
+<h3>How should a token budget be spent?{new('foi')}</h3>{budget()}
 <h3>What each ingredient of the video adds</h3>{f1}<p class="cap">Gain in right answers per 100 questions, each measured against its own control. Thin lines: 95% uncertainty. The bars come from different tests, so they do not add up.</p>
 <h3>The core method: point and film</h3>{f2}
 <div class="four"><div><h4>What is new</h4><p>Filming a still photo with code for a model that is never trained. In our searches we found no earlier paper that does this.</p></div>
