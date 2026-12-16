@@ -90,12 +90,35 @@ def pipeline():
     o += card(X[1], "2. Point", "model") + view(X[1] + 23, 108, 190, 142, "0 0 160 120", '<rect x="80" y="57" width="29" height="40" fill="none" stroke="#e23c1e" stroke-width="3"/>') + text(X[1] + 118, 280, "\"I need to look here.\"", 15, 700) + text(X[1] + 118, 304, "It gives a first guess and a box", 14)
     s, _ = strip(X[2] + 14, 124, 208)
     o += card(X[2], "3. Film", "code") + s + text(X[2] + 118, 226, "8 frames, 4 seconds", 14, 400, "var(--mute)") + text(X[2] + 118, 280, "Code zooms from the whole", 15) + text(X[2] + 118, 304, "photo into that place", 15)
-    o += card(X[3], "4. Answer", "model") + view(X[3] + 16, 112, 92, 69) + strip(X[3] + 116, 112, 106, 2)[0] + text(X[3] + 118, 214, "sees the photo and the film", 14, 400, "var(--mute)") + f'<rect x="{X[3] + 63}" y="226" width="110" height="38" rx="10" fill="var(--ok)"/>' + text(X[3] + 118, 252, "Yellow", 19, 800, "var(--on)") + text(X[3] + 118, 290, "One place: answers at once", 14.5, 700) + text(X[3] + 118, 313, "Several: thinks first", 14.5, 700)
+    o += card(X[3], "4. Answer", "model") + view(X[3] + 16, 112, 92, 69) + strip(X[3] + 116, 112, 106, 2)[0] + text(X[3] + 118, 214, "sees the photo and the film", 14, 400, "var(--mute)") + f'<rect x="{X[3] + 58}" y="252" width="120" height="50" rx="12" fill="var(--ok)"/>' + text(X[3] + 118, 284, "Yellow", 20, 800, "var(--on)")
     for x in X[:3]:
         o += arrow(f"M{x + 240} 190H{x + 282}")
-    # the branch
-    o += arrow("M406 336V406H440") + text(394, 376, "Points nowhere?", 15, 700, "var(--bad)", "end") + '<rect x="446" y="378" width="330" height="56" rx="14" fill="var(--model)"/>' + text(611, 402, "Ask a simpler question", 17, 800, "var(--on)") + text(611, 422, "\"Which objects matter? Locate each one.\"", 13.5, 400, "var(--on)") + arrow("M694 376V340")
-    return svg(1100, 440, o, "The method in four steps: the model reads the photo and question, points at the place it needs, code films that place, the model answers from photo and film. If it points nowhere it is asked only to locate the objects.")
+    return svg(1100, 344, o, "The method in four steps: the model reads the photo and question, points at the place it needs, code films that place, the model answers from photo and film")
+
+
+def cases(T, pool):
+    """What happens after pointing: nowhere, one place, several places."""
+    box = lambda x, y, w, h: f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="none" stroke="#e23c1e" stroke-width="3"/>'  # noqa: E731
+    pct = lambda k: [t["acc"][k] for n, t in T.items() if "several" in t["acc"]]  # noqa: E731
+    gave = [t["gave_up"] for n, t in T.items() if "several" in t["acc"]]
+    o = ""
+    for n, (t, share, marks) in enumerate((("It points nowhere", f"{min(gave):.0f} to {max(gave):.0f}% of questions", ""), ("It points at one place", "most questions", box(80, 57, 29, 40)), ("It points at several places", f"{min(pct('several')):.0f} to {max(pct('several')):.0f}% of questions", box(80, 57, 29, 40) + box(6, 46, 32, 50)))):
+        x = n * 376
+        o += f'<rect x="{x}" y="0" width="348" height="386" rx="16" fill="var(--bg)"/>' + text(x + 174, 34, t, 19, 800) + text(x + 174, 56, share, 14, 400, "var(--mute)") + view(x + 24, 74, 144, 108, "0 0 160 120", marks)
+        if n == 0:
+            o += text(x + 258, 118, "“It cannot be", 15, 700, "var(--bad)") + text(x + 258, 138, "read.”", 15, 700, "var(--bad)") + arrow(f"M{x + 174} 194V216") + f'<rect x="{x + 34}" y="222" width="280" height="62" rx="12" fill="var(--model)"/>' + text(x + 174, 248, "Ask a simpler question", 17, 800, "var(--on)") + text(x + 174, 270, "“Locate the boat.”", 14.5, 400, "var(--on)") + arrow(f"M{x + 174} 290V312") + text(x + 174, 340, "Now it points. Film that place.", 16, 800)
+        else:
+            o += strip(x + 184, 92, 140, 2)[0] + arrow(f"M{x + 174} 194V216")
+            if n == 1:
+                o += f'<rect x="{x + 34}" y="222" width="280" height="62" rx="12" fill="var(--model)"/>' + text(x + 174, 260, "Answer at once", 17, 800, "var(--on)") + arrow(f"M{x + 174} 290V312") + text(x + 174, 340, "Done: one answer", 16, 800)
+            else:
+                for m, (a, b) in enumerate((("Answer", "at once"), ("Think with", "the photo"), ("Think with", "photo + film"))):
+                    o += f'<rect x="{x + 14 + m * 108}" y="222" width="104" height="62" rx="12" fill="var(--model)"/>' + text(x + 66 + m * 108, 249, a, 14.5, 800, "var(--on)") + text(x + 66 + m * 108, 269, b, 13.5, 400, "var(--on)")
+                o += arrow(f"M{x + 174} 290V312") + text(x + 174, 340, "Average the three answers", 16, 800)
+        g = {0: pool["no simpler question"], 2: pool["film, no thinking"]}.get(n)
+        if g:
+            o += text(x + 174, 366, f"adds {g['d'][0]:+.1f} points overall", 14, 400, "var(--mute)")
+    return svg(1100, 386, o, "Three cases after pointing: nowhere, ask a simpler question; one place, answer at once; several places, also think twice and average three answers")
 
 
 # ---------- worked examples ----------
@@ -263,11 +286,15 @@ def build():
     order = (("photo, as sharp as possible", "Sharpest photo", ""), ("ZoomEye", "ZoomEye", ""), ("Zoom-Refine", "Zoom-Refine", ""), ("ours", "Point and Film", "us"))
     res = "".join(f'<section><h4>{nm[n]} <small>{t["n"]:,} questions</small></h4>' + "".join(hbar(l, t["acc"][k], c) for k, l, c in order if k in t["acc"]) + "</section>" for n, t in T.items())
     seen = {"vstar": (("LazyMCoT", 91.1), ("Plan, score, loop", 92.7)), "hrbench4k": (("LazyMCoT", 80.4), ("Plan, score, loop", 83.1)), "hrbench8k": (("LazyMCoT", 77.4),)}
-    res = ""
+    res = mme = ""
     for n, t in T.items():
         b = [(l, t["acc"][k], c, "") for k, l, c in order if k in t["acc"]]
         b[-1:-1] = [(l, v_, "", "reported, not re-run") for l, v_ in seen.get(n, ())]
-        res += f'<section><h4>{nm[n]} <small>{t["n"]:,} questions{"" if "several" in t["acc"] else "; thinking step not run yet"}</small></h4>' + "".join(hbar(l, v_, c, s_) for l, v_, c, s_ in b) + "</section>"
+        sec_ = f'<section><h4>{nm[n]} <small>{t["n"]:,} questions{"" if "several" in t["acc"] else "; thinking step not run yet"}</small></h4>' + "".join(hbar(l, v_, c, s_) for l, v_, c, s_ in b) + "</section>"
+        if n.startswith("mmerw"):
+            mme += sec_
+        else:
+            res += sec_
     zr = pool["Zoom-Refine"]
     plain = pool["photo, as sharp as possible"]
     nb = len(T) - 1                                       # the stricter version is the same benchmark
@@ -281,7 +308,7 @@ def build():
 
     ex = "".join(example(*x, data) for x in EX)
     page = open("/work3/monka/Hackt/onepage_template.html").read()
-    for a, b in dict(HERO=hero, PIPE=pipeline(), EXAMPLES=ex, SAME=same, SAMEBARS=st, ERASE=erase, RESULTS=res, PARTS=pt, COST=ct, SCALING=scaling()).items():
+    for a, b in dict(HERO=hero, PIPE=pipeline(), CASES=cases(T, pool), MME=mme, EXAMPLES=ex, SAME=same, SAMEBARS=st, ERASE=erase, RESULTS=res, PARTS=pt, COST=ct, SCALING=scaling()).items():
         page = page.replace(f"<!--{a}-->", b)
     nums = dict(ZRD=f"{zr['d'][0]:+.1f}", ZRCI=sg(zr["d"]), ZRN=f"{zr['n']:,}", NB=("zero one two three four five six".split())[nb], PLD=sg(plain["d"]), PLN=f"{plain['n']:,}", SAMEPH=f"{ci['photo:1'][0]:+.0f}", SAMEPHCI=sg(ci["photo:1"]), SAMEGRCI=sg(ci["grid4:1"]), SAMEIMG=sg(ci["imgs4:1"]), SAMECL=sg(ci["close:1"]), SAMEN=f"{nsame:,}",
                 OTHER=other, BAN=ban, GAVE="; ".join(f"{nm[n]} {t['gave_up']:.0f}%" for n, t in T.items() if n != "mmerw_fair"), TIES=" and ".join(nm[n] for n, t in T.items() if n != "mmerw" and "photo, as sharp as possible" in t["d"] and t["d"]["photo, as sharp as possible"][1] <= 0),
@@ -296,6 +323,7 @@ def build():
         nums[k_] = sg(T[n]["d"]["film, no thinking"])
     nums["SEV"] = "; ".join(f"{nm[n]} {t['acc']['several']:.0f}%" for n, t in T.items() if "several" in t["acc"])
     nums["FULL"] = ", ".join(nm[n] for n, t in T.items() if "several" in t["acc"])
+    nums["PLDN"] = f"{plain['d'][0]:+.1f}"
     nums["MMEPL"], nums["MMEPT"] = (sg(T[k]["d"]["photo, as sharp as possible"]) for k in ("mmerw_fair", "mmerw"))
     nums["NOPLAINTXT"] = f"The photo-only runs for {nums['NOPLAIN']} are still going." if nums["NOPLAIN"] else ""
     for a, b in nums.items():
