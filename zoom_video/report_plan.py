@@ -6,6 +6,7 @@ import os
 import numpy as np
 
 import stats as S
+from report_new import new
 from report_ideas import arrow, node, svg, text, view
 
 P = "/work3/monka/Hackt/results/"
@@ -50,10 +51,33 @@ def causal():
         x = 8 + i * 250
         o += view(x, 8, 226, 168, crop, ex) + text(x + 113, 204, t, 16.5, 700) + text(x + 113, 224, s_, 13, 400, "#aab4e2") + text(x + 113, 272, f"{pct[k]:.0f}%", 40, 800, c)
     d = S.boot(v["erase"] - v["rand"])
-    more = [f"{dict(vstar='V*', zoombench='ZoomBench', hrbench4k='HR-Bench 4K')[n]} {M}: photo {100 * w['photo'].mean():.0f}, random spot erased {100 * w['rand'].mean():.0f}, its spot erased {100 * w['erase'].mean():.0f}, film only {100 * w['film'].mean():.0f}" for M, n, k, w in T if (M, n) != ("8B", "vstar")]
+    tab = '<table><thead><tr><th>The same test elsewhere</th><th>Photo</th><th>Random spot erased</th><th>Its spot erased</th><th>Only the film</th></tr></thead><tbody>' + "".join(f"<tr><td>{dict(vstar='V*', zoombench='ZoomBench', hrbench4k='HR-Bench 4K')[n]}, {M}</td>" + "".join(f"<td>{100 * w[x].mean():.0f}%</td>" for x in ("photo", "rand", "erase", "film")) + "</tr>" for M, n, k, w in T if (M, n) != ("8B", "vstar")) + "</tbody></table>"
     return (svg(1000, 284, o, "Right answers: photo 84 percent, random spot erased 83, the spot the model points at erased 39, only the film of that spot 94") +
             f'<p class="one">The model already knows where the answer is. <b>Take that spot away and it fails. Show it only that spot and it does better than with the whole photo.</b></p>'
-            f'<p class="cap">Right answers on V*, 191 questions, Qwen3-VL 8B. Erasing its own spot costs {-d[0]:.0f} points more than erasing a random spot of the same size (95% range {-d[2]:.0f} to {-d[1]:.0f}).' + (" The same test elsewhere: " + "; ".join(more) + "." if more else " The same test on other benchmarks and model sizes is running.") + "</p>")
+            f'<p class="cap">Right answers on V*, 191 questions, Qwen3-VL 8B. Erasing its own spot costs {-d[0]:.0f} points more than erasing a random spot of the same size (95% range {-d[2]:.0f} to {-d[1]:.0f}).' + "</p>" + tab)
+
+
+def same_tokens():
+    """One image or many frames, at the same number of tokens (frames_or_image.py). Reads the saved part while the run is going."""
+    f = Q8 + "_foi_vstar.jsonl"
+    part = not os.path.exists(f)
+    D = {}
+    for line in open(f if not part else Q8 + "_foi_vstar.partial.jsonl"):
+        try:
+            r = json.loads(line)
+        except json.JSONDecodeError:
+            break
+        if "arm" in r:
+            D.setdefault(r["arm"], {})[r["qid"]] = r["correct"]
+    qs = [q for q in D["photo:1"] if all(q in x for x in D.values())]
+    m = lambda k: 100 * np.mean([D[k][q] for q in qs])  # noqa: E731
+    o = ""
+    for i, (n, k, c) in enumerate((("The whole photo, one image", "photo:1", "#8a95c9"), ("One close-up, one image", "close:1", "#f7e463"), ("4 views tiled in one image", "grid4:1", "#f7e463"), ("The same 4 views, separate images", "imgs4:1", "#f7e463"), ("The same 4 views, as a video", "video4:1", "#4fc1c6"))):
+        y = 10 + i * 40
+        o += text(0, y + 19, n, 16, 700, a="start") + f'<rect x="330" y="{y}" width="{5.6 * m(k):.0f}" height="26" rx="5" fill="{c}"/>' + text(342 + 5.6 * m(k), y + 19, f"{m(k):.0f}%", 17, 800, a="start")
+    d = S.boot(np.array([D["video4:1"][q] - D["grid4:1"][q] for q in qs], float))
+    return svg(1000, 212, o, "Right answers at equal tokens: photo, close-up, tiled views, separate views, video") + (f'<p class="one"><b>At the same cost, every way of showing the close look beats the whole photo by a wide margin. So far it makes no difference whether it comes as one image, several images or a video.</b></p>'
+            f'<p class="cap">Right answers on V*, {"first " if part else ""}{len(qs)} of 191 questions{", still running" if part else ""}, Qwen3-VL 8B, about 1,000 visual tokens each, plus one pointing step for all but the photo. Video minus tiled image: {d[0]:+.1f} points (95% range {d[1]:+.1f} to {d[2]:+.1f}). ZoomBench, HR-Bench 4K and LLaVA-OneVision-2 come next.</p>')
 
 
 def build():
@@ -75,13 +99,14 @@ def build():
              '<path d="M716 182H734Q756 182 756 160V114" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#ARR)"/>' + node(672, 46, 168, 60, "4. Looks again", "", "#4fc1c6", "#0b1433") + arrow(844, 76, 880, 76) + node(886, 50, 98, 52, "Answer", "", "#eef1ff", "#0b1433"), "The model looks and points, code films the evidence, the model looks again and answers", top=22)
     done = lambda f: os.path.exists(P + f)  # noqa: E731
     todo = [("Beats the closest rival we re-ran", "+3.8 points over Zoom-Refine, 1,011 questions (sets we also used while building it)", "Done", "ok"), ("Fair tests: biggest photo, equal tokens, same views as pictures", "", "Done", "ok"),
-            ("Proof that the pointed spot is what counts", "erase it: fails; show only it: better than the photo", "Done", "ok"), ("Holds on data never used before", "MME-RealWorld, 1,919 questions, tests fixed in advance: +2.0 over Zoom-Refine and +1.4 for the film over still close-ups, both significant; the test against the plain photo is running", "2 of 3", "ok"), ("Ahead of HiVES on a second model family", "LLaVA-OneVision-2 on V*: 97.9 with tile search against its published 96.3 (187 and 184 of 191 right, too close to be certain)", "Ahead", "mid"),
-            ("Drawing the evidence beats describing it in words", "in counting: 8B +8.1, 4B +2.6, but 2B -6.3; zoom test", "Running", "mid"), ("One method for zooming and counting", "the model decides what to film: ZoomBench 69.0, +5.2 over Zoom-Refine; the counting half is running", "Half done", "mid"),
+            ("Proof that the pointed spot is what counts", "erase it: fails; show only it: better than the photo. Holds on three benchmarks and three model sizes", "Done", "ok"), ("Holds on data never used before", "MME-RealWorld, 1,919 questions, tests fixed in advance: +2.0 over Zoom-Refine and +1.4 for the film over still close-ups, both significant; the test against the plain photo is running", "2 of 3", "ok"), ("Ahead of HiVES on a second model family", "LLaVA-OneVision-2 on V*: 97.9 with tile search against its published 96.3 (187 and 184 of 191 right, too close to be certain)", "Ahead", "mid"),
+            ("Drawing the evidence beats describing it in words", "in counting: 8B +8.1, 4B +2.6, but 2B -6.3; zoom test", "Running", "mid"), ("One method for zooming and counting", "the model decides what to film. ZoomBench 69.0: +5.2 over Zoom-Refine. PixMo-Count 74.5: +7.7 over the photo, but 4.8 below the version made only for counting", "Works", "mid"), ("Several films, answers merged", "HR-Bench 4K 81.2 with 8 films: +3.5 over Zoom-Refine, significant; +2.0 over one film, not significant", "Promising", "mid"), ("Video beats the same views as images", "the test above; so far a tie", "Running", "mid"), ("How to spend a token budget", "frames, resolution, refinement rounds, number of films, model size", "Running", "mid"),
             ("A clear win for real video encoders", "today a tie with pictures at equal tokens", "Missing", "bad")]
     li = "".join(f'<li><span class="vd {c}">{s}</span><div><b>{esc(t)}</b>{"<span>" + esc(n) + "</span>" if n else ""}</div></li>' for t, n, s, c in todo)
     return f'''<p class="q">What does turning a photo into a video give an AI model?</p>
 <p class="big"><b>Our hypothesis:</b> the model often fails because it never gets a clear look, not because it cannot think. Let it point, let code film what it pointed at, and it answers better, with no training. <b>What helps is the evidence in the video, not the video format.</b></p>
 <h3>The key experiment: take the evidence away</h3>{causal()}
+<h3>One image or many frames, at the same cost{new('foi')}</h3>{same_tokens()}
 <h3>What each ingredient of the video adds</h3>{f1}<p class="cap">Gain in right answers per 100 questions, each measured against its own control. Thin lines: 95% uncertainty. The bars come from different tests, so they do not add up.</p>
 <h3>The core method: point and film</h3>{f2}
 <div class="four"><div><h4>What is new</h4><p>Filming a still photo with code for a model that is never trained. In our searches we found no earlier paper that does this.</p></div>

@@ -1,9 +1,15 @@
 """Camera tools: zoom / tour videos cropped from the ORIGINAL image (port of render.py from the sprint plan,
 token side = 32 px for Qwen3-VL: patch 16 x spatial merge 2)."""
 import math
+import hashlib
+import json
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 import random
 
 from PIL import Image
+
+_POOL = ThreadPoolExecutor(4)                           # resizing releases the GIL: frames of one film are made in parallel
 
 
 def frame_size(W, H, pixels=512 * 512, mult=32):
@@ -53,7 +59,45 @@ def render(img, script, pixels=512 * 512, max_frames=16, **kw):
     """script: [{"box": None or [x1, y1, x2, y2] in pixels, "hold": int}, ...]
     push-in = [full, target]; tour = [full, A, union, B]. Returns equal-size PIL frames (even count)."""
     fw, fh = frame_size(*img.size, pixels)
-    return [cam_crop(img, c, (fw, fh)) for c in cam_path(img, script, pixels, max_frames=max_frames, **kw)]
+    img.load()
+    return list(_POOL.map(lambda c: cam_crop(img, c, (fw, fh)), cam_path(img, script, pixels, max_frames=max_frames, **kw)))
+
+
+@lru_cache(4)
+def _open(key):
+    im = Image.open(_FILE[key]).convert("RGB")
+    im.path = key
+    return im
+
+
+_FILE = {}
+
+
+def photo(path):
+    """The photo at `path`. Copies with the same contents (HR-Bench stores one per question) give the same object."""
+    with open(path, "rb") as f:
+        key = hashlib.md5(f.read()).hexdigest()
+    _FILE.setdefault(key, path)
+    return _open(key)
+
+
+@lru_cache(64)
+def _film(path, script, pixels, max_frames, kw):
+    return render(_open(path), json.loads(script), pixels, max_frames, **dict(kw))
+
+
+def render_cached(img, script, pixels, max_frames, **kw):
+    """render() for an image from photo(): the same film is made once. Do not draw on the returned frames."""
+    return list(_film(img.path, json.dumps(script), pixels, max_frames, tuple(sorted(kw.items()))))
+
+
+@lru_cache(16)
+def _resized(path, size):
+    return _open(path).resize(size, Image.LANCZOS)
+
+
+def resized(img, size):
+    return _resized(img.path, size) if hasattr(img, "path") else img.resize(size, Image.LANCZOS)
 
 
 def cam_path(img, script, pixels=512 * 512, ratio=1.25, pan_step=0.25, max_up=2.0, margin=1.6, max_frames=16):
