@@ -26,6 +26,9 @@ def table(head, rows):
             "".join("<tr>" + "".join(f'<td{"" if i == 0 else " class=n"}>{c}</td>' for i, c in enumerate(r)) + "</tr>" for r in rows) + "</tbody></table></div>")
 
 
+TRIED = []                                              # the at-a-glance table, shown in its own section
+
+
 def speed():
     """Accuracy against time, calls and tokens (latency.py: one question at a time, 8B, GPU otherwise idle)."""
     import json
@@ -97,16 +100,49 @@ def flicker():
     rows = [[n, path, f"{100 * v(a).mean():.1f}", ci(v(a) - v("pair")) if a != "pair" else "reference", f"{tk(a):.0f}"] for a, n, path in (
         ("pair", "The two pictures", "images"), ("pairx", "The two pictures, each shown twice", "images"), ("diff", "The two pictures + a picture of their difference", "images"), ("blink", "Pictures alternate, normal frame mode", "video, frames treated as images"),
         ("deltat", "Picture 1, then only the changed part (strict control)", "images"), ("canvas", "Both pictures, patches of both can attend to each other, same positions", "codec video"), ("canvas0", "The same, positions of picture 2 moved away", "codec video"), ("delta", "<b>Picture 1, then only the changed patches</b>", "codec video"))]
-    return (f"<h3>A first win for a video encoder: what changed between two pictures?{new('blink')}</h3><p>{'<b>Partial run, ' + format(len(qs), ',') + ' of 1,756 questions.</b> ' if part else ''}LLaVA-OneVision-2 on VDiff-Bench, four options. "
-            f"Sending the changed patches through the codec video path beats sending the same part as an ordinary image by {ci(v('delta') - v('deltat'))} points, with the same wording and timestamps. In that path patches of both pictures attend to each other inside the encoder. "
-            "Putting them at the same position is not what helps. This task compares two pictures, not one, so it shows where a video encoder can pay off and is not yet a result for questions about a single photo.</p>" +
-            table([f"{len(qs):,} questions", "Path", "Accuracy", "vs two pictures", "Tokens"], rows))
+    its = {x["qid"]: x for x in map(json.loads, open("/work3/monka/Hackt/benchdata/vdiff/items.jsonl"))}
+    none = lambda a: 100 * np.mean(["no difference" in its[q]["choices"].get(Z[a][q]["pred"], "").lower() for q in qs])  # noqa: E731
+    cats = sorted({its[q]["cat"] for q in qs})
+    by = []
+    for c in cats:
+        k = [q for q in qs if its[q]["cat"] == c]
+        w = lambda a: np.array([Z[a][q]["correct"] for q in k], float)  # noqa: E731, B023
+        by.append((np.mean(w("delta") - w("deltat")), [c, f"{len(k)}", f"{100 * w('deltat').mean():.1f}", f"{100 * w('delta').mean():.1f}", ci(w("delta") - w("deltat"))]))
+    return (f"<h3>A small win for a video encoder: what changed between two pictures?{new('blink')}</h3><p>{'<b>Partial run, ' + format(len(qs), ',') + ' of 1,756 questions.</b> ' if part else ''}LLaVA-OneVision-2 on VDiff-Bench, four options. "
+            f"Sending only the changed patches through the codec video path, where patches of both pictures attend to each other, beats sending the same part as an ordinary image by {ci(v('delta') - v('deltat'))} points, with the same wording and timestamps. "
+            "It helps when the whole picture changes (colour, noise) and hurts when the change is in text. Simply showing both pictures twice as images scores the same overall, and this task compares two pictures, so it is not a result for questions about one photo.</p>"
+            f"<p class='cap'>Benchmark flaw: 'there is no difference' is always offered and is never the right answer. The plain pair picks it on {none('pair'):.0f}% of questions, so part of every gain over the plain pair is only fewer such answers. The strict control is safe from this: it and the video version both pick it on {none('deltat'):.0f}% and {none('delta'):.0f}%.</p>" +
+            table([f"{len(qs):,} questions", "Path", "Accuracy", "vs two pictures", "Says 'no difference'", "Tokens"], [r[:4] + [f"{none(a):.0f}%"] + r[4:] for r, a in zip(rows, ("pair", "pairx", "diff", "blink", "deltat", "canvas", "canvas0", "delta"))]) +
+            "<div style='height:18px'></div>" + table(["Kind of change", "Questions", "Changed part as image", "Changed patches as video", "Video path minus image"], [r for _, r in sorted(by, key=lambda x: -x[0])]))
+
+
+def spacetime():
+    """Smooth zoom video on a model whose encoder links frames (VideoChat3) and one with separate weights for video (Video-LLaVA)."""
+    h = []
+    for m, n, note in (("VideoChat3-4B", "VideoChat3 4B (encoder attends across 4 frames, then merges them)", "x"), ("Video-LLaVA-7B-hf", "Video-LLaVA 7B (separate encoder weights for video, frames processed one by one)", "y")):
+        f = P + f"{m}_spacetime.jsonl"
+        if not os.path.exists(f):
+            continue
+        Z = S.load(f)
+        g = lambda a: Z[("gt", a)]  # noqa: E731, B023
+        al = sorted(g("flow"))
+        tw = [q for q in al if g("flow")[q]["nbox"] > 1]
+        v = lambda a, q_: np.array([g(a)[q]["correct"] for q in q_], float)  # noqa: E731, B023
+        rows = []
+        for a, lab in (("photo", "Photo only"), ("crops", "Final close-ups as images"), ("stills", "Views along the zoom as images, equal tokens"), ("allstills", "Every frame as an image"), ("held", "Video of held views, nothing moves inside a group"), ("shuffled", "Video, frames shuffled"), ("flow", "<b>Smooth zoom video</b>")):
+            if (m.startswith("Video-LLaVA") and a in ("held", "allstills")) or ("gt", a) not in Z:
+                continue
+            rows.append([lab, f"{100 * v(a, al).mean():.1f}", f"{100 * v(a, tw).mean():.1f}", f"{np.mean([r['ptok'] for r in g(a).values()]):.0f}", "" if a == "flow" else ci(v("flow", al) - v(a, al))])
+        h.append(table([n, f"V* all ({len(al)})", f"2+ objects ({len(tw)})", "Tokens", "Smooth video minus it"], rows))
+    if not h:
+        return ""
+    return f"<h3>Smooth zoom video on models with a real video encoder{new('spacetime')}</h3><p>V*, annotated boxes. One continuous zoom is given as a smooth video, with its frames shuffled, or as still images with the same number of tokens. If linking frames inside the encoder helps, the smooth video should beat both. Video-LLaVA's smooth video ties the stills; it beats shuffled frames, but that model processes frames one by one, so this comes from their order and not from linking them." + ("" if os.path.exists(P + "VideoChat3-4B_spacetime.jsonl") else " <b>VideoChat3, the model that does link frames, is still running.</b>") + "</p>" + "<div style='height:18px'></div>".join(h)
 
 
 def new_results(hero):
     """Answer, point, zoom; cost; the second model family with the patch videos; and the list of everything tried."""
     import json
-    h = [speed(), flicker()]
+    h = [speed(), spacetime(), flicker()]
     rows = []
     for b, n in (("_zoombench", "ZoomBench (620)"), ("", "V*Bench (191)"), ("_hrbench4k", "HR-Bench 4K (200)" + new("ask_hr4k"))):
         A = S.load(P + Q("8B") + b + "_askbig.jsonl")
@@ -148,17 +184,17 @@ def new_results(hero):
              table(["LLaVA-OneVision-2 8B, V*, annotated boxes", f"All ({len(al)})", f"2+ objects ({len(tw)})", "Tokens"], rows))
     W, M_, N_ = '<b class="ok">Worked</b>', "Partly", '<b class="bad">Did not work</b>'
     T = [("Answer, point, zoom (two calls)", "ZoomBench 66.8 vs 55.8 plain; V* 95.3 vs 92.7 and HR-Bench 4K 79.8 vs 77.5 (neither significant)", W), ("Count video (number each object)", "PixMo-Count 79.2 vs 66.8; CountQA 41.3 vs 28.9; fails above 20 objects", W),
-         ("Confidence check between plain photo and zoom", "Better than plain at all sizes on ZoomBench; HR-Bench 8K 79.2 vs 74.5", W), ("Zoom first, big photo only if unsure", "Higher accuracy with fewer tokens on four benchmarks", W),
-         ("Keeping the layout (tour or union view) instead of crops", "V* two-object questions 88.9 to 100 (annotated boxes); no gain on TreeBench", M_), ("Reasoning before answering", "Helps cross-object questions, slightly hurts single-object ones", M_),
-         ("Binary search for the object", "Target in view 96.7% at 2 MP; simple one-shot at 4 MP is as good (96.3%)", M_), ("Attention maps to find the object", "Target in view 97.6% (4B), good but needs extra passes", M_),
-         ("Trajectory speed and pauses", "Pausing on each target matters; moving without pausing is worst", M_), ("Coloured boxes to choose a region", "Target in view only 70 to 86%", N_), ("Video instead of the same views as images", "No difference on three model families that share one encoder for both; models with a real video encoder are being tested", N_),
+         ("Confidence check between plain photo and zoom", "HR-Bench 8K 79.2 vs 74.5; also better on ZoomBench at all three model sizes", W), ("Zoom first, big photo only if unsure", "Higher accuracy with fewer tokens on four benchmarks", W),
+         ("Keeping the layout (tour or union view) instead of crops", "Questions about two objects on V*: 88.9 to 100 when the positions are given; no gain on TreeBench", M_), ("Reasoning before answering", "Helps questions that compare objects, slightly hurts simple ones", M_),
+         ("Binary search for the object", "Finds 96.7% of objects; simply asking once on a sharper photo finds 96.3%", M_), ("Attention maps to find the object", "Finds 97.6% of objects (4B model), but needs extra work", M_),
+         ("Trajectory speed and pauses", "Pausing on each target matters; moving without pausing is worst", M_), ("Coloured boxes to choose a region", "Finds only 70 to 86% of objects", N_), ("Video instead of the same views as images", "No difference in models that read images and video with the same encoder; real video encoders are being tested", N_),
          ("Still photo played as a video", "No accuracy change", N_), ("Model chooses the camera tool (director)", "V* 79.6, below the plain photo (84.3 at native size)", N_), ("Moving magnifier", "89 to 91, below the zoom video (97)", N_), ("Patch video for a codec encoder, first version", "Ties crops (94.2), below the tour (98.4)", N_), ("Three camera paths from one look, keep the most confident", "ZoomBench 66.8 against 66.5 for one path, three times the work", N_), ("Searching overlapping parts of the photo to count more objects", "More double counts than new finds: 42.7% exact falls to 11 to 42%", N_)]
     T += [(x, "No result yet", "Running or queued") for x in ("A smooth zoom video on models with a real video encoder", "Search by time: at which second is the object visible?", "Count video with a longer list of boxes")]
-    T.insert(4, ("Show only what changed, through a codec video path", "Two-picture questions, LLaVA-OneVision-2: beats the same part as an image by about 5 points", W))
+    T.insert(5, ("Show only what changed, through a codec video path", "Spot the change between two pictures: 3.2 points better than sending the same part as a picture", M_))
     NEW_ROWS = {"Show only what changed, through a codec video path": "blink", "Answer, point, zoom (two calls)": "ask", "Zoom first, big photo only if unsure": "cascade", "Patch video for a codec encoder, first version": "ov2", "Three camera paths from one look, keep the most confident": "paths3",
                 "Searching overlapping parts of the photo to count more objects": "tiled"}
     T = [(a + new(NEW_ROWS[a]) if a in NEW_ROWS else a, b, c) for a, b, c in T]
-    h.append("<h3>Everything tried since 15 December, 15:00</h3>" + '<div class="scroll"><table class="stack"><thead><tr><th>Idea</th><th style="text-align:left">Result (8B unless noted)</th><th style="text-align:left">Verdict</th></tr></thead><tbody>' + "".join(f"<tr><td>{a}</td><td>{b}</td><td>{c}</td></tr>" for a, b, c in T) + "</tbody></table></div>")
+    TRIED[:] = ['<div class="scroll"><table class="stack"><thead><tr><th>Idea</th><th style="text-align:left">Result (8B unless noted)</th><th style="text-align:left">Verdict</th></tr></thead><tbody>' + "".join(f"<tr><td>{a}</td><td>{b}</td><td>{c}</td></tr>" for a, b, c in T) + "</tbody></table></div>"]
     return "".join(h)
 
 

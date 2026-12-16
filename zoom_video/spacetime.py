@@ -2,6 +2,8 @@
 T frames along one continuous path. Every arm also gets the full photo first.
   flow      the smooth video
   shuffled  the same frames in random order, as a video                       = same pixels and tokens, no flow
+  groups    the groups of G frames in random order, each group still smooth    = flow inside a group only (groups - shuffled = what linking G smooth frames gives)
+  stillsh   the stills in random order                                         = does order matter on the image path too
   held      only the last view of every group of G frames, held for the group  = same tokens, nothing moves inside a group
   stills    those same views as separate images with timestamps               = same tokens, image path
   allstills all T frames as separate images with timestamps                   = image path with every frame (G times the tokens)
@@ -96,7 +98,8 @@ for it in [x for x in items if x["qid"] not in CK.done]:
     last = [flow[i] for i in range(G - 1, a.T, G)]
     sh = random.Random(int(it["qid"])).sample(flow, a.T)
     A = {"photo": ("photo", []), "crops": ("image", [R.final_view(im, b, a.frame_px).resize(u, Image.LANCZOS) for b in it["gt"][:2]]), "stills": ("image", last), "allstills": ("image", flow),
-         "held": ("video", [f for f in last for _ in range(G)]), "shuffled": ("video", sh), "flow": ("video", flow)}
+         "held": ("video", [f for f in last for _ in range(G)]), "shuffled": ("video", sh), "flow": ("video", flow),
+         "groups": ("video", [f for g in random.Random(int(it["qid"]) + 1).sample(range(a.T // G), a.T // G) for f in flow[g * G:g * G + G]]), "stillsh": ("image", random.Random(int(it["qid"]) + 1).sample(last, len(last)))}
     for arm in a.arms.split(","):
         x = inputs(photo, *A[arm], it["text"]).to("cuda")
         x = {k: (v.to(torch.bfloat16) if torch.is_tensor(v) and v.is_floating_point() else v) for k, v in x.items()}

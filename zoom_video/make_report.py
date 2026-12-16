@@ -671,9 +671,10 @@ data = dict(models=models, main=a.main, arms=ARMS, names=NAMES, acc=acc, tests=t
 json.dump(data, open(f"{OUT}/data.json", "w"))
 import report_controls  # noqa: E402
 import report_examples  # noqa: E402
+import report_ideas  # noqa: E402
 import report_new  # noqa: E402
 ctl, data["hero"] = report_controls.build()
-tpl = open(f"{HERE}/report_template.html").read().replace("<!--CONTROLS-->", ctl).replace("<!--NEWEX-->", report_examples.build()).replace("<!--NEWEXB-->", report_new.new("examples")).replace(
+tpl = open(f"{HERE}/report_template.html").read().replace("<!--CONTROLS-->", ctl).replace("<!--TRIED-->", report_controls.TRIED[0]).replace("<!--IDEAS-->", report_ideas.build()).replace("<!--NEWEX-->", report_examples.build()).replace("<!--NEWEXB-->", report_new.new("examples")).replace(
     "<!--NEWNOTE-->", f'<span class="new" style="margin-left:0">New</span> marks results added since {report_new.SINCE[8:10]} December, {report_new.SINCE[11:]}.')
 open(f"{OUT}/index.html", "w").write(tpl.replace("/*DATA*/null", json.dumps(data).replace("</", "<\\/")))
 print("wrote", OUT, "examples", len(ex), "size MB", sum(os.path.getsize(f"{OUT}/media/{f}") for f in os.listdir(f"{OUT}/media")) / 1e6)
