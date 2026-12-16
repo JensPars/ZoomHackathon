@@ -71,7 +71,7 @@ def fit(img, px):
 
 def answer_sp(it):
     L = tuple(it.get("choices") or re.findall(r"^\(([A-K])\)", it["text"], re.M))
-    return (SamplingParams(temperature=0.0, max_tokens=2, logprobs=1, structured_outputs=StructuredOutputsParams(choice=list(L))) if L else
+    return (SamplingParams(temperature=0.0, max_tokens=2, logprobs=20, structured_outputs=StructuredOutputsParams(choice=list(L))) if L else
             SamplingParams(temperature=0.0, max_tokens=6, logprobs=1, structured_outputs=StructuredOutputsParams(regex=r"[0-9]{1,3}")))
 
 
@@ -80,6 +80,15 @@ def conf_of(o):
     if c.logprobs and c.logprobs[0] and c.token_ids and c.token_ids[0] in c.logprobs[0]:
         return math.exp(c.logprobs[0][c.token_ids[0]].logprob)
     return None
+
+
+def dist_of(o, it):
+    """Probability of every option letter at the answer token."""
+    d = {}
+    for v in (o.outputs[0].logprobs or [{}])[0].values():
+        t = (v.decoded_token or "").strip()
+        d[t] = d.get(t, 0) + math.exp(v.logprob)
+    return {x: round(d.get(x, 0), 6) for x in (it.get("choices") or re.findall(r"^\(([A-K])\)", it["text"], re.M))}
 
 
 def quads(text):
@@ -146,7 +155,7 @@ def zoomrefine(chunk, imgs, px1=1024 * 1024):
             res.append(dict(pred=p, conf=c, **mt))
         return res
     o2 = gen(r2, [answer_sp(it) for it in chunk], "zr_stage2")
-    return [dict(pred=o.outputs[0].text.strip(), conf=conf_of(o), **mt) for o, mt in zip(o2, meta)]
+    return [dict(pred=o.outputs[0].text.strip(), conf=conf_of(o), dist=dist_of(o, it), **mt) for o, mt, it in zip(o2, meta, chunk)]
 
 
 def children(v, stop):
@@ -219,7 +228,7 @@ def zoomeye(chunk, imgs, objs, tau=None, min_depth=0):
 
 # object lists: reuse the model's own extraction saved by refine_loc.py (one-shot run on the same benchmark)
 bd = f"{HERE}/boxes/{mname}" + (f"/{a.bench}" if a.bench != "vstar" else "")
-OBJ = {q: v["objs"] for q, v in json.load(open(f"{bd}/one_4m.json"))["res"].items()}
+OBJ = {q: v["objs"] for q, v in json.load(open(f"{bd}/one_4m.json"))["res"].items()} if "zoomeye" in a.methods else {}
 out_rows, t0 = [], time.time()
 for meth in a.methods.split(","):
     TOK.clear()
