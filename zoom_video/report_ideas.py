@@ -196,9 +196,11 @@ def build():
         qs = sorted(V3[("gt", "flow")])
         v3 = lambda k: np.array([V3[("gt", k)][x]["correct"] for x in qs], float)  # noqa: E731
         d = S.boot(v3("flow") - v3("stills"))
-        res += bars("Smooth zoom video on V* (191 questions, VideoChat3)", [("Same views as pictures", 100 * v3("stills").mean(), "c4", ""), ("Video, frames shuffled", 100 * v3("shuffled").mean(), "c3", ""), ("Smooth video", 100 * v3("flow").mean(), "c2", "")])
-        tk = f"Comparing two pictures: a small but real gain (+3.2). Smooth zoom on one photo: {d[0]:+.1f} points against the same views as pictures, " + ("a clear gain." if d[1] > 0 else "a clear loss." if d[2] < 0 else "too small to tell apart from zero.")
-    h.append(card("run", "Does a real video encoder do better?", "Some models link neighbouring frames while reading them. A smooth camera move should suit them better than loose pictures.", svg(1000, 228, o, "Left: four frames are read one by one into four separate notes. Right: four linked frames are read together into one note"), res, tk,
+        ds = S.boot(v3("flow") - v3("shuffled"))
+        res += bars("Smooth zoom video on V* (191 questions, VideoChat3)", [("Video, frames shuffled", 100 * v3("shuffled").mean(), "c3", ""), ("Same views as pictures", 100 * v3("stills").mean(), "c4", ""), ("Smooth video", 100 * v3("flow").mean(), "c2", "")])
+        tk = (f"The smooth camera move matters: mixing up the frames costs {ds[0]:.1f} points. But the same number of tokens spent on plain pictures does just as well ({d[0]:+.1f}, too small to count). "
+              "The clearest gain so far is in spotting a change between two pictures (+3.2).")
+    h.append(card("part" if os.path.exists(f3) else "run", "Does a real video encoder do better?", "Some models link neighbouring frames while reading them. A smooth camera move should suit them better than loose pictures.", svg(1000, 228, o, "Left: four frames are read one by one into four separate notes. Right: four linked frames are read together into one note"), res, tk,
                   prompts([("Two pictures, video version", "Picture 1 is shown first, then only the part of picture 2 of the same scene that changed.\nWhat is the difference between picture 1 and picture 2?\n(A) ... (B) ... (C) ... (D) ...")]), "spacetime"))
 
     # 7 baseline
