@@ -50,72 +50,101 @@ def strip(x, y, w, n=4, stops=STOPS):
 arrow = lambda d: f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="5" marker-end="url(#ARR)"/>'  # noqa: E731
 S = {}
 
-# two distilled slides: three columns each
-X = (128, 699, 1270)
-W = 522
+# the methods
+def top(title, sub):
+    return f'  <h2 style="position:absolute; top:112px; left:128px; width:1664px; {F}; font-size:85px; line-height:1.1">{title}</h2>\n' + p(128, 224, 1664, sub, 38, 400, "#3d3d3a")
 
 
-def col(k, n, title, drawing, label, l1, v1, c1, l2, v2, c2, txt):
-    x = X[k]
-    return (p(x, 306, W, f"{n}. {title}", 38, 700, INK, tag="h3", lh=1.15) + svg(x, 408, W, 232, drawing, label) +
-            p(x, 652, 252, l1, 28, 700, MUTE, "center") + p(x + 270, 652, 252, l2, 28, 700, MUTE, "center") +
-            p(x, 686, 252, v1, 84, 700, c1, "center", lh=1.1) + p(x + 270, 686, 252, v2, 84, 700, c2, "center", lh=1.1) + p(x, 792, W, txt, 28, 400, "#3d3d3a", lh=1.32))
+def pill(x, y, w, h, t, bg, fg="#ffffff", size=34):
+    return f'  <p style="position:absolute; left:{x}px; top:{y}px; width:{w}px; height:{h}px; {F}; font-size:{size}px; font-weight:700; line-height:{h}px; color:{fg}; background:{bg}; border-radius:18px; text-align:center">{t}</p>\n'
 
 
-H = lambda a: (a - 50) * 4.4  # noqa: E731
-one = view(2, 22, 248, 186, "0 0 160 120", BLOB.format(83, 61, 25, 34)) + view(272, 22, 248, 186, "76 52 44 33")
-two = "".join(view(x, y, 124, 93, STOPS[j], sw=2) for j, (x, y) in enumerate(((2, 22), (126, 22), (2, 115), (126, 115)))) + strip(272, 63, 248, 4)[0]
-three = "".join(f'<rect x="{6 + j * 62}" y="{210 - H(v):.0f}" width="52" height="{H(v):.0f}" rx="5" fill="{BLUE}"/>' for j, v in enumerate((74, 76, 85, 93))) + "".join(f'<rect x="{296 + j * 76}" y="{210 - H(v):.0f}" width="60" height="{H(v):.0f}" rx="5" fill="{BAR}"/>' for j, v in enumerate((92, 93, 95))) + f'<path d="M2 212H252M286 212H516" stroke="{INK}" stroke-width="4"/>'
-s = head("What is true about the models", "Three fundamental findings")
-s += col(0, 1, "It knows where to look, but it cannot see", one, "Left: the photo with the spot the model points at erased. Right: a close-up of only that spot", "Its spot erased", "39%", RED, "Only its spot", "94%", GREEN, "The whole photo gives 84%. So the problem is seeing, not knowing.")
-s += col(1, 2, "Separate close views beat one big image", two, "Left: four views tiled in one image. Right: the same views as a film", "In one image", "83%", INK, "As a film", "93%", GREEN, "Same views, same tokens. Sent as separate pictures: 92%. So the frames help, not the video.")
-s += col(2, 3, "Finding the place is hard, looking is cheap", three, "Left: accuracy rises with a sharper photo for finding the place. Right: it hardly changes with bigger film frames", "Sharper search", "+19", BLUE, "Bigger frames", "+3", MUTE, "Points gained. Spend the budget on finding the place, not on a bigger film.")
-S["pf-1-true"] = s + p(128, 920, 1664, "Right answers on V*, 191 questions, Qwen3-VL 8B. Findings 1 and 2 also hold on ZoomBench and HR-Bench 4K.", 24, 400, MUTE), "1: erase a random spot and nothing changes, 83. Erase the spot the model points at and it fails. 2: the test was fixed in advance, about 1,000 tokens each, +5.8 points over three benchmarks. 3: photo for pointing from 0.5 to 4 megapixels, 74 to 93. Film frames from 0.06 to 1 megapixel, 92 to 95."
+def facts(v, h, t, c1=INK, c2=INK):
+    x = 1440
+    return (f'  <div style="position:absolute; left:{x - 24}px; top:318px; width:376px; height:420px; background:{SOFT}; border-radius:24px"></div>\n' +
+            p(x, 334, 328, "Tiny objects (V*)", 28, 400, MUTE) + p(x, 366, 328, v, 68, 700, c1, lh=1.1) + p(x, 470, 328, "Huge photos (HR-Bench)", 28, 400, MUTE) + p(x, 502, 340, h, 68, 700, c2, lh=1.1) + p(x, 606, 328, "Cost per question", 28, 400, MUTE) + p(x, 640, 340, t, 46, 700, INK, lh=1.2))
 
-four = view(2, 46, 184, 138, "0 0 160 120", BOX) + arrow("M196 115H232") + strip(244, 63, 276, 2, (STOPS[0], STOPS[3]))[0]
-five = view(2, 46, 184, 138) + f'<path d="M222 24H500Q516 24 516 40V84Q516 100 500 100H250L222 124L228 100H222Q206 100 206 84V40Q206 24 222 24z" fill="{SOFT}" stroke="{RED}" stroke-width="3"/><path d="M222 138H500Q516 138 516 154V192Q516 208 500 208H222Q206 208 206 192V154Q206 138 222 138z" fill="{BLUE}"/>'
-six = view(40, 76, 150, 112) + view(262, 8, 258, 194)
-s = head("What works in practice", "Three practical findings")
-s += col(0, 4, "Point, film, then answer", four, "The model points at a place and code turns it into a film", "Zoom-Refine", "78%", INK, "Ours", "85%", GREEN, "HR-Bench 4K. Best score on three of four benchmarks. Several places? Let it think first.")
-s += col(1, 5, "If it gives up, ask something simpler", five, "The model says it cannot answer, so we ask it only to find the object", "Before", "22%", INK, "After", "32%", GREEN, "On the 531 questions where it pointed nowhere. Finding is easier than answering.")
-s += p(X[1] + 216, 444, 290, "&#8220;Cannot be read.&#8221;", 28, 700, RED, "center") + p(X[1] + 216, 561, 290, "&#8220;Find the boat.&#8221;", 28, 700, "#ffffff", "center")
-s += col(2, 6, "Enlarge the photo before you celebrate", six, "A small photo and the same photo enlarged", "Normal", "84%", INK, "Enlarged", "93%", "#a86f00", "V*, no method at all. On MME-RealWorld it even beats us, 60% to 59%. Always compare with it.")
-S["pf-2-works"] = s + p(128, 920, 1664, "Right answers, Qwen3-VL 8B. 5: MME-RealWorld. 6: enlarged to 16 megapixels; the 60% to 59% uses stricter scoring, without our thinking step.", 24, 400, MUTE), "4: V* 94.8, ZoomBench 66.8, HR-Bench 4K 85.4, HR-Bench 8K 83.5. On V* a slower full search is better, 98.4. 5: over all 1,919 MME-RealWorld questions this moves 51.8 to 54.6. 6: our first gains looked bigger than they were because we compared with the normal photo. Stricter scoring forbids the answer not in the image for every method."
 
-# 7 directions
-ic = [f'<g>{view(0, 0, 200, 150)}' + "".join(f'<path d="M{x} 0V150" stroke="{BLUE}" stroke-width="3"/>' for x in (50, 100, 150)) + "".join(f'<path d="M0 {y}H200" stroke="{BLUE}" stroke-width="3"/>' for y in (50, 100)) + f'<rect x="100" y="50" width="50" height="50" fill="none" stroke="#e23c1e" stroke-width="7"/></g>']
-ic.append(view(0, 0, 200, 150, "0 0 160 120", BOX2 + '<rect x="56" y="54" width="21" height="21" fill="none" stroke="#e23c1e" stroke-width="3"/><rect x="118" y="10" width="28" height="28" fill="none" stroke="#e23c1e" stroke-width="3"/>'))
-ic.append("".join(view(j * 70, 48, 58, 54, STOPS[j], sw=3) for j in range(4)) + "".join(f'<path d="M{29 + j * 70} 40Q{64 + j * 70} 2 {99 + j * 70} 40" fill="none" stroke="{BLUE}" stroke-width="5"/>' for j in range(3)))
-ic.append("".join(f'<circle cx="{32 + (j % 3) * 68}" cy="{38 + (j // 3) * 74}" r="27" fill="{AMB}" stroke="{INK}" stroke-width="3"/>' for j in range(6)))
-s = head("Where to go next", "Four promising directions, the most promising first.")
-T = (("Search only when pointing fails", "A full search gets 98% on V*, we get 95%. It is slow, so use it only when needed."), ("Film every place", "Our film stops after two places. With more objects, the rest is missing."), ("Models that link frames", "Smooth motion gave VideoChat3 +4 points. It does not beat pictures yet."), ("Number the objects", "Counting went from 67% to 79%. It breaks above about 20 objects."))
-for j, (t, d) in enumerate(T):
-    x = 128 + j * 424
-    s += f'  <div style="position:absolute; left:{x}px; top:320px; width:392px; height:560px; background:{SOFT}; border-radius:24px"></div>\n'
-for j, (t, d) in enumerate(T):
-    x = 128 + j * 424
-    w = 276 if j == 2 else 204
-    s += svg(x + 32, 352, w, 154, f'<g transform="translate(2 2)">{ic[j]}</g>', ("A photo under a search grid", "A photo with four marked places", "Four frames joined by arcs", "Six discs to count")[j])
-    s += p(x + 32, 530, 336, t, 36, 700, INK, tag="h3", lh=1.15) + p(x + 32, 650, 336, d, 28, 400, "#3d3d3a", lh=1.35)
-for k in range(6):
-    s += p(128 + 3 * 424 + 34 + 5 + (k % 3) * 68, 354 + 18 + (k // 3) * 74, 54, str(k + 1), 30, 700, INK, "center", lh=1.3)
-S["pf-3-next"] = s, "The order is our judgement. Search when pointing fails has the clearest room to grow: the slow search already reaches 98 on V*. Counting: PixMo-Count, best plain photo 66.8, numbered count video 79.2."
+def goodbad(g, b):
+    return p(128, 770, 800, "Good", 34, 700, GREEN) + p(128, 816, 790, g, 32, 400, INK, lh=1.35) + p(992, 770, 800, "Weak", 34, 700, RED) + p(992, 816, 800, b, 32, 400, INK, lh=1.35)
 
-# 8 beginner
-s = head("New to the project? Start here", "Five steps. You need Python basics, 20 GB of disk, and one big GPU from step 4 on.")
-b = f'<path d="M50 50H1410" stroke="{BAR}" stroke-width="8"/>' + "".join(f'<circle cx="{50 + j * 340}" cy="50" r="46" fill="{BLUE if j < 4 else GREEN}"/>' for j in range(5))
-s += svg(128, 330, 1664, 100, b, "Five numbered steps on a line")
-G = (("See it", "Open the page <b>onepage/ index.html</b>"), ("Set it up", "Run <b>bash setup.sh</b> (installs and downloads)"), ("Check it", "Run <b>python final_ numbers.py</b> No GPU needed"), ("Run it", "Run <b>pf.py</b> on 4 questions. We used 80 GB GPUs"), ("Try one idea", "Pick a direction. Write your rule down first"))
-G = (("See it", "Open the page onepage/index.html"), ("Set it up", "Run setup.sh. It installs everything."), ("Check it", "Get our numbers from saved answers, no GPU."), ("Run it", "Try pf.py on 4 questions. We used an 80 GB GPU."), ("Try one idea", "Pick a direction. Write your rule down first."))
-for j, (t, d) in enumerate(G):
-    x = 128 + j * 340
-    s += p(x + 4, 350, 92, str(j + 1), 46, 700, "#ffffff", "center", lh=1.3) + p(x, 450, 304, t, 38, 700, INK, tag="h3", lh=1.15) + p(x, 504, 304, d, 28, 400, "#3d3d3a", lh=1.35)
-s += f'  <div style="position:absolute; left:128px; top:656px; width:1664px; height:196px; background:{SOFT}; border-radius:24px"></div>\n'
-s += p(168, 676, 1584, "Three rules that save you days", 34, 700, INK)
-for j, t in enumerate(("Compare with the enlarged photo, not only the normal one.", "Test the same frames as separate pictures before you praise video.", "Never trust half a run: our 87.5 ended as 81.2.")):
-    s += p(168 + j * 530, 730, 490, t, 28, 400, "#3d3d3a", lh=1.35)
-s += p(128, 876, 1664, 'Code and all findings: <a href="https://github.com/JensPars/ZoomHackathon/tree/zoom-video-vstar/zoom_video">github.com/JensPars/ZoomHackathon</a>, branch zoom-video-vstar, folder zoom_video. Read FINDINGS.md first.', 28, 400, INK)
-S["pf-4-start"] = s, "Step 3 command: python final_numbers.py. Step 4 command: python pf.py --model Qwen/Qwen3-VL-8B-Instruct --bench vstar --n 4 --lean 1 --think 256 --suffix _think. CONTINUE.md lists the unfinished runs and how to resume them."
+
+GRID = "".join(f'<path d="M{x} 0V120" stroke="#0a5cff" stroke-width="1.4"/>' for x in (40, 80, 120)) + "".join(f'<path d="M0 {y}H160" stroke="#0a5cff" stroke-width="1.4"/>' for y in (40, 80))
+RND = "".join(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="none" stroke="{AMB}" stroke-width="2.6" stroke-dasharray="5 3"/>' for x, y, w, h in ((118, 8, 30, 30), (6, 4, 38, 30), (124, 84, 32, 26), (40, 92, 34, 24)))
+PLAN = "".join(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="none" stroke="{BLUE}" stroke-width="2.6"/>' for x, y, w, h in ((83, 58, 24, 38), (56, 54, 22, 21), (6, 46, 32, 40), (48, 22, 66, 28)))
+src = lambda t: p(128, 922, 1664, t, 24, 400, MUTE)  # noqa: E731
+
+# 1 the problem and the three ways
+b = view(2, 2, 340, 255) + arrow("M362 130H450") + view(470, 2, 340, 255, "0 0 160 120", BOX) + arrow("M830 130H918") + view(938, 2, 340, 255, STOPS[3]) + arrow("M1298 130H1386")
+s = top("How do you find a tiny detail?", "The model gets one big photo and a question. Every method we tried does the same three things.")
+s += svg(128, 318, 1400, 262, b, "A photo, the same photo with the important place marked, a close-up of that place") + pill(1534, 404, 258, 90, "&#8220;Yellow&#8221;", GREEN)
+for x, t in ((128, "What colour is the handle?"), (598, "1. Find the place"), (1066, "2. Zoom in")):
+    s += p(x - 6, 588, 356, t, 27 if x == 128 else 30, 700, INK, "center")
+s += p(1504, 586, 318, "3. Answer", 30, 700, INK, "center") + p(128, 660, 1664, "The hard part is step 1. We tried three ways:", 38, 700, BLUE)
+for k, (t, d) in enumerate((("Look everywhere", "Tile search"), ("Try many places", "Plan, score, loop (and random)"), ("Ask the model to point", "Point and Film"))):
+    x = 128 + k * 571
+    s += f'  <div style="position:absolute; left:{x}px; top:734px; width:522px; height:140px; background:{SOFT}; border-radius:24px"></div>\n' + p(x + 28, 752, 470, t, 34, 700, INK) + p(x + 28, 804, 470, d, 32, 400, MUTE)
+S["pf-m1-problem"] = s, "No training in any of them. The model is always the same, Qwen3-VL 8B. Only the way of finding the place changes."
+
+# 2 tile search
+T3 = ("0 0 40 40", "40 80 40 40", "80 60 40 40")
+b = view(2, 12, 420, 315, "0 0 160 120", GRID + '<rect x="80" y="40" width="40" height="40" fill="none" stroke="#007f48" stroke-width="4"/>') + arrow("M442 170H514") + "".join(f'<svg x="534" y="{4 + k * 114}" width="136" height="102" viewBox="{c}" preserveAspectRatio="xMidYMid slice"><use href="#SCN"/></svg><rect x="534" y="{4 + k * 114}" width="136" height="102" fill="none" stroke="{GREEN if k == 2 else RED}" stroke-width="6"/>' for k, c in enumerate(T3)) + arrow("M800 284C850 284 820 170 872 170") + view(892, 56, 300, 225, STOPS[3])
+s = top("Tile search: look everywhere", "Cut the photo into tiles. Ask for every tile: is the object here? Then zoom in and answer.")
+s += svg(128, 330, 1220, 346, b, "A photo cut into tiles, three tiles checked one by one, the right one is enlarged")
+for k, (t, c) in enumerate((("no", RED), ("no", RED), ("yes", GREEN))):
+    s += p(812, 358 + k * 114, 110, t, 38, 700, c)
+s += p(128, 680, 420, "Cut into tiles", 30, 700, MUTE, "center") + p(640, 680, 240, "Check each one", 30, 700, MUTE, "center") + p(1020, 680, 300, "Zoom in, answer", 30, 700, MUTE, "center")
+S["pf-m2-tiles"] = s + facts("98%", "77%", "5 seconds", GREEN) + goodbad("Finds even tiny objects. Nothing beats it on V*.", "Slow: about 55 checks per photo. No gain when the question compares several objects.") + src("Percent of right answers, Qwen3-VL 8B. V* is the benchmark we built this method on."), "V* 98.4, ZoomBench 62.6, HR-Bench 4K 77.1, HR-Bench 8K 77.4. About 39,000 tokens per question. On HR-Bench 4K questions about several objects it scores the same as the plain photo, about 65."
+
+# 3 plan score loop
+b = view(2, 40, 380, 285, "0 0 160 120", PLAN + RND) + arrow("M402 182H472")
+for k, (w, c) in enumerate(((150, BAR), (96, BAR), (214, GREEN), (120, BAR), (70, BAR))):
+    b += f'<rect x="492" y="{52 + k * 54}" width="{w}" height="36" rx="6" fill="{c}"/>'
+b += arrow("M730 182H800") + f'<path d="M915 92L1010 182L915 272L820 182z" fill="#ffffff" stroke="{INK}" stroke-width="4"/>' + arrow("M1014 182H1074") + arrow("M915 276V372H192V336")
+s = top("Plan, score, loop: try many places", "Marco&#8217;s agent: the model plans 4 zooms, we add 4 random ones, and the surest answer wins.")
+s += svg(128, 326, 1270, 384, b, "Eight zooms on one photo, each gets a confidence score, the surest wins, otherwise plan again")
+s += p(128, 322, 390, f'<span style="color:{BLUE}">planned</span> and <span style="color:#a86f00">random</span> zooms', 28, 700, INK, "center") + p(600, 322, 270, "How sure is it?", 28, 700, INK, "center") + p(958, 466, 170, "Sure<br>enough?", 30, 700, INK, "center", lh=1.15) + pill(1206, 470, 170, 76, "Answer", GREEN, size=30) + p(620, 654, 420, "no: plan again", 28, 700, RED, "center") + p(1138, 452, 70, "yes", 26, 700, GREEN, "center")
+S["pf-m3-loop"] = s + facts("95%", "83%", "about 9 calls") + goodbad("Random looks help: one was picked in 31% of the questions about several objects.", "Often sure but wrong, so it rarely loops. When a zoom was 80 to 95% sure, only 46% were right.") + src("Percent of right answers, Qwen3-VL 8B, from Marco&#8217;s page (better of his two stopping rules). The 31% and 46% are on HR-Bench 4K."), "V* 95.3, ZoomBench 60.8, HR-Bench 4K 83.1. On HR-Bench 4K one of the eight zooms is right in 87 percent of the cases, so choosing better would give 4 more points. Random zooms alone are weak, 71.8, but adding them to the planned ones gives one more point."
+
+# 4 point and film
+b = view(2, 12, 380, 285, "0 0 160 120", BOX) + arrow("M402 154H478") + strip(498, 66, 430)[0] + arrow("M948 154H1024")
+s = top("Point and Film: just ask it to point", "The model marks the place it needs. Code turns it into a short zoom film. Then it answers.")
+s += svg(128, 326, 1040, 304, b, "The model marks the door, code makes a film that zooms in on it") + pill(1168, 440, 200, 84, "Answer", GREEN)
+s += p(128, 630, 380, "&#8220;I need to look here.&#8221;", 30, 700, BLUE, "center") + p(626, 630, 430, "Film: closer and closer", 30, 700, MUTE, "center")
+s += p(128, 690, 620, "<b>Points nowhere?</b> Ask only where the object is.", 28, 400, INK) + p(800, 690, 600, "<b>Several places?</b> Let it think first.", 28, 400, INK)
+S["pf-m4-film"] = s + facts("95%", "85%", "2 seconds", INK, GREEN) + goodbad("Simple and fast: two calls to the model. Best score on three of our four benchmarks.", "If it points at the wrong place, the film shows the wrong place. It visits at most two places.") + src("Percent of right answers, Qwen3-VL 8B. Time without the two extra steps. The film and the same frames as separate pictures work equally well."), "V* 94.8, ZoomBench 66.8, HR-Bench 4K 85.4, HR-Bench 8K 83.5. Asking only where the object is gives about 2 points on HR-Bench. Thinking first gives 3 to 4 points on HR-Bench. Zoom-Refine, the closest earlier method we ran, gets 86.9, 63.9, 77.8 and 73.5."
+
+# 5 compare
+R = (("Just enlarge the photo", "92.7", "55.8", "77.5", "74.4", "3.3 s"), ("Tile search", "98.4", "62.6", "77.1", "77.4", "5.0 s"), ("Plan, score, loop", "95.3", "60.8", "83.1", "not run", "9 calls"), ("Point and Film", "94.8", "66.8", "85.4", "83.5", "2.1 s"))
+best = {(1, 1), (3, 2), (3, 3), (3, 4)}
+cell = lambda t, r, c: f'<td style="text-align:{"left" if c == 0 else "center"}{"; background:#d8f0e2; font-weight:700; color:#00603a" if (r, c) in best else ""}{"; font-weight:700" if c == 0 else ""}">{t}</td>'  # noqa: E731
+tb = "<tr>" + "".join(f'<th style="text-align:{"left" if c == 0 else "center"}; width:{w}%">{t}</th>' for c, (t, w) in enumerate((("Method", 30), ("V*", 14), ("ZoomBench", 15), ("HR-Bench 4K", 15), ("HR-Bench 8K", 15), ("Cost", 11)))) + "</tr>" + "".join("<tr>" + "".join(cell(t, r, c) for c, t in enumerate(row)) + "</tr>" for r, row in enumerate(R))
+s = top("Which one is best?", "Percent of right answers. Green is the best in each column.")
+s += f'  <table style="position:absolute; left:128px; top:320px; width:1664px; {F}; font-size:36px; color:{INK}">{tb}</table>\n'
+s += f'  <div style="position:absolute; left:128px; top:756px; width:1664px; height:140px; background:{SOFT}; border-radius:24px"></div>\n' + p(168, 774, 1584, "<b>Short version:</b> for one tiny object, search every tile. For very large photos and questions about several objects, point and film. Always compare with just enlarging the photo.", 34, 400, INK, lh=1.4)
+S["pf-m5-compare"] = s + src("Qwen3-VL 8B. Plan, score, loop: Marco&#8217;s page. On MME-RealWorld the enlarged photo beats Point and Film, 60 to 59 (stricter scoring)."), "V* has 191 questions, ZoomBench 620, HR-Bench 200 each. On V*, Marco's method and Point and Film differ by one question. Point and Film time is without the thinking step."
+
+# 6 combine
+b = view(2, 2, 400, 300, "0 0 160 120", BOX) + arrow("M424 152H612") + view(634, 2, 400, 300, "0 0 160 120", RND) + arrow("M1056 152H1244") + view(1264, 2, 398, 300, "0 0 160 120", GRID)
+s = top("Next: put them together", "Start fast. Only work harder when the answer is not certain.")
+s += svg(128, 330, 1664, 306, b, "First point, then random looks, then search every tile")
+for x, t, d in ((128, "1. Point", "fast, right most of the time"), (760, "2. Try random looks", "helps with several objects"), (1390, "3. Search every tile", "slow, finds tiny objects")):
+    s += p(x, 644, 400, t, 36, 700, INK, "center") + p(x, 694, 400, d, 28, 400, MUTE, "center")
+for x in (540, 1172):
+    s += p(x, 424, 210, "not sure?", 30, 700, RED, "center")
+s += f'  <div style="position:absolute; left:128px; top:760px; width:1664px; height:140px; background:{SOFT}; border-radius:24px"></div>\n' + p(168, 778, 1584, "<b>The open problem:</b> the model does not know when it is wrong. In 87% of cases one of Marco&#8217;s 8 zooms gives the right answer, but it gets picked in only 83%. Better choosing could win those 4 points.", 34, 400, INK, lh=1.4)
+S["pf-m6-next"] = s + src("This combination is an idea, not tested yet. The 87% and 83% are on HR-Bench 4K."), "Why we believe in it: each method is best on different questions. Two other open directions: films for more than two places, and models that really connect video frames. VideoChat3 gained 4 points from smooth motion, but it does not beat separate pictures yet."
+
+# two rules
+s = top("Two rules before you celebrate", "Both cost us time. Check them first with every new idea.")
+L1 = view(40, 92, 190, 142) + arrow("M262 163H342") + view(372, 22, 376, 282)
+L2 = strip(2, 76, 360)[0] + f'<rect x="384" y="132" width="60" height="14" rx="5" fill="{INK}"/><rect x="384" y="162" width="60" height="14" rx="5" fill="{INK}"/>' + "".join(view(x, y, 136, 102, STOPS[j]) for j, (x, y) in enumerate(((474, 40), (626, 40), (474, 158), (626, 158))))
+s += p(128, 312, 780, "1. Compare with the enlarged photo", 38, 700, INK) + p(1012, 312, 780, "2. Test the frames as separate pictures", 38, 700, INK)
+s += svg(128, 374, 766, 310, L1, "A small photo and the same photo enlarged") + svg(1012, 374, 766, 310, L2, "A film strip equals the same four frames as separate pictures")
+for x, w, t, v, c in ((128, 270, "Normal photo", "84%", INK), (500, 376, "Enlarged photo", "93%", "#a86f00"), (1012, 362, "As a video", "93%", BLUE), (1486, 290, "As pictures", "92%", BLUE)):
+    s += p(x, 690, w, t, 30, 700, MUTE, "center") + p(x, 726, w, v, 76, 700, c, "center", lh=1.1)
+s += p(128, 826, 766, "Just making the photo bigger already gives 9 points. Beat that one, not only the normal photo.", 30, 400, "#3d3d3a", lh=1.35) + p(1012, 826, 766, "Same score. The close views help, not the video itself. So do not praise video too early.", 30, 400, "#3d3d3a", lh=1.35)
+S["pf-m7-rules"] = s + src("Percent of right answers on V*, Qwen3-VL 8B. Enlarged means 16 megapixels."), "Rule 1: our first gains on V* looked much bigger because we only compared with the normal photo. Rule 2: over three benchmarks the difference between video and separate pictures is 0.1 points."
 
 for k, (body, note) in S.items():
     open(f"{OUT}/{k}.html", "w").write(f'<section id="{k}" style="background:#ffffff">\n{body}  <aside>{html.escape(note)}</aside>\n</section>\n')
