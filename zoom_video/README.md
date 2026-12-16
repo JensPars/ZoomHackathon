@@ -97,3 +97,14 @@ B=boxes/Qwen3-VL-8B-Instruct
 CUDA_VISIBLE_DEVICES=0 python vstar_zoom.py --model Qwen/Qwen3-VL-8B-Instruct --src one4m,tiles --boxes_file one4m=$B/one_4m.json,tiles=$B/tiles_1m_0.5_2_2.json --suffix _loc --arms img,img+crop,img+vid,img+traj
 python make_report.py --main Qwen3-VL-8B-Instruct
 ```
+
+## Closed-loop camera exploration (`explore.py`)
+
+Instead of finding a box first and zooming once, a camera explores the photo step by step and the answer is read from the full image plus the video of its path. Two controllers, run on the same questions in one process (`--modes opt,vla`):
+
+- **`opt`, confidence optimiser.** Each step proposes candidate next views (zoom into the centre or a quadrant, pan, zoom out, boxes the model grounded for the question), scores every candidate by the answer distribution of the video extended with it, and moves to the best `confidence + beta * novelty` (confidence = 1 - normalised entropy over the option letters; novelty = share of the view not yet seen at that zoom). It stops when the top option reaches `--stop` (after `--min_steps` moves) or after `--steps` moves.
+- **`vla`, the model moves the camera.** Each step the model sees the full image, the video so far and the current view, and replies with JSON `{notes, todo, action: move | zoom_out | answer, frame: full | current, x1, y1, x2, y2}` (constrained decoding). `notes` and `todo` are fed back as its memory and agenda; a box in the `current` frame zooms recursively.
+
+Outputs per benchmark: `<model>_<bench>_explore.jsonl` (full trace per question and mode: views, letter probabilities, scores, the model's notes), `..._explore_summary.txt` (accuracy against the plain image on the same questions, questions fixed / broken, moves, whether a view covered the annotated target, calls and prompt tokens per question) and `..._explore_rows.jsonl` for `score_treebench.py`. `jobs/explore.sh` runs V* then TreeBench as one LSF job.
+
+Confidence is not correctness: check the `fixed` / `broke` columns and the accuracy-after-k-moves line before trusting the optimiser's gains.
